@@ -56,8 +56,8 @@ Done after 0.2.2, released in 0.2.3: light and paper themes fade the wallpaper t
 ## Backlog (not scheduled)
 
 - **Fixed in 0.2.3 (20 Nov 2026):** saved holdings were only loaded when the money page opened, so adding a holding or saving a sheet link from settings first could save over the stored portfolio. Now nothing is saved until the saved copy has been read, and money settings reads it itself.
-- Compose UI tests (only unit tests today).
-- Lint: 30 warnings left (20 Nov 2026, from 166). 20 are newer library, plugin and target SDK versions, which need the owner's approval; 5 ask for launcher icon artwork with padding; 5 are Compose suggestions in `MainActivity`, `AppWidgetPreview` and `MetroMotion`.
+- Compose UI tests: 24 on the TECNO (30 Nov 2026, `connectedDemoDebugAndroidTest`, branch `phase/11-ui-tests`) for the yes/no dialog, toggle rows, list picker, forecast states, and holding and dragging favourite tiles. Still to cover: settings sub-pages and the home pager.
+- Lint: 25 warnings left (30 Nov 2026, from 166). 20 are newer library, plugin and target SDK versions, which need the owner's approval; 5 ask for launcher icon artwork with padding.
 - The nearby map was said to flash black for about 0.15 s when it opens (since 0.2.0). A frame-by-frame screen recording on the TECNO (dark theme, 20 Nov 2026) found no flash over content: the new page is plain black for about 0.3 s until the map draws. Not changed; check again on the light theme or the Sony if it is still seen.
 - Sparklines for stocks. Kept in the backlog (owner, 20 Nov 2026), for exchanges Sheets can fetch such as NASDAQ; Bursa can't be fetched by Sheets. Google's help says `GOOGLEFINANCE` history "cannot be downloaded or accessed via the Sheets API or Apps Script"; whether the CSV export Meena reads carries it is unverified [S].
 
