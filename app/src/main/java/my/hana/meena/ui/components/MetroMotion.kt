@@ -65,14 +65,18 @@ fun metroTurnstileExit(reducedMotion: Boolean = false): ExitTransition =
     else fadeOut(animationSpec = tween(TURNSTILE_EXIT_MS, easing = FastOutLinearInEasing))
 
 /**
- * Turns this page around its left edge as it comes and goes. [forward] is the direction of travel:
- * forward pages turn in from the right and leave to the left; going back mirrors both.
+ * Turns this page around its left edge as it comes and goes, driven by [scope]'s enter and exit.
+ * [forward] is the direction of travel: forward pages turn in from the right and leave to the
+ * left; going back mirrors both.
  */
-@Composable
-fun AnimatedVisibilityScope.turnstile(forward: Boolean = true, reducedMotion: Boolean = false): Modifier {
-    if (reducedMotion) return Modifier
+fun Modifier.turnstile(
+    scope: AnimatedVisibilityScope,
+    forward: Boolean = true,
+    reducedMotion: Boolean = false
+): Modifier = composed {
+    if (reducedMotion) return@composed this
     val sign = if (forward) 1f else -1f
-    val rotation by transition.animateFloat(
+    val rotation by scope.transition.animateFloat(
         transitionSpec = {
             if (targetState == EnterExitState.PostExit) tween(TURNSTILE_EXIT_MS, easing = FastOutLinearInEasing)
             else tween(TURNSTILE_ENTER_MS, easing = LinearOutSlowInEasing)
@@ -85,7 +89,7 @@ fun AnimatedVisibilityScope.turnstile(forward: Boolean = true, reducedMotion: Bo
             EnterExitState.PostExit -> -sign * TURNSTILE_EXIT_DEGREES
         }
     }
-    return Modifier.graphicsLayer {
+    this.graphicsLayer {
         transformOrigin = TransformOrigin(0f, 0.5f)
         cameraDistance = 24f * density
         rotationY = rotation
@@ -113,7 +117,7 @@ fun <T> MetroTurnstileContainer(
         label = "metroTurnstileContainer"
     ) { state ->
         androidx.compose.runtime.CompositionLocalProvider(LocalContinuumPage provides this) {
-            Box(modifier = turnstile(forward = isForward, reducedMotion = reducedMotion)) {
+            Box(modifier = Modifier.turnstile(this@AnimatedContent, forward = isForward, reducedMotion = reducedMotion)) {
                 content(state)
             }
         }

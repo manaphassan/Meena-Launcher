@@ -65,7 +65,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import my.hana.meena.ui.navigation.ParallaxHelper
@@ -426,6 +425,7 @@ fun MeenaHomeScreen(
     val coroutineScope = rememberCoroutineScope()
     val userSettingsState by settingsRepository.userSettingsFlow.collectAsState(initial = null)
     val context = androidx.compose.ui.platform.LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
 
     val userSettings = userSettingsState ?: run {
         androidx.compose.material3.Surface(
@@ -457,7 +457,7 @@ fun MeenaHomeScreen(
                         android.graphics.BitmapFactory.decodeStream(s, null, opts)
                     }
                     // Subsample to screen resolution to avoid OOM on 4K photos
-                    val dm = context.resources.displayMetrics
+                    val dm = resources.displayMetrics
                     val targetW = dm.widthPixels
                     val targetH = dm.heightPixels
                     val sampleSize = maxOf(1,
@@ -727,8 +727,7 @@ fun MeenaHomeScreen(
             val hubs = listOf("today", "inbox", "news", "money", "apps")
             val headerScrollState = rememberScrollState()
             val localDensity = LocalDensity.current
-            val screenWidthDp = LocalConfiguration.current.screenWidthDp.dp
-            val screenWidthPx = with(localDensity) { screenWidthDp.roundToPx() }
+            val screenWidthPx = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width
             val startMarginDp = 24.dp
             val startMarginPx = with(localDensity) { startMarginDp.roundToPx() }
             val peekWidthDp = 68.dp
@@ -753,8 +752,6 @@ fun MeenaHomeScreen(
                     }
                 }
             }
-
-            val currentContinuousPage = pagerState.currentPage + pagerState.currentPageOffsetFraction
 
             // Authentic WP7 Multi-Speed Panoramic Header (slow brand watermark + continuous peek titles)
             Column(
@@ -805,9 +802,6 @@ fun MeenaHomeScreen(
                 Layout(
                     content = {
                         hubs.forEachIndexed { index, title ->
-                            val dist = kotlin.math.abs(currentContinuousPage - index)
-                            val titleAlpha = (1f - dist * 0.58f).coerceIn(0.42f, 1f)
-                            val titleScale = (1f - dist * 0.05f).coerceIn(0.95f, 1f)
                             Text(
                                 text = title,
                                 style = MaterialTheme.typography.displayLarge,
@@ -816,9 +810,13 @@ fun MeenaHomeScreen(
                                 fontWeight = FontWeight.Light,
                                 softWrap = false,
                                 maxLines = 1,
-                                color = MeenaTextWhite.copy(alpha = titleAlpha),
+                                color = MeenaTextWhite,
                                 modifier = Modifier
+                                    // Read the swipe position in the draw phase so swiping doesn't recompose the titles.
                                     .graphicsLayer {
+                                        val dist = kotlin.math.abs(pagerState.currentPage + pagerState.currentPageOffsetFraction - index)
+                                        alpha = (1f - dist * 0.58f).coerceIn(0.42f, 1f)
+                                        val titleScale = (1f - dist * 0.05f).coerceIn(0.95f, 1f)
                                         scaleX = titleScale
                                         scaleY = titleScale
                                     }
@@ -1159,11 +1157,10 @@ fun MeenaHomeScreen(
             enter = my.hana.meena.ui.components.metroTurnstileEnter(userSettings.reducedMotion),
             exit = my.hana.meena.ui.components.metroTurnstileExit(userSettings.reducedMotion)
         ) {
-            val turn = turnstile(reducedMotion = userSettings.reducedMotion)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(turn)
+                    .turnstile(this@AnimatedVisibility, reducedMotion = userSettings.reducedMotion)
             ) {
                 androidx.compose.runtime.CompositionLocalProvider(
                     my.hana.meena.ui.components.LocalContinuumPage provides this@AnimatedVisibility

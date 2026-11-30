@@ -23,6 +23,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
@@ -40,7 +41,7 @@ private const val PREVIEW_MAX_HEIGHT_DP = 160
 @Composable
 fun AppWidgetPreview(info: AppWidgetProviderInfo, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val densityDpi = context.resources.displayMetrics.densityDpi
+    val densityDpi = LocalResources.current.displayMetrics.densityDpi
     val usesLayout = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && info.previewImage == 0 && info.previewLayout != 0
 
     if (usesLayout) {
