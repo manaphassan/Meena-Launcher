@@ -31,6 +31,7 @@ android {
         targetSdk = 36
         versionCode = 6
         versionName = "0.2.4"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Phones only (owner, 18 Nov 2026): x86 and x86_64 are for emulators.
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
