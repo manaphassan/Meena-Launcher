@@ -396,12 +396,26 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openCalculatorIntent() {
+        // The documented way: https://developer.android.com/reference/android/content/Intent#CATEGORY_APP_CALCULATOR
         try {
-            val intent = Intent().apply {
-                setAction(Intent.ACTION_MAIN)
-                addCategory(Intent.CATEGORY_APP_CALCULATOR)
-            }
-            startActivity(intent)
+            startActivity(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR))
+            return
+        } catch (_: Exception) {
+            // Some calculators (TECNO's, for one) list the category without CATEGORY_DEFAULT, so
+            // startActivity can't find them by category. Look them up and open the one directly.
+        }
+        fun calculators(vararg categories: String) = packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).apply { categories.forEach { addCategory(it) } }, 0
+        ).map { it.activityInfo }.filter { it.exported && it.enabled }
+        // Prefer one that is also on the home screen; other matches can be leftovers inside other apps.
+        val calculator = calculators(Intent.CATEGORY_APP_CALCULATOR, Intent.CATEGORY_LAUNCHER).firstOrNull()
+            ?: calculators(Intent.CATEGORY_APP_CALCULATOR).firstOrNull()
+        try {
+            if (calculator == null) throw android.content.ActivityNotFoundException()
+            startActivity(
+                Intent.makeMainActivity(android.content.ComponentName(calculator.packageName, calculator.name))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
         } catch (e: Exception) {
             my.hana.meena.ui.components.MetroMessage.show(getString(R.string.error_open_calculator))
         }
