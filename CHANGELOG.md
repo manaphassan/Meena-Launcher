@@ -3,6 +3,26 @@
 All notable changes to Meena. Dates are when the work landed on `main`.
 Versions follow `versionName` in `app/build.gradle.kts`.
 
+## 0.2.5 (30 November 2026)
+
+Installs over 0.2.4: same signing key, version code 7.
+
+### Fixed
+- **The calculator quick action now opens the calculator** on phones whose calculator can't be found the standard way, such as TECNO. Meena looks for an installed calculator and opens it directly; if there is none, it says so.
+
+### Changed
+- Swiping between pages no longer redraws the page titles from scratch on every frame.
+- The page titles follow the real window size, so split screen lines them up correctly.
+
+### Privacy and build
+- No new permissions or libraries, and nothing new is sent.
+- First UI tests: 24 tests on a TECNO KL8 cover the yes/no dialog, toggle rows, list pickers, the forecast in every widget state, and holding and dragging favourite tiles.
+- Lint warnings down from 30 to 25 (the rest are version upgrades waiting for approval and launcher icon artwork).
+
+### Known gaps
+- Google Sheets can't fetch Bursa Malaysia (`KLSE`) prices; type the price of Bursa holdings yourself.
+- Not on Google Play yet.
+
 ## 0.2.4 (20 November 2026)
 
 Installs over 0.2.3: same signing key, version code 6.

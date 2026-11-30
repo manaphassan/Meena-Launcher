@@ -1,11 +1,13 @@
 # Meena roadmap and milestones
 
-Status on 20 November 2026. Plan of record: [`meena-ui-fix-plan.md`](meena-ui-fix-plan.md) (milestones, phases, decisions) and [`meena-ui-fix-plan-v2.md`](meena-ui-fix-plan-v2.md) (UI score phases). What shipped: [`CHANGELOG.md`](../CHANGELOG.md).
+Status on 30 November 2026. Plan of record: [`meena-ui-fix-plan.md`](meena-ui-fix-plan.md) (milestones, phases, decisions) and [`meena-ui-fix-plan-v2.md`](meena-ui-fix-plan-v2.md) (UI score phases). What shipped: [`CHANGELOG.md`](../CHANGELOG.md).
 
 ## Where we are
 
-**Version 0.2.4**, published as a GitHub release on 20 November 2026. Built and tested on a TECNO KL8 (Android 14); installs on a Sony SO-02J (Android 8.0), where Family Link blocked it from opening during testing.
+**Version 0.2.5**, published as a GitHub release on 30 November 2026. Built and tested on a TECNO KL8 (Android 14); installs on a Sony SO-02J (Android 8.0), where Family Link blocked it from opening during testing.
 **Blocked on:** a personal Google Play developer account (owner; on hold for now, 16 Nov 2026).
+
+**New in 0.2.5:** the calculator quick action opens the calculator on phones like the TECNO, whose calculator can't be found the standard way; the first 24 UI tests; lint down to 25 warnings.
 
 **New in 0.2.4:** hold and drag to move favourite tiles; money settings start with holdings, with Google Sheets below as optional; the digital card link no longer sits under the tiles; lint down to 30 warnings.
 
@@ -19,12 +21,13 @@ Status on 20 November 2026. Plan of record: [`meena-ui-fix-plan.md`](meena-ui-fi
 
 **Money, found 19 Nov 2026:** Google Sheets can't fetch Bursa Malaysia prices (`GOOGLEFINANCE` gives "not authorised to access data for exchange: 'KLSE'"), so Bursa holdings use a price you type. The owner chose not to change the plan or the sheet template for this.
 
-| Check | Result (20 Nov 2026, 0.2.4) |
+| Check | Result (30 Nov 2026, 0.2.5) |
 |---|---|
 | Unit tests | 294 live, 294 demo, 0 failed |
-| Lint | 0 errors, 30 warnings |
+| UI tests | 24 on the TECNO KL8, 0 failed (run before the calculator fix) |
+| Lint | 0 errors, 25 warnings |
 | UI score (`meena-ui-score.md`) | 9.7 of 10; area 4 waits for the task test |
-| Release build | APK 4.06 MB, AAB 7.89 MB, ARM only, signed with the upload key |
+| Release build | APK 4.04 MB, AAB 7.88 MB, ARM only, signed with the upload key |
 
 ## Milestones
 
