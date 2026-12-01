@@ -304,6 +304,10 @@
     <string name="disclosure_bluetooth_title">nearby devices</string>
     <string name="disclosure_bluetooth_body">meena checks which bluetooth devices are connected, like your band or headphones, and shows their names on today. it doesn\'t scan for new devices, and names stay on your phone.</string>
     <string name="disclosure_bluetooth_question">allow nearby devices?</string>
+    <string name="disclosure_contacts_title">people</string>
+    <string name="disclosure_contacts_body">meena reads your contact photos to show a people mosaic on today. names and photos stay on your phone and are never sent anywhere. allow contacts?</string>
+    <string name="people_allow_prompt">tap to allow contacts for the people mosaic.</string>
+    <string name="people_empty">no contacts with photos yet.</string>
     <string name="tap_to_retry">tap to retry</string>
     <string name="updated_minutes_ago">updated %1$dm ago</string>
     <string name="updated_hours_ago">updated %1$dh ago</string>
@@ -875,6 +879,7 @@
 
     <!-- Games widget -->
     <string name="widget_name_games">games</string>
+    <string name="widget_name_people">people</string>
     <string name="games_needs_access">turn on usage access to see your games and time played.</string>
     <string name="games_empty">no games found</string>
     <string name="games_cache">cache %1$s</string>

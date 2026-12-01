@@ -315,6 +315,7 @@ data class MeenaUserSettings(
             "widget-scanner" to WidgetConfig("today", 15, isEnabled = false),
             "widget-app-widgets" to WidgetConfig("today", 16, isEnabled = false),
             "widget-games" to WidgetConfig("today", 17, isEnabled = false),
+            "widget-people" to WidgetConfig("today", 18, isEnabled = false),
 
             // Inbox Hub (chats, email, alerts / notification stream)
             "widget-music-player" to WidgetConfig("inbox", 0, isEnabled = true),

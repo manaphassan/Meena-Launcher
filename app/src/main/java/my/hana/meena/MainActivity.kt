@@ -501,6 +501,7 @@ fun MeenaHomeScreen(
     var showLocationDisclosure by remember { mutableStateOf(false) }
     var showCalendarDisclosure by remember { mutableStateOf(false) }
     var showBluetoothDisclosure by remember { mutableStateOf(false) }
+    var showContactsDisclosure by remember { mutableStateOf(false) }
 
     val bluetoothPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
@@ -1009,6 +1010,7 @@ fun MeenaHomeScreen(
                             onRequestBluetoothPermission = {
                                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) showBluetoothDisclosure = true
                             },
+                            onRequestContactsPermission = { showContactsDisclosure = true },
                             onOpenSettings = {
                                 settingsInitialTab = "widgets"
                                 isSettingsOpen = true
@@ -1316,6 +1318,25 @@ fun MeenaHomeScreen(
                     bluetoothPermissionLauncher.launch(android.Manifest.permission.BLUETOOTH_CONNECT)
                 },
                 onDismiss = { showBluetoothDisclosure = false }
+            )
+        }
+
+        if (showContactsDisclosure) {
+            val contactsLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (granted) my.hana.meena.data.system.ContactPhotosRepository.refresh(context)
+            }
+            MetroDialog(
+                title = stringResource(R.string.disclosure_contacts_title),
+                message = stringResource(R.string.disclosure_contacts_body),
+                confirmText = stringResource(R.string.action_yes),
+                dismissText = stringResource(R.string.action_no),
+                onConfirm = {
+                    showContactsDisclosure = false
+                    contactsLauncher.launch(android.Manifest.permission.READ_CONTACTS)
+                },
+                onDismiss = { showContactsDisclosure = false }
             )
         }
 

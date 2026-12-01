@@ -360,6 +360,7 @@ internal val SETTINGS_WIDGET_TITLES = linkedMapOf<String, Int>(
     "widget-scanner" to R.string.widget_name_scanner,
     "widget-app-widgets" to R.string.widget_name_app_widgets,
     "widget-games" to R.string.widget_name_games,
+    "widget-people" to R.string.widget_name_people,
     "widget-conversations" to R.string.widget_name_chats,
     "widget-email" to R.string.widget_name_email,
     "widget-notifications" to R.string.widget_name_alerts,

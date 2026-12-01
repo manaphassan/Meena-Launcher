@@ -114,6 +114,7 @@ fun TodayHub(
     onRequestCalendarPermission: () -> Unit = {},
     onRequestLocationPermission: () -> Unit = {},
     onRequestBluetoothPermission: () -> Unit = {},
+    onRequestContactsPermission: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenWeatherDetail: () -> Unit = {},
     onOpenNearbyMap: () -> Unit = {},
@@ -2036,7 +2037,7 @@ fun TodayHub(
                         }
 
                         if (showNetwork) {
-                        network?.let { snap ->
+                            network?.let { snap ->
                             Spacer(modifier = Modifier.height(my.hana.meena.theme.MeenaSpacing.m))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -2097,8 +2098,84 @@ fun TodayHub(
                                     )
                                 }
                             }
-                        }
+                            }
                         } // end if (showNetwork)
+                    } // end CollapsibleWidget content
+                } // close games case
+
+                "widget-people" -> {
+                    val contactPhotos by my.hana.meena.data.system.ContactPhotosRepository.photos.collectAsState()
+                    val hasContactPermission = my.hana.meena.data.system.ContactPhotosRepository.hasPermission(context)
+                    LaunchedEffect(hasContactPermission) {
+                        if (hasContactPermission) my.hana.meena.data.system.ContactPhotosRepository.load(context)
+                    }
+                    CollapsibleWidget(
+                        title = stringResource(R.string.widget_name_people),
+                        isCollapsed = settings.widgetConfigs[widgetId]?.isCollapsed ?: false,
+                        onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) }
+                    ) {
+                        if (!hasContactPermission) {
+                            Text(
+                                text = stringResource(R.string.people_allow_prompt),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MeenaTextMuted,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .metroClickable { onRequestContactsPermission() }
+                                    .padding(vertical = my.hana.meena.theme.MeenaSpacing.s)
+                            )
+                        } else if (contactPhotos.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.people_empty),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MeenaTextMuted,
+                                modifier = Modifier.padding(vertical = my.hana.meena.theme.MeenaSpacing.s)
+                            )
+                        } else {
+                            // WP People tile mosaic: grid of contact photos
+                            val cols = 3
+                            val rows = contactPhotos.chunked(cols)
+                            Column(verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)) {
+                                rows.take(3).forEach { row ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)
+                                    ) {
+                                        row.forEach { contact ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .aspectRatio(1f)
+                                                    .metroClickable {
+                                                        my.hana.meena.data.system.ContactPhotosRepository.openContact(context, contact)
+                                                    }
+                                            ) {
+                                                Image(
+                                                    bitmap = contact.photo,
+                                                    contentDescription = contact.name.lowercase(),
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+                                                Text(
+                                                    text = contact.name.split(" ").first().lowercase(),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = my.hana.meena.theme.MeenaOnAccent,
+                                                    maxLines = 1,
+                                                    modifier = Modifier
+                                                        .align(Alignment.BottomStart)
+                                                        .padding(my.hana.meena.theme.MeenaSpacing.s)
+                                                )
+                                            }
+                                        }
+                                        // Fill remaining cells if row is short
+                                        repeat(cols - row.size) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
