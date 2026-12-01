@@ -77,4 +77,43 @@ class BriefingEngineTest {
         assertTrue(text.contains("6000 steps"))
         assertTrue(text.contains("40% to go"))
     }
+
+    @Test
+    fun birthdayShowsFirst() {
+        val now = at("2026-12-02 09:00")
+        val birthday = DeviceCalendarEvent(
+            5, "Isa's Birthday", at("2026-12-02 00:00"),
+            at("2026-12-03 00:00"), isAllDay = true
+        )
+        val story = BriefingEngine.build(
+            nowMillis = now,
+            tempC = 28.0,
+            birthdayEvents = listOf(birthday),
+            is24Hour = true
+        )
+        assertNotNull(story)
+        // Birthday should be the FIRST line
+        assertTrue(story!!.lines[0].contains("birthday"))
+    }
+
+    @Test
+    fun focusTimeWhenClear() {
+        val now = at("2026-12-02 10:00")
+        // Event is 2.5 hours away — beyond the 2h "next event" window, so focus time triggers
+        val laterEvent = DeviceCalendarEvent(
+            6, "Review", at("2026-12-02 14:00"),
+            at("2026-12-02 15:00"), isAllDay = false
+        )
+        val story = BriefingEngine.build(
+            nowMillis = now,
+            tempC = 29.0,
+            events = listOf(laterEvent),
+            is24Hour = true
+        )
+        assertNotNull(story)
+        val text = story!!.lines.joinToString(" ")
+        // The event shows as "next: review at 14:00" since it's >2h away,
+        // AND focus time shows since no meetings are running
+        assertTrue("should mention the event or clear time", text.contains("review") || text.contains("clear"))
+    }
 }

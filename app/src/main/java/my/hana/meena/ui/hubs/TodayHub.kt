@@ -480,15 +480,41 @@ fun TodayHub(
                         ?: (weatherState as? WidgetState.Stale)?.data
                     val calEvents = (calendarState as? CalendarState.Ready)?.events ?: emptyList()
                     val notifs by my.hana.meena.data.system.NotificationRepository.notificationsFlow.collectAsState(initial = emptyList())
+                    // Screen time (may not have access)
+                    val briefScreenTime = remember(currentTime) {
+                        if (my.hana.meena.data.system.ScreenTimeRepository.hasAccess(context)) {
+                            runCatching { my.hana.meena.data.system.ScreenTimeRepository.today(context)?.totalMinutes }.getOrNull()
+                        } else null
+                    }
+                    // Today's spending
+                    val briefSpending by my.hana.meena.data.system.SpendingRepository.state.collectAsState()
+                    val spentToday = remember(briefSpending) {
+                        val txs = (briefSpending as? WidgetState.Ready)?.data ?: emptyList()
+                        val todayStart = java.util.Calendar.getInstance().apply {
+                            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+                            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+                        }.timeInMillis
+                        txs.filter { it.timestamp >= todayStart }.sumOf { it.amount }.takeIf { it > 0 }
+                    }
                     val briefing = remember(
-                        currentTime, weatherData, calEvents, notifs
+                        currentTime, weatherData, calEvents, notifs, briefScreenTime, spentToday, fitTelemetry
                     ) {
+                        // Birthday events: all-day events in the next 7 days with "birthday" in title
+                        val allEvents = (calendarState as? CalendarState.Ready)?.events ?: emptyList()
+                        val birthdayEvents = allEvents.filter {
+                            it.isAllDay && it.title.contains("birthday", ignoreCase = true)
+                        }
                         my.hana.meena.data.system.BriefingEngine.build(
                             nowMillis = System.currentTimeMillis(),
                             tempC = weatherData?.current?.temperature?.toDouble(),
                             weatherCondition = weatherData?.current?.condition,
                             events = calEvents,
                             unreadCount = notifs.size,
+                            steps = fitTelemetry.stepsToday.takeIf { it > 0 },
+                            stepGoal = settings.stepGoal,
+                            spentToday = spentToday,
+                            screenMinutes = briefScreenTime?.toInt(),
+                            birthdayEvents = birthdayEvents,
                             is24Hour = settings.is24HourFormat
                         )
                     }
@@ -2144,6 +2170,15 @@ fun TodayHub(
                     val hasContactPermission = my.hana.meena.data.system.ContactPhotosRepository.hasPermission(context)
                     LaunchedEffect(hasContactPermission) {
                         if (hasContactPermission) my.hana.meena.data.system.ContactPhotosRepository.load(context)
+                    }
+                    // Shuffle one photo every 5 seconds while on screen (WP People tile)
+                    LaunchedEffect(isOnScreen, contactPhotos) {
+                        if (isOnScreen && contactPhotos.size > 1) {
+                            while (true) {
+                                kotlinx.coroutines.delay(5_000L)
+                                my.hana.meena.data.system.ContactPhotosRepository.shuffle()
+                            }
+                        }
                     }
                     CollapsibleWidget(
                         title = stringResource(R.string.widget_name_people),

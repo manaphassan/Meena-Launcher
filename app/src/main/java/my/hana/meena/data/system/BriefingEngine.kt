@@ -34,11 +34,22 @@ object BriefingEngine {
         spentToday: Double? = null,
         /** Screen time today in minutes, or null. */
         screenMinutes: Int? = null,
+        /** All-day events that contain "birthday" — detected from the calendar. */
+        birthdayEvents: List<DeviceCalendarEvent> = emptyList(),
         is24Hour: Boolean = true
     ): Story? {
         val lines = mutableListOf<String>()
         val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
         val hour = cal.get(Calendar.HOUR_OF_DAY)
+
+        // Birthday line first — family comes before weather
+        val birthdays = birthdayEvents.filter {
+            it.isAllDay && it.title.contains("birthday", ignoreCase = true)
+        }
+        if (birthdays.isNotEmpty()) {
+            val names = birthdays.map { PlainText.stripEmoji(it.title).lowercase(Locale.UK) }
+            lines += names.joinToString(". ") + "."
+        }
 
         // Time-aware greeting (from the clock, not fabricated)
         val greeting = when (hour) {
@@ -86,6 +97,19 @@ object BriefingEngine {
                 steps > 0 -> "$steps steps so far."
                 else -> null
             } ?: ""
+        } else if (meetingCount == 0 && hour in 9..17) {
+            // Focus time: no meetings running and nothing soon
+            val nextTimed = events.filter { !it.isAllDay && it.startTime > nowMillis }.minByOrNull { it.startTime }
+            if (nextTimed != null) {
+                val minutesUntil = ((nextTimed.startTime - nowMillis) / 60_000L).toInt()
+                if (minutesUntil > 60) {
+                    val fmt = SimpleDateFormat(if (is24Hour) "HH:mm" else "h:mm a", Locale.UK)
+                    lines += "clear until ${fmt.format(java.util.Date(nextTimed.startTime)).lowercase()}."
+                }
+            } else if (tempC != null) {
+                // No events at all today
+                lines += "no events today."
+            }
         }
 
         // Line 3: evening summary (after 6pm)
