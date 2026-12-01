@@ -10,6 +10,8 @@
     <!-- Precise location for the nearby map, approved by the owner on 14 Nov 2026. Android 12+ lets the user pick approximate instead. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- People tile mosaic: contact photos on favourite tiles. Approved by owner 2 Dec 2026. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- Connected devices widget: BLUETOOTH_CONNECT on Android 12+, the install-time BLUETOOTH permission before that. -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
