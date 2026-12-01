@@ -226,33 +226,25 @@ fun FavouriteTiles(
                                     modifier = Modifier.fillMaxSize()
                                 )
                             } else {
-                                // App tile: icon fills the tile, scaled to fit.
-                                // The adaptive icon's transparent padding naturally shows
-                                // the accent fill underneath, like WP8's flat icon on accent.
-                                if (glyph != null) {
-                                    val glyphSize = when {
-                                        isLarge -> 88.dp
-                                        isSmall -> 40.dp
-                                        else -> 56.dp
-                                    }
-                                    Image(
-                                        bitmap = bitmap,
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .align(Alignment.Center)
-                                            .size(glyphSize),
-                                        colorFilter = ColorFilter.tint(my.hana.meena.theme.MeenaOnAccent)
-                                    )
-                                } else {
-                                    // Full-colour app icon: fill the tile with Fit,
-                                    // the adaptive mask's padding becomes the tile margin.
-                                    Image(
-                                        bitmap = bitmap,
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
+                                // App tile: icon centred on accent background (WP8 style).
+                                // The icon includes Android's adaptive mask and padding;
+                                // it stays at a fixed size, never fills the tile.
+                                val iconSize = when {
+                                    isLarge && glyph != null -> 88.dp
+                                    isLarge -> 72.dp
+                                    isSmall && glyph != null -> 40.dp
+                                    isSmall -> 32.dp
+                                    glyph != null -> 56.dp
+                                    else -> 44.dp
                                 }
+                                Image(
+                                    bitmap = bitmap,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .align(Alignment.Center)
+                                        .size(iconSize),
+                                    colorFilter = if (glyph != null) ColorFilter.tint(my.hana.meena.theme.MeenaOnAccent) else null
+                                )
                             }
                         }
 
