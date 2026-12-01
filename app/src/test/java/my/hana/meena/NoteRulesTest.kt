@@ -113,4 +113,91 @@ class NoteRulesTest {
         assertEquals("- bullet", NoteRules.toggleLine("- bullet", 0))
         assertEquals("plain text", NoteRules.toggleLine("plain text", 0))
     }
+
+    // ── inlineSpans ─────────────────────────────────────────────────────────────────────
+
+    private fun String.content(span: NoteRules.InlineSpan) =
+        substring(span.contentStart, span.contentEnd)
+
+    @Test
+    fun inlineSpans_plainTextHasNoSpans() {
+        assertEquals(emptyList<NoteRules.InlineSpan>(), NoteRules.inlineSpans(""))
+        assertEquals(emptyList<NoteRules.InlineSpan>(), NoteRules.inlineSpans("just plain text"))
+    }
+
+    @Test
+    fun inlineSpans_bold_detectsDoubleAsterisk() {
+        val text = "say **hello** there"
+        val spans = NoteRules.inlineSpans(text)
+        assertEquals(1, spans.size)
+        assertEquals(NoteRules.InlineType.Bold, spans[0].type)
+        assertEquals("hello", text.content(spans[0]))
+    }
+
+    @Test
+    fun inlineSpans_italic_detectsUnderscore() {
+        val text = "read _this_ carefully"
+        val spans = NoteRules.inlineSpans(text)
+        assertEquals(1, spans.size)
+        assertEquals(NoteRules.InlineType.Italic, spans[0].type)
+        assertEquals("this", text.content(spans[0]))
+    }
+
+    @Test
+    fun inlineSpans_code_detectsBacktick() {
+        val text = "run `cmd` now"
+        val spans = NoteRules.inlineSpans(text)
+        assertEquals(1, spans.size)
+        assertEquals(NoteRules.InlineType.Code, spans[0].type)
+        assertEquals("cmd", text.content(spans[0]))
+    }
+
+    @Test
+    fun inlineSpans_multipleSpansInOneLine() {
+        val text = "**bold** and _italic_ and `code`"
+        val spans = NoteRules.inlineSpans(text)
+        assertEquals(3, spans.size)
+        assertEquals(NoteRules.InlineType.Bold,   spans[0].type)
+        assertEquals(NoteRules.InlineType.Italic, spans[1].type)
+        assertEquals(NoteRules.InlineType.Code,   spans[2].type)
+        assertEquals("bold",   text.content(spans[0]))
+        assertEquals("italic", text.content(spans[1]))
+        assertEquals("code",   text.content(spans[2]))
+    }
+
+    @Test
+    fun inlineSpans_unclosedMarkersReturnEmpty() {
+        assertEquals(emptyList<NoteRules.InlineSpan>(), NoteRules.inlineSpans("**unclosed bold"))
+        assertEquals(emptyList<NoteRules.InlineSpan>(), NoteRules.inlineSpans("_unclosed italic"))
+        assertEquals(emptyList<NoteRules.InlineSpan>(), NoteRules.inlineSpans("`unclosed code"))
+    }
+
+    @Test
+    fun inlineSpans_singleAsteriskIsNotItalic() {
+        // "* task" is a BuJo task-line marker, not inline formatting
+        assertEquals(emptyList<NoteRules.InlineSpan>(), NoteRules.inlineSpans("* task item"))
+    }
+
+    @Test
+    fun inlineSpans_rawRangeCoversMarkersAndContent() {
+        val text = "**hi**"
+        val spans = NoteRules.inlineSpans(text)
+        assertEquals(1, spans.size)
+        assertEquals(0, spans[0].rawStart)
+        assertEquals(text.length, spans[0].rawEnd)   // 6
+        assertEquals(2, spans[0].contentStart)
+        assertEquals(4, spans[0].contentEnd)
+        assertEquals("hi", text.content(spans[0]))
+    }
+
+    @Test
+    fun inlineSpans_italicUnderscoreAtWordStart() {
+        // Leading underscore followed by a space is NOT italic
+        assertEquals(emptyList<NoteRules.InlineSpan>(), NoteRules.inlineSpans("_ not italic"))
+        // Leading underscore followed by a letter IS italic
+        val text = "_ok_"
+        val spans = NoteRules.inlineSpans(text)
+        assertEquals(1, spans.size)
+        assertEquals("ok", text.content(spans[0]))
+    }
 }

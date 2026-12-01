@@ -301,10 +301,6 @@
     <string name="disclosure_bluetooth_title">nearby devices</string>
     <string name="disclosure_bluetooth_body">meena checks which bluetooth devices are connected, like your band or headphones, and shows their names on today. it doesn\'t scan for new devices, and names stay on your phone.</string>
     <string name="disclosure_bluetooth_question">allow nearby devices?</string>
-    <string name="widget_wikipedia_title">wikipedia</string>
-    <string name="wikipedia_loading">finding an article…</string>
-    <string name="wikipedia_source">%1$s · from wikipedia, cc by-sa · tap to read</string>
-    <string name="wikipedia_another">show another</string>
     <string name="tap_to_retry">tap to retry</string>
     <string name="updated_minutes_ago">updated %1$dm ago</string>
     <string name="updated_hours_ago">updated %1$dh ago</string>
@@ -370,7 +366,6 @@
     <string name="widget_name_devices">connected devices</string>
     <string name="widget_name_phone">phone</string>
     <string name="widget_name_nearby">nearby</string>
-    <string name="widget_name_wikipedia">wikipedia</string>
     <string name="widget_name_chats">chats</string>
     <string name="widget_name_alerts">alerts</string>
     <string name="widget_name_music">now playing</string>
@@ -409,6 +404,7 @@
     <string name="notif_page_intro">meena reads notifications to show alerts, chats and bank spending. the text stays on your phone.</string>
     <string name="theme_background_title">background</string>
     <string name="theme_dark">dark</string>
+    <string name="theme_midnight">midnight</string>
     <string name="theme_light">light</string>
     <string name="theme_paper">paper</string>
     <string name="theme_paper_mono">black and white</string>
@@ -616,7 +612,7 @@
     <string name="notes_note_title">note</string>
     <string name="notes_edit">edit</string>
     <string name="notes_edit_title">edit note</string>
-    <string name="notes_edit_hint">start a line with - for a note, * for a task, or x when it\u2019s done.</string>
+    <string name="notes_edit_hint">- note · * task · x done · **bold** · _italic_ · `code`</string>
     <string name="notes_make_list">make it a list</string>
     <string name="notes_make_list_hint">each line, or each comma, becomes its own item</string>
     <string name="notes_make_text">make it plain text</string>
@@ -763,10 +759,11 @@
     <string name="favourites_move_left">move left</string>
     <string name="favourites_move_right">move right</string>
     <string name="favourites_menu_action">options</string>
-    <string name="favourites_full">today has room for 8 favourites. remove one first.</string>
+    <string name="favourites_full">today has room for 12 favourites. remove one first.</string>
     <string name="favourites_make_group">make a group of 4 small tiles</string>
     <string name="favourites_make_wide">make it wide</string>
     <string name="favourites_make_normal">make it normal size</string>
+    <string name="favourites_make_large">make it large</string>
     <string name="favourites_group_title">group</string>
     <string name="favourites_group_add">add an app</string>
     <string name="favourites_group_add_title">add to group</string>
@@ -800,6 +797,11 @@
     <string name="settings_reorder_title">reorder widgets</string>
     <string name="settings_reorder_status">move widgets up or down on today</string>
     <string name="settings_reorder_intro">tap up or down to move a widget. the order changes on the today page right away.</string>
+    <string name="settings_visible_pages_title">visible pages</string>
+    <string name="settings_visible_pages_all_on">all on</string>
+    <string name="settings_visible_pages_hidden" tools:ignore="PluralsCandidate">%1$d hidden</string>
+    <string name="settings_visible_pages_intro">turn a page off to hide it. today and apps are always shown.</string>
+    <string name="settings_visible_pages_locked">always on</string>
     <string name="settings_reorder_up">up</string>
     <string name="settings_reorder_down">down</string>
 
@@ -854,6 +856,24 @@
     <string name="widget_name_app_widgets">app widgets</string>
     <string name="app_widgets_empty">put widgets from your other apps here.</string>
     <string name="app_widgets_add">add a widget</string>
+
+    <!-- Games widget -->
+    <string name="widget_name_games">games</string>
+    <string name="games_needs_access">turn on usage access to see your games and time played.</string>
+    <string name="games_empty">no games found</string>
+    <string name="games_cache">cache %1$s</string>
+    <string name="games_network_test">test</string>
+    <string name="games_network_testing">testing…</string>
+    <string name="games_ping_result">%1$d ms</string>
+    <string name="games_network_mbps">est. %1$d mbps</string>
+    <string name="games_network_kbps">est. %1$d kbps</string>
+    <string name="games_ping_failed">timed out — tap to retry</string>
+    <string name="games_sort_title">sort by</string>
+    <string name="games_sort_recent">last played</string>
+    <string name="games_sort_size">size</string>
+    <string name="games_sort_name">name</string>
+    <string name="games_show_network_title">network row</string>
+    <string name="games_show_network_hint">connection type and ping test</string>
     <string name="app_widgets_pick_title">pick a widget</string>
     <string name="app_widgets_none">no app on this phone offers a widget</string>
     <string name="app_widgets_failed">couldn’t add that widget. try again.</string>
@@ -876,7 +896,7 @@
     <string name="widget_name_email">email</string>
     <string name="inbox_email_prompt">want your email here? turn on notification access. meena reads it on your phone only.</string>
     <string name="inbox_more" tools:ignore="PluralsCandidate">%1$d more</string>
-    <string name="inbox_app_count">%1$s · %2$d</string>
+    <string name="inbox_less">less</string>
     <string name="inbox_reply">reply</string>
     <string name="inbox_reply_hint">type a reply</string>
     <string name="inbox_reply_sent">sent</string>

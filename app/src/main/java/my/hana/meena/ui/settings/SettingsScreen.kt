@@ -43,8 +43,6 @@ import androidx.compose.material3.Icon
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -339,6 +337,7 @@ fun normalizeSettingsTab(tab: String): String = when (tab) {
 
 /** Name shown for a base theme id. */
 internal fun themeLabelRes(baseTheme: String): Int = when (baseTheme) {
+    "midnight" -> R.string.theme_midnight
     "light" -> R.string.theme_light
     "paper" -> R.string.theme_paper
     else -> R.string.theme_dark
@@ -359,9 +358,9 @@ internal val SETTINGS_WIDGET_TITLES = linkedMapOf<String, Int>(
     "widget-device-telemetry" to R.string.widget_name_phone,
     "widget-screen-time" to R.string.widget_name_screen_time,
     "widget-map-radar" to R.string.widget_name_nearby,
-    "widget-wikipedia" to R.string.widget_name_wikipedia,
     "widget-scanner" to R.string.widget_name_scanner,
     "widget-app-widgets" to R.string.widget_name_app_widgets,
+    "widget-games" to R.string.widget_name_games,
     "widget-conversations" to R.string.widget_name_chats,
     "widget-email" to R.string.widget_name_email,
     "widget-notifications" to R.string.widget_name_alerts,
@@ -430,6 +429,15 @@ private fun LazyListScope.pagesTab(settingsState: MeenaUserSettings, onUpdate: (
             title = stringResource(R.string.settings_reorder_title),
             status = stringResource(R.string.settings_reorder_status),
             onClick = { open("look:reorder") }
+        )
+    }
+    item {
+        val hiddenCount = listOf("inbox", "news", "money").count { it !in settingsState.enabledHubs }
+        SettingsPivotRow(
+            title = stringResource(R.string.settings_visible_pages_title),
+            status = if (hiddenCount == 0) stringResource(R.string.settings_visible_pages_all_on)
+                     else stringResource(R.string.settings_visible_pages_hidden, hiddenCount),
+            onClick = { open("look:pages") }
         )
     }
     groupWidgetsByPage(settingsState.widgetConfigs).forEach { (hub, ids) ->
@@ -1226,6 +1234,33 @@ private fun SubPageContainer(
                         }
                     }
                 }
+
+                "widget-games" -> {
+                    item {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(stringResource(R.string.widget_more_group), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                    item {
+                        SettingSegmentedRow(
+                            title = stringResource(R.string.games_sort_title),
+                            options = listOf(
+                                "recent" to stringResource(R.string.games_sort_recent),
+                                "size"   to stringResource(R.string.games_sort_size),
+                                "name"   to stringResource(R.string.games_sort_name)
+                            ),
+                            selectedKey = custom("sort_by", "recent"),
+                            onSelectKey = { setCustom("sort_by", it) }
+                        )
+                    }
+                    item {
+                        SettingToggleRow(
+                            title = stringResource(R.string.games_show_network_title),
+                            subtitle = stringResource(R.string.games_show_network_hint),
+                            checked = custom("show_network", "true") == "true",
+                            onCheckedChange = { setCustom("show_network", it.toString()) }
+                        )
+                    }
+                }
             }
         }
 
@@ -1421,6 +1456,7 @@ private fun SubPageContainer(
                     title = stringResource(R.string.theme_background_title),
                     options = listOf(
                         "dark" to stringResource(R.string.theme_dark),
+                        "midnight" to stringResource(R.string.theme_midnight),
                         "light" to stringResource(R.string.theme_light),
                         "paper" to stringResource(R.string.theme_paper)
                     ),
@@ -1775,6 +1811,92 @@ private fun SubPageContainer(
                                     .padding(horizontal = my.hana.meena.theme.MeenaSpacing.m, vertical = my.hana.meena.theme.MeenaSpacing.m)
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        subPageId == "look:pages" -> {
+            item {
+                MetroSubPageHeader(
+                    parentTitle = stringResource(R.string.settings_tab_pages),
+                    pageTitle = stringResource(R.string.settings_visible_pages_title),
+                    onBack = onBack
+                )
+            }
+            item {
+                Text(
+                    text = stringResource(R.string.settings_visible_pages_intro),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MeenaTextMuted,
+                    modifier = Modifier.padding(bottom = my.hana.meena.theme.MeenaSpacing.m)
+                )
+            }
+            listOf(
+                "inbox" to R.string.settings_page_inbox,
+                "news"  to R.string.settings_page_news,
+                "money" to R.string.settings_page_money
+            ).forEach { (hub, labelRes) ->
+                item(key = "hub-toggle-$hub") {
+                    val isOn = hub in settingsState.enabledHubs
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .metroClickable {
+                                onUpdate { s ->
+                                    val hubs = s.enabledHubs.toMutableSet()
+                                    if (isOn) hubs.remove(hub) else hubs.add(hub)
+                                    s.copy(enabledHubs = hubs)
+                                }
+                            }
+                            .padding(vertical = my.hana.meena.theme.MeenaSpacing.s),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (isOn) MeenaTextWhite else MeenaTextMuted,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MetroToggle(
+                            checked = isOn,
+                            onCheckedChange = { nowOn ->
+                                onUpdate { s ->
+                                    val hubs = s.enabledHubs.toMutableSet()
+                                    if (nowOn) hubs.add(hub) else hubs.remove(hub)
+                                    s.copy(enabledHubs = hubs)
+                                }
+                            },
+                            modifier = Modifier.padding(start = my.hana.meena.theme.MeenaSpacing.m),
+                            showLabel = false
+                        )
+                    }
+                }
+            }
+            listOf(
+                "today" to R.string.settings_page_today,
+                "apps"  to R.string.settings_page_apps
+            ).forEach { (hub, labelRes) ->
+                item(key = "hub-locked-$hub") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .padding(vertical = my.hana.meena.theme.MeenaSpacing.s),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MeenaTextMuted,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_visible_pages_locked),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MeenaTextMuted
+                        )
                     }
                 }
             }

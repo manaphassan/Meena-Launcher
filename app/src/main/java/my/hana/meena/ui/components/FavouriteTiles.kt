@@ -7,13 +7,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +28,7 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.zIndex
@@ -53,7 +52,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun FavouriteTiles(
     pinnedAppIds: List<String>,
@@ -68,6 +67,8 @@ fun FavouriteTiles(
     onSetPinned: (List<String>) -> Unit = {},
     wideIds: List<String> = emptyList(),
     onSetWide: (List<String>) -> Unit = {},
+    largeIds: List<String> = emptyList(),
+    onSetLarge: (List<String>) -> Unit = {},
     liveFaces: Map<String, List<my.hana.meena.data.system.LiveFace>> = emptyMap(),
     /** Fuller faces for wide tiles; a wide tile without its own falls back to [liveFaces]. */
     liveFacesWide: Map<String, List<my.hana.meena.data.system.LiveFace>> = emptyMap(),
@@ -84,7 +85,6 @@ fun FavouriteTiles(
     var shortcutPickApp by remember { mutableStateOf(false) }
     var shortcutPickFrom by remember { mutableStateOf<String?>(null) }
     val groupFullMsg = stringResource(R.string.favourites_group_full)
-    val fullMsg = stringResource(R.string.favourites_full)
 
     // Redraw when a shortcut tile finishes loading (or another app pins one).
     val shortcutRevision by my.hana.meena.data.system.ShortcutRepository.revision.collectAsState()
@@ -132,21 +132,23 @@ fun FavouriteTiles(
         return
     }
 
+    // Unified WP-style grid: large (2 by 2), wide (2 by 1), and normal (1 by 1) tiles
+    // flow together with uniform gaps, exactly like Windows Phone 8.
     FavouriteGrid(
         slots = slots,
         perRow = perRow,
         wideIds = wideIds,
-        showAdd = slots.size < FavouriteRules.MAX,
+        largeIds = largeIds,
+        showAdd = true,
         onAdd = onOpenApps,
         addColor = tileColor,
         onMove = { from, to ->
-            // Slots skip apps that aren't installed, so move by id in the saved list.
             val fromIndex = pinnedAppIds.indexOf(slots[from].id)
             val toIndex = pinnedAppIds.indexOf(slots[to].id)
             if (fromIndex >= 0 && toIndex >= 0) onMoveApp(fromIndex, toIndex)
         },
         onHold = { index -> selectedForMenu = slots[index].id }
-    ) { index, slot, isWide, tileModifier, gesture ->
+    ) { index, slot, isWide, isLarge, tileModifier, gesture ->
             // Screen readers can't hold and drag; their long press opens the menu, which can move tiles too.
             val menuLabel = stringResource(R.string.favourites_menu_action)
             val openMenu: () -> Boolean = { selectedForMenu = slot.id; true }
@@ -170,8 +172,15 @@ fun FavouriteTiles(
                         tileColor
                     }
                     val realPkg = app.shortcutPackage ?: app.packageName
-                    val unreadCount = notificationCounts[realPkg] ?: 0
-                    val faces = (if (isWide) liveFacesWide[realPkg] else null) ?: liveFaces[realPkg].orEmpty()
+                    // Shortcut tiles (e.g. a WhatsApp conversation) look up per-contact counts
+                    // by their slot ID; regular tiles use the package name.
+                    val isShortcutTile = app.shortcutId != null
+                    val unreadCount = if (isShortcutTile) {
+                        notificationCounts[slot.id] ?: 0
+                    } else {
+                        notificationCounts[realPkg] ?: 0
+                    }
+                    val faces = (if (isWide || isLarge) liveFacesWide[slot.id] else null) ?: liveFaces[slot.id].orEmpty()
                     val tileDescription = buildString {
                         append(app.label.lowercase())
                         if (!veiled) faces.forEach { face ->
@@ -187,7 +196,7 @@ fun FavouriteTiles(
                         index = index,
                         color = appTileColor,
                         interactionSource = pressSource,
-                        wide = isWide,
+                        wide = isWide || isLarge,
                         modifier = tileModifier
                             .semantics { contentDescription = tileDescription }
                             .combinedClickable(
@@ -199,28 +208,41 @@ fun FavouriteTiles(
                             .then(gesture)
                     ) {
                         // Shortcut tiles always show their full icon (contact photo); app tiles use glyph in monochrome.
-                        val isShortcutTile = app.shortcutId != null
                         val glyph = if (isMonochrome && !isShortcutTile && !colorful) app.glyphBitmap else null
                         val bitmap = glyph ?: app.iconBitmap
                         if (bitmap != null) {
-                            val iconSize = when {
-                                isSmall && glyph != null -> 32.dp
-                                isSmall -> 28.dp
-                                glyph != null -> 40.dp
-                                else -> 32.dp
+                            if (isShortcutTile && glyph == null) {
+                                // Contact shortcut: profile photo fills the whole tile
+                                // (Windows Phone People tile behaviour)
+                                Image(
+                                    bitmap = bitmap,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                // App tile: small glyph or icon centred on accent background
+                                val iconSize = when {
+                                    isLarge && glyph != null -> 56.dp
+                                    isLarge -> 48.dp
+                                    isSmall && glyph != null -> 32.dp
+                                    isSmall -> 28.dp
+                                    glyph != null -> 40.dp
+                                    else -> 32.dp
+                                }
+                                Image(
+                                    bitmap = bitmap,
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .align(Alignment.Center)
+                                        .size(iconSize),
+                                    colorFilter = if (glyph != null) ColorFilter.tint(my.hana.meena.theme.MeenaOnAccent) else null
+                                )
                             }
-                            Image(
-                                bitmap = bitmap,
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .size(iconSize),
-                                colorFilter = if (glyph != null) ColorFilter.tint(my.hana.meena.theme.MeenaOnAccent) else null
-                            )
                         }
 
                         // App Label: hidden on small tiles, unless the tile is wide
-                        if (!isSmall || isWide) {
+                        if (!isSmall || isWide || isLarge) {
                             Text(
                                 text = app.label.lowercase(),
                                 style = MaterialTheme.typography.labelSmall,
@@ -308,8 +330,22 @@ fun FavouriteTiles(
                                     addingTo = grouped[index]
                                 }
                                 val wide = menuId in wideIds
+                                val isLarge = menuId in largeIds
                                 MenuItem(stringResource(if (wide) R.string.favourites_make_normal else R.string.favourites_make_wide)) {
                                     onSetWide(if (wide) wideIds - menuId else (wideIds + menuId).filter { it in pinnedAppIds })
+                                    // Only remove from large when the tile is actually large (avoids a racing save)
+                                    if (!wide && menuId in largeIds) onSetLarge(largeIds - menuId)
+                                }
+                                if (isLarge) {
+                                    MenuItem(stringResource(R.string.favourites_make_normal)) {
+                                        onSetLarge(largeIds - menuId)
+                                    }
+                                } else {
+                                    MenuItem(stringResource(R.string.favourites_make_large)) {
+                                        onSetLarge((largeIds + menuId).filter { it in pinnedAppIds })
+                                        // Only remove from wide when the tile is actually wide (avoids a racing save)
+                                        if (menuId in wideIds) onSetWide(wideIds - menuId)
+                                    }
                                 }
                             }
                             if (index > 0) {
@@ -318,7 +354,7 @@ fun FavouriteTiles(
                             if (index < pinnedAppIds.size - 1) {
                                 MenuItem(stringResource(R.string.favourites_move_right)) { onMoveApp(index, index + 1) }
                             }
-                            if (pinnedAppIds.size < FavouriteRules.MAX) {
+                            if (true) {
                                 MenuItem(stringResource(R.string.favourites_add_shortcut)) {
                                     shortcutPickApp = true
                                 }
@@ -443,9 +479,7 @@ fun FavouriteTiles(
                 items = shortcuts.map { MetroPickerItem(key = it.packageName, title = it.label.lowercase()) },
                 selectedKey = "",
                 onSelect = { key ->
-                    if (pinnedAppIds.size >= FavouriteRules.MAX) {
-                        MetroMessage.show(fullMsg)
-                    } else if (key !in pinnedAppIds) {
+                    if (key !in pinnedAppIds) {
                         onSetPinned(pinnedAppIds + key)
                     }
                     shortcutPickFrom = null
@@ -458,33 +492,40 @@ fun FavouriteTiles(
 }
 
 /**
- * Lays out favourite slots in rows of [perRow] equal square cells. A wide slot is two cells and
- * the gap between them, so every row lines up; one that doesn't fit at a row's end starts the
- * next row. The add tile, when shown, takes the cell after the last slot.
+ * Lays out favourite slots in a 2D grid supporting mixed sizes: normal (1 by 1),
+ * wide (2 by 1), and large (2 by 2). Tiles are placed at the first cell where they
+ * fit, reading order. Uniform gaps between all tiles, exactly like Windows Phone 8.
  */
 @Composable
 private fun FavouriteGrid(
     slots: List<FavouriteSlot<my.hana.meena.data.system.DeviceAppInfo>>,
     perRow: Int,
     wideIds: List<String>,
+    largeIds: List<String>,
     showAdd: Boolean,
     onAdd: () -> Unit,
     addColor: Color,
-    /** A tile was held and dropped on another: move slot [from] to where slot [to] is. */
     onMove: (from: Int, to: Int) -> Unit = { _, _ -> },
-    /** A tile was held and let go without moving: open its menu. */
     onHold: (index: Int) -> Unit = {},
-    /**
-     * [gesture] must be added after the tile's own click handler, so the hold and drag are seen
-     * first and a held tile is never also opened.
-     */
-    tile: @Composable (index: Int, slot: FavouriteSlot<my.hana.meena.data.system.DeviceAppInfo>, isWide: Boolean, modifier: Modifier, gesture: Modifier) -> Unit
+    tile: @Composable (index: Int, slot: FavouriteSlot<my.hana.meena.data.system.DeviceAppInfo>, isWide: Boolean, isLarge: Boolean, modifier: Modifier, gesture: Modifier) -> Unit
 ) {
-    val isWide = slots.map { it is FavouriteSlot.App && it.id in wideIds && perRow >= 2 }
-    val cells = isWide.map { if (it) 2 else 1 } + (if (showAdd) listOf(1) else emptyList())
-    val rows = FavouriteRules.packRows(cells, perRow)
-    // Hold and drag to move a tile: it follows the finger, the tile under it dims, and letting go
-    // puts it there. Held without moving, the menu opens as before.
+    val colSpans = slots.map { s ->
+        when {
+            s is FavouriteSlot.App && s.id in largeIds && perRow >= 2 -> 2
+            s is FavouriteSlot.App && s.id in wideIds && perRow >= 2 -> 2
+            else -> 1
+        }
+    }
+    val rowSpans = slots.map { s ->
+        if (s is FavouriteSlot.App && s.id in largeIds && perRow >= 2) 2 else 1
+    }
+    val allColSpans = colSpans + (if (showAdd) listOf(1) else emptyList())
+    val allRowSpans = rowSpans + (if (showAdd) listOf(1) else emptyList())
+    val placements = my.hana.meena.data.system.FavouriteRules.packGrid(
+        allColSpans, allRowSpans, perRow, my.hana.meena.data.system.FavouriteRules.MAX_GRID_ROWS
+    )
+    val addPlaced = showAdd && placements.any { it.index == slots.size }
+
     val bounds = remember(slots) { androidx.compose.runtime.mutableStateMapOf<Int, androidx.compose.ui.geometry.Rect>() }
     var dragIndex by remember(slots) { mutableStateOf<Int?>(null) }
     var dragOffset by remember(slots) { mutableStateOf(Offset.Zero) }
@@ -496,86 +537,90 @@ private fun FavouriteGrid(
         return bounds.entries.firstOrNull { (i, r) -> i != from && r.contains(point) }?.key
     }
     val target = dragIndex?.let { targetOf(it) }
+
     androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val gap = my.hana.meena.theme.MeenaSpacing.s
         val cell = (maxWidth - gap * (perRow - 1)) / perRow
-        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-            rows.forEach { row ->
-                // The row holding the dragged tile is drawn last, so the tile passes over the others.
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(gap),
-                    modifier = Modifier.zIndex(if (dragIndex != null && dragIndex in row) 1f else 0f)
-                ) {
-                    row.forEach { i ->
-                        if (i < slots.size) {
-                            val wide = isWide[i]
-                            val width = if (wide) cell * 2 + gap else cell
-                            val dragging = dragIndex == i
-                            val dragModifier = Modifier
-                                .size(width, cell)
-                                .onGloballyPositioned { bounds[i] = it.boundsInRoot() }
-                                .zIndex(if (dragging) 1f else 0f)
-                                .graphicsLayer {
-                                    if (dragging) {
-                                        translationX = dragOffset.x
-                                        translationY = dragOffset.y
-                                        scaleX = 1.05f
-                                        scaleY = 1.05f
-                                    }
-                                    alpha = if (target == i) 0.5f else 1f
-                                }
-                            val gesture = Modifier
-                                .pointerInput(slots[i].id) {
-                                    detectDragGesturesAfterLongPress(
-                                        onDragStart = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            dragIndex = i
-                                            dragOffset = Offset.Zero
-                                        },
-                                        onDrag = { change, amount ->
-                                            change.consume()
-                                            dragOffset += amount
-                                        },
-                                        onDragEnd = {
-                                            val moved = dragOffset.getDistance() > slop * 2
-                                            val to = targetOf(i)
-                                            dragIndex = null
-                                            dragOffset = Offset.Zero
-                                            when {
-                                                !moved -> onHold(i)
-                                                to != null -> onMove(i, to)
-                                            }
-                                        },
-                                        onDragCancel = {
-                                            dragIndex = null
-                                            dragOffset = Offset.Zero
-                                        }
-                                    )
-                                }
-                            androidx.compose.runtime.key(slots[i].id) {
-                                tile(i, slots[i], wide, dragModifier, gesture)
+        val totalGridRows = placements.maxOfOrNull { it.row + it.rowSpan } ?: return@BoxWithConstraints
+        val totalHeight = cell * totalGridRows + gap * (totalGridRows - 1)
+
+        Box(modifier = Modifier.fillMaxWidth().height(totalHeight)) {
+            placements.forEach { p ->
+                val i = p.index
+                val xOff = (cell + gap) * p.col
+                val yOff = (cell + gap) * p.row
+                val w = cell * p.colSpan + gap * (p.colSpan - 1)
+                val h = cell * p.rowSpan + gap * (p.rowSpan - 1)
+
+                if (i < slots.size) {
+                    val isWide = p.colSpan >= 2 && p.rowSpan == 1
+                    val isLarge = p.colSpan >= 2 && p.rowSpan >= 2
+                    val dragging = dragIndex == i
+                    val dragModifier = Modifier
+                        .offset(x = xOff, y = yOff)
+                        .size(width = w, height = h)
+                        .onGloballyPositioned { bounds[i] = it.boundsInRoot() }
+                        .zIndex(if (dragging) 1f else 0f)
+                        .graphicsLayer {
+                            if (dragging) {
+                                translationX = dragOffset.x
+                                translationY = dragOffset.y
+                                scaleX = 1.05f
+                                scaleY = 1.05f
                             }
-                        } else {
-                            val addSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                            val addPressed by addSource.collectIsPressedAsState()
-                            val addTurn by androidx.compose.animation.core.animateFloatAsState(if (addPressed) 90f else 0f, label = "addTurn")
-                            Box(
-                                modifier = Modifier
-                                    .size(cell)
-                                    .background(addColor.copy(alpha = 0.2f))
-                                    .metroClickable(interactionSource = addSource, onClick = onAdd),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                androidx.compose.material3.Icon(
-                                    painter = androidx.compose.ui.res.painterResource(R.drawable.ic_thin_add),
-                                    contentDescription = stringResource(R.string.favourites_add),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .graphicsLayer { rotationZ = addTurn }
-                                )
-                            }
+                            alpha = if (target == i) 0.5f else 1f
                         }
+                    val gesture = Modifier
+                        .pointerInput(slots[i].id) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    dragIndex = i
+                                    dragOffset = Offset.Zero
+                                },
+                                onDrag = { change, amount ->
+                                    change.consume()
+                                    dragOffset += amount
+                                },
+                                onDragEnd = {
+                                    val moved = dragOffset.getDistance() > slop * 2
+                                    val to = targetOf(i)
+                                    dragIndex = null
+                                    dragOffset = Offset.Zero
+                                    when {
+                                        !moved -> onHold(i)
+                                        to != null -> onMove(i, to)
+                                    }
+                                },
+                                onDragCancel = {
+                                    dragIndex = null
+                                    dragOffset = Offset.Zero
+                                }
+                            )
+                        }
+                    androidx.compose.runtime.key(slots[i].id) {
+                        tile(i, slots[i], isWide, isLarge, dragModifier, gesture)
+                    }
+                } else if (addPlaced && i == slots.size) {
+                    val addSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    val addPressed by addSource.collectIsPressedAsState()
+                    val addTurn by androidx.compose.animation.core.animateFloatAsState(if (addPressed) 90f else 0f, label = "addTurn")
+                    Box(
+                        modifier = Modifier
+                            .offset(x = xOff, y = yOff)
+                            .size(width = w, height = h)
+                            .background(addColor.copy(alpha = 0.2f))
+                            .metroClickable(interactionSource = addSource, onClick = onAdd),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        androidx.compose.material3.Icon(
+                            painter = androidx.compose.ui.res.painterResource(R.drawable.ic_thin_add),
+                            contentDescription = stringResource(R.string.favourites_add),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .graphicsLayer { rotationZ = addTurn }
+                        )
                     }
                 }
             }

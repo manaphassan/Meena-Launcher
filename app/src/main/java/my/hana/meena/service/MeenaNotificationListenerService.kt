@@ -56,6 +56,7 @@ class MeenaNotificationListenerService : NotificationListenerService() {
 
                 if (title.isNotBlank() || text.isNotBlank()) {
                     SpendingRepository.parseAndRecordFromNotification(
+                        context = applicationContext,
                         packageName = packageName,
                         title = title,
                         text = text

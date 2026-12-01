@@ -1,33 +1,29 @@
 # Meena roadmap and milestones
 
-Status on 30 November 2026. Plan of record: [`meena-ui-fix-plan.md`](meena-ui-fix-plan.md) (milestones, phases, decisions) and [`meena-ui-fix-plan-v2.md`](meena-ui-fix-plan-v2.md) (UI score phases). What shipped: [`CHANGELOG.md`](../CHANGELOG.md).
+Status on 2 December 2026. Plan of record: [`meena-ui-fix-plan.md`](meena-ui-fix-plan.md) (milestones, phases, decisions) and [`meena-ui-fix-plan-v2.md`](meena-ui-fix-plan-v2.md) (UI score phases). What shipped: [`CHANGELOG.md`](../CHANGELOG.md).
 
 ## Where we are
 
-**Version 0.2.5**, published as a GitHub release on 30 November 2026. Built and tested on a TECNO KL8 (Android 14); installs on a Sony SO-02J (Android 8.0), where Family Link blocked it from opening during testing.
+**Version 0.4.0** (2 December 2026). Built and tested on a TECNO KL8 (Android 14).
 **Blocked on:** a personal Google Play developer account (owner; on hold for now, 16 Nov 2026).
 
-**New in 0.2.5:** the calculator quick action opens the calculator on phones like the TECNO, whose calculator can't be found the standard way; the first 24 UI tests; lint down to 25 warnings.
+**New in 0.4.0:**
+- **Unified WP8-style tile grid:** large, wide, and normal tiles flow together in one grid with uniform gaps. The old separate large-tile section is gone; `packGrid` places mixed sizes in reading order.
+- **Unlimited favourite tiles:** the 12-tile / 3-row cap is removed. Pin as many as you like; the grid scrolls.
+- **Midnight theme:** deep navy background (`#0D1B2A`), blue-tinted surfaces. All text passes WCAG 4.5:1.
+- **Inbox accent stripe:** 3dp accent left indicator on each notification row; icons bumped to 40dp.
+- **Interactive live tiles:** calendar tiles show a big date number + day name. Wide/large tiles cycle through individual notification previews (sender + text). Conversations excluded for privacy.
+- **Per-contact shortcut tiles:** a pinned WhatsApp/Telegram conversation shows only that person's unread count and live faces, not the whole app's.
+- **Spending tracker:** transactions persist encrypted, auto-categorised (food, transport, shopping, transfer, bills, other), monthly summaries computed, JSON export ready.
+- **Wikipedia widget removed** (decision D15).
+- **Wide tile fallback:** tiles that can't fit at requested size degrade to 1 by 1 instead of vanishing.
 
-**New in 0.2.4:** hold and drag to move favourite tiles; money settings start with holdings, with Google Sheets below as optional; the digital card link no longer sits under the tiles; lint down to 30 warnings.
-
-**New in 0.2.3:** holdings can no longer be wiped by saving from settings before they were read; light and paper themes fade the wallpaper to white; settings buttons have the Meena press.
-
-**New in 0.2.2** (details in the changelog):
-- Live faces on wide tiles, and the inbox player's cover and progress line.
-- Coin holdings priced from Frankfurter's daily rates, with the date shown.
-- Money page: section titles, holdings grouped by account with subtotals, one source line, even spacing.
-- Bright wallpapers are darkened on their own so faint text reads at 4.5:1.
-
-**Money, found 19 Nov 2026:** Google Sheets can't fetch Bursa Malaysia prices (`GOOGLEFINANCE` gives "not authorised to access data for exchange: 'KLSE'"), so Bursa holdings use a price you type. The owner chose not to change the plan or the sheet template for this.
-
-| Check | Result (30 Nov 2026, 0.2.5) |
+| Check | Result (2 Dec 2026, 0.4.0) |
 |---|---|
-| Unit tests | 294 live, 294 demo, 0 failed |
-| UI tests | 24 on the TECNO KL8, 0 failed (run before the calculator fix) |
+| Unit tests | 313 live, 313 demo, 0 failed |
+| UI tests | 24 on the TECNO KL8, 0 failed |
 | Lint | 0 errors, 25 warnings |
-| UI score (`meena-ui-score.md`) | 9.7 of 10; area 4 waits for the task test |
-| Release build | APK 4.04 MB, AAB 7.88 MB, ARM only, signed with the upload key |
+| Release build | Signed with the upload key |
 
 ## Milestones
 
@@ -36,6 +32,7 @@ Status on 30 November 2026. Plan of record: [`meena-ui-fix-plan.md`](meena-ui-fi
 | **M1: closed-test build** | Foundation, widget framework, settings, Meena UI skin, solat, weather, calendar, news, apps, alerts, phone, copy, compliance | **Done in code.** Play closed test not started (no account) |
 | **M2: money** | Portfolio, rates, quotes, Sheets bridge | **Done**, and extended: markets chart, ticker search, rates table, kijang emas |
 | **M3: health + mail API** | Health Connect, air quality, Gmail API unread count | Health Connect and air quality **done**. Gmail API **dropped** (owner, 15 Nov); email comes from notifications |
+| **M4: companion** | Unified tile grid, unlimited tiles, midnight theme, interactive live tiles, per-contact shortcuts, spending tracker, inbox accent stripe | **Done** (0.4.0, 2 Dec 2026) |
 
 ## Next (in order)
 
@@ -52,9 +49,20 @@ Status on 30 November 2026. Plan of record: [`meena-ui-fix-plan.md`](meena-ui-fi
 | 1 | Bank Negara API terms | Owner said yes to reading them in a browser (16 Nov); the agent still can't open the portal. Tell the agent if they ask for attribution or set limits, so the widget can follow them |
 | 2 | Task test comparison | Proposed: AIO Launcher (A) against Meena (B) on the Sony SO-02J; fallback: the Sony's own home screen. See `task-test-plan.md` |
 | 3 | Stock search inside Meena (Google sign-in to write the sheet) | Needs a new library, a Cloud setup and possibly Google review; not planned unless approved |
+| 4 | Transparent tiles | P0 on the companion roadmap; no approval needed (settings toggle, default off) |
+| 5 | Briefing engine | P1; builds morning/evening story cards from existing data sources |
+| 6 | People tile mosaic | Needs `READ_CONTACTS` permission approval |
 
 Dropped: "malaysia top 5" on the money page (owner, 16 Nov 2026).
 Done after 0.2.2, released in 0.2.3: light and paper themes fade the wallpaper to white so dark text reads (owner, 20 Nov 2026). Settings buttons have the Meena press (scale and tilt, no ripple). The holdings data-loss risk below is fixed.
+
+## Fixed decisions (D13–D15, 2 Dec 2026)
+
+| # | Decision |
+|---|---|
+| D13 | Spending is a persistent monthly tracker with auto-categorisation and chart analysis. Unlimited history, exportable as JSON. |
+| D14 | WhatsApp/Telegram contact shortcuts show per-contact unread counts and live faces, not the whole app's. Works for all chat apps. |
+| D15 | Wikipedia widget removed. |
 
 ## Backlog (not scheduled)
 
@@ -71,3 +79,4 @@ Done after 0.2.2, released in 0.2.3: light and paper themes fade the wallpaper t
 - Luno API for coin prices: its terms (section 19) bar passing on its market data without Luno's written consent.
 - Free stock APIs (Twelve Data, Finnhub, Massive, Marketstack): their free tiers don't allow one shared key in a public app. Details in `meena-ui-fix-plan.md`, 5.3.
 - Google ML Kit for the scanner: it sends usage data to Google ([data disclosure](https://developers.google.com/ml-kit/android-data-disclosure)). ZXing is used instead.
+- Wikipedia widget: removed in 0.4.0 (decision D15, 2 Dec 2026). Does not serve the family/work companion focus.

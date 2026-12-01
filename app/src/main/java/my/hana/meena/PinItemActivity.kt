@@ -94,7 +94,6 @@ class PinItemActivity : ComponentActivity() {
         val info = request.shortcutInfo ?: return failedMsg
         val key = FavouriteRules.shortcutKey(info.`package`, info.id)
         val alreadyThere = key in current.pinnedAppIds
-        if (!alreadyThere && current.pinnedAppIds.size >= FavouriteRules.MAX) return fullMsg
         if (!runCatching { request.accept() }.getOrDefault(false)) return failedMsg
         ShortcutRepository.rememberPinned(this, info)
         if (!alreadyThere) repo.saveSettings(current.copy(pinnedAppIds = current.pinnedAppIds + key))

@@ -53,6 +53,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -278,7 +279,7 @@ class MainActivity : ComponentActivity() {
                             settingsRepository = settingsRepository,
                             initialHubIndex = initialHub,
                             targetHubIndex = currentHubIntentIndex.value,
-                            homePresses = homePresses.value,
+                            homePresses = homePresses.intValue,
                             onLaunchApp = { packageName -> launchPackage(packageName) },
                             onOpenDialer = { openDialerIntent() },
                             onOpenMessages = { openMessagesIntent() },
@@ -301,7 +302,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Counts home presses while Meena is already in front; each one goes back to today. */
-    private var homePresses = mutableStateOf(0)
+    private var homePresses = mutableIntStateOf(0)
 
     override fun onNewIntent(intent: Intent) {
         // Read focus before the new intent is handled: true when the person is already on Meena.
@@ -314,7 +315,7 @@ class MainActivity : ComponentActivity() {
         if (hubExtra in 0..4) {
             currentHubIntentIndex.value = hubExtra
         } else if (alreadyOnHome && intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
-            homePresses.value += 1
+            homePresses.intValue += 1
         }
     }
 
@@ -592,16 +593,26 @@ fun MeenaHomeScreen(
         runCatching { my.hana.meena.data.system.InstalledAppsRepository.setIconPack(context.applicationContext, userSettings.iconPack) }
     }
 
-    val defaultHubClamped = (userSettings.defaultHubIndex).coerceIn(0, 4)
+    val activeHubs = remember(userSettings.enabledHubs) {
+        my.hana.meena.data.model.MeenaUserSettings.ALL_HUBS.filter { it in userSettings.enabledHubs }
+    }
+    val effectiveInitialHub = run {
+        val hubName = my.hana.meena.data.model.MeenaUserSettings.ALL_HUBS
+            .getOrNull(userSettings.defaultHubIndex) ?: "today"
+        maxOf(0, activeHubs.indexOf(hubName))
+    }
 
     val pagerState = rememberPagerState(
-        initialPage = defaultHubClamped,
-        pageCount = { 5 }
+        initialPage = effectiveInitialHub,
+        pageCount = { activeHubs.size }
     )
 
     LaunchedEffect(targetHubIndex) {
         if (targetHubIndex != null && targetHubIndex in 0..4) {
-            pagerState.animateScrollToPage(targetHubIndex)
+            val hubName = my.hana.meena.data.model.MeenaUserSettings.ALL_HUBS
+                .getOrNull(targetHubIndex) ?: return@LaunchedEffect
+            val activeIdx = activeHubs.indexOf(hubName)
+            if (activeIdx >= 0) pagerState.animateScrollToPage(activeIdx)
         }
     }
 
@@ -738,7 +749,7 @@ fun MeenaHomeScreen(
         Column(modifier = Modifier.fillMaxSize()) {
 
             // Panoramic Hub Pivot Header (WP7 / WP8.1 style - multi-speed parallax with right-edge peek)
-            val hubs = listOf("today", "inbox", "news", "money", "apps")
+            val hubs = activeHubs
             val headerScrollState = rememberScrollState()
             val localDensity = LocalDensity.current
             val screenWidthPx = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width
@@ -918,12 +929,12 @@ fun MeenaHomeScreen(
                     if (firstDown.position.y > topThresholdPx) return@awaitEachGesture
 
                     // Only trigger when the current page's list is at the very top
-                    val listAtTop = when (pagerState.currentPage) {
-                        0 -> hubTodayListState
-                        1 -> hubInboxListState
-                        2 -> hubNewsListState
-                        3 -> hubMoneyListState
-                        4 -> hubAppsListState
+                    val listAtTop = when (activeHubs.getOrNull(pagerState.currentPage)) {
+                        "today" -> hubTodayListState
+                        "inbox" -> hubInboxListState
+                        "news" -> hubNewsListState
+                        "money" -> hubMoneyListState
+                        "apps" -> hubAppsListState
                         else -> null
                     }?.let { it.firstVisibleItemIndex == 0 && it.firstVisibleItemScrollOffset == 0 } ?: true
                     if (!listAtTop) return@awaitEachGesture
@@ -975,8 +986,8 @@ fun MeenaHomeScreen(
                             }
                         }
                 ) {
-                    when (page) {
-                        0 -> TodayHub(
+                    when (activeHubs.getOrNull(page)) {
+                        "today" -> TodayHub(
                             settings = userSettings,
                             listState = hubTodayListState,
                             onUpdateSolatZone = { zone ->
@@ -1006,7 +1017,10 @@ fun MeenaHomeScreen(
                             onOpenNearbyMap = { isNearbyMapOpen = true },
                             onOpenScanner = { isScannerOpen = true },
                             onOpenApps = {
-                                coroutineScope.launch { pagerState.animateScrollToPage(4) }
+                                coroutineScope.launch {
+                                    val idx = activeHubs.indexOf("apps")
+                                    if (idx >= 0) pagerState.animateScrollToPage(idx)
+                                }
                             },
                             onTogglePin = { pkg -> onTogglePin(pkg) },
                             onReorderPin = { from, to ->
@@ -1024,6 +1038,9 @@ fun MeenaHomeScreen(
                             },
                             onSetWide = { wide ->
                                 coroutineScope.launch { settingsRepository.saveSettings(userSettings.copy(wideFavouriteIds = wide)) }
+                            },
+                            onSetLarge = { large ->
+                                coroutineScope.launch { settingsRepository.saveSettings(userSettings.copy(largeFavouriteIds = large)) }
                             },
                             onAddAppWidget = onAddAppWidget,
                             onRemoveAppWidget = { widgetId ->
@@ -1055,17 +1072,17 @@ fun MeenaHomeScreen(
                                 }
                             }
                         )
-                        1 -> InboxHub(
+                        "inbox" -> InboxHub(
                             settings = userSettings,
                             listState = hubInboxListState,
                             isNowPlayingOpen = isNowPlayingOpen,
                             onOpenNowPlaying = { isNowPlayingOpen = true }
                         )
-                        2 -> NewsHub(
+                        "news" -> NewsHub(
                             settings = userSettings,
                             listState = hubNewsListState
                         )
-                        3 -> FinanceHub(
+                        "money" -> FinanceHub(
                             settings = userSettings,
                             listState = hubMoneyListState,
                             onOpenSettings = {
@@ -1073,7 +1090,7 @@ fun MeenaHomeScreen(
                                 isSettingsOpen = true
                             }
                         )
-                        4 -> AppsHub(
+                        "apps" -> AppsHub(
                             listState = hubAppsListState,
                             pinnedAppIds = userSettings.pinnedAppIds,
                             focusSearch = focusAppsSearch,

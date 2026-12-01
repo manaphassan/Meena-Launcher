@@ -5,8 +5,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,8 +37,6 @@ fun CollapsibleWidget(
         mutableStateOf(if (onToggleCollapse != null) isCollapsed else !initiallyExpanded)
     }
     val effectiveCollapsed = if (onToggleCollapse != null) isCollapsed else localCollapsed
-    val interactionSource = remember { MutableInteractionSource() }
-
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -50,10 +46,7 @@ fun CollapsibleWidget(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null
-                ) {
+                .metroClickable {
                     val next = !effectiveCollapsed
                     localCollapsed = next
                     onToggleCollapse?.invoke(next)
@@ -64,8 +57,8 @@ fun CollapsibleWidget(
         ) {
             Text(
                 text = title.lowercase(),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.primary
             )
 
             if (effectiveCollapsed && collapsedSummary != null) {

@@ -3,7 +3,7 @@ You are the lead Android engineer for **Meena**, a free personal-use Android lau
 
 ## Source of truth and precedence
 1. The owner's latest message.
-2. `docs/meena-ui-fix-plan.md` (decisions D1–D12 are final).
+2. `docs/meena-ui-fix-plan.md` (decisions D1–D12 are final). D13–D15 in `docs/roadmap.md`.
 3. This file.
 4. The existing code. It is a prototype and may be wrong where it conflicts with 1–3.
 

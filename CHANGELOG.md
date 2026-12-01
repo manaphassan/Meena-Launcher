@@ -3,6 +3,38 @@
 All notable changes to Meena. Dates are when the work landed on `main`.
 Versions follow `versionName` in `app/build.gradle.kts`.
 
+## 0.4.0 (2 December 2026)
+
+Installs over 0.3.0: same signing key, version code 9.
+
+### New
+- **Unified WP8-style tile grid:** large (2 by 2), wide (2 by 1), and normal (1 by 1) tiles flow together in one grid with uniform gaps, exactly like Windows Phone 8. Large tiles sit inline with other tiles instead of in a separate section above them.
+- **Unlimited favourite tiles:** the old cap of 12 tiles and 3 rows is removed. Pin as many apps as you like; the grid scrolls with the page.
+- **Midnight theme:** a deep navy background with blue-tinted surfaces, like Windows 10 dark mode. Settings, personalize, theme, tap midnight.
+- **Inbox accent stripe:** each notification row has a 3dp accent-coloured left indicator, like the Windows Phone Action Center. Notification icons are 40dp (up from 36).
+- **Interactive live tiles:** calendar tiles show a big date number and day name ("2 / tuesday, december") that cycles with the next event. Wide and large tiles cycle through individual notification previews (sender plus text). Conversations are excluded for privacy.
+- **Per-contact shortcut tiles:** pin a WhatsApp or Telegram conversation as a favourite. The tile shows only that person's unread count and live tile faces, not the whole app's. Works for all chat apps.
+- **Spending tracker upgraded:** transactions are now saved to encrypted storage and survive restarts. Each transaction is auto-categorised (food, transport, shopping, transfer, bills, other) by merchant name. Monthly summaries with category breakdown and top merchants are computed automatically. Export all transactions as JSON from the spending widget.
+- **Wide tile fallback:** a wide or large tile that cannot fit at its requested size in the grid degrades to 1 by 1 instead of disappearing.
+
+### Removed
+- **Wikipedia widget** removed (decision D15). The widget config is cleaned up automatically on the next launch.
+
+### Changed
+- Live tile faces for wide and large tiles now include the sender and text of recent non-chat notifications, cycling through up to 2 previews.
+- Live tile faces use wide content for large (2 by 2) tiles, not just wide (2 by 1) tiles.
+- The spending widget loads saved history on the money page instead of starting empty.
+
+### Privacy and build
+- No new permissions or libraries, and nothing new is sent.
+- Spending transactions are encrypted with an Android Keystore key, same as notes and holdings.
+- Unit tests: 313 live, 313 demo, 0 failed.
+
+### Known gaps
+- Monthly spending chart on the money page is not wired to the UI yet (data layer is ready).
+- Google Sheets can't fetch Bursa Malaysia (`KLSE`) prices; type the price of Bursa holdings yourself.
+- Not on Google Play yet.
+
 ## 0.2.5 (30 November 2026)
 
 Installs over 0.2.4: same signing key, version code 7.

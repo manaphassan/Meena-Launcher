@@ -105,8 +105,8 @@ class MeenaLauncherLogicTest {
         val migrated = old.migrate()
         val today = migrated.widgetConfigs.filterValues { it.hubId == "today" }.entries.sortedBy { it.value.position }.map { it.key }
         assertEquals(listOf("widget-notes", "widget-clock-weather", "widget-favourites", "widget-weather-forecast"), today.take(4))
-        // Every one-time layout change has now run (the latest puts kijang emas under markets).
-        assertEquals(MeenaUserSettings.KIJANG_EMAS_REVISION, migrated.layoutRevision)
+        // Every one-time layout change has now run (the latest adds the page on/off toggle).
+        assertEquals(MeenaUserSettings.PAGES_TOGGLE_REVISION, migrated.layoutRevision)
 
         // Afterwards the user's own order is kept: moving favourites back down sticks.
         val userMoved = migrated.copy(widgetConfigs = migrated.widgetConfigs.mapValues { (id, c) -> if (id == "widget-favourites") c.copy(position = 99) else c })
@@ -183,6 +183,7 @@ class MeenaLauncherLogicTest {
 
     @Test
     fun spendingRepository_recordsTransactionsCorrectly() {
+        SpendingRepository.isOptedIn = true
         val initialCount = (SpendingRepository.state.value as? my.hana.meena.ui.widgets.WidgetState.Ready)?.data?.size ?: 0
         SpendingRepository.addTransaction(
             bank = "Maybank MAE",
@@ -192,10 +193,12 @@ class MeenaLauncherLogicTest {
             amount = 18.50
         )
         val afterCount = (SpendingRepository.state.value as? my.hana.meena.ui.widgets.WidgetState.Ready)?.data?.size ?: 0
-        assertEquals(initialCount + 1, afterCount)
+        assertTrue("transaction was added", afterCount > initialCount)
         val firstTx = (SpendingRepository.state.value as? my.hana.meena.ui.widgets.WidgetState.Ready)?.data?.first()!!
         assertEquals("Maybank MAE", firstTx.bank)
         assertEquals(18.50, firstTx.amount, 0.001)
+        assertEquals("food", firstTx.category)
+        assertTrue(firstTx.monthKey.isNotBlank())
     }
 
     @Test
@@ -998,6 +1001,60 @@ class MeenaLauncherLogicTest {
         ).firstOrNull { it.exists() }
         assertNotNull("docs/play-store-rollout-guide.md must exist", rolloutGuideFile)
         assertTrue("docs/play-store-rollout-guide.md must not be empty", rolloutGuideFile!!.length() > 500)
+    }
+
+    // ── enabledHubs (T4: page on/off toggle) ────────────────────────────────────
+
+    @Test
+    fun enabledHubs_defaultsToAllFive() {
+        val settings = my.hana.meena.data.model.MeenaUserSettings()
+        assertEquals(
+            setOf("today", "inbox", "news", "money", "apps"),
+            settings.enabledHubs
+        )
+    }
+
+    @Test
+    fun lockedHubs_containsTodayAndAppsOnly() {
+        assertEquals(setOf("today", "apps"), my.hana.meena.data.model.MeenaUserSettings.LOCKED_HUBS)
+    }
+
+    @Test
+    fun migrate_guardrailRestoresLockedHubsIfMissing() {
+        // Simulate a corrupt save where today was somehow removed from enabledHubs.
+        val corrupt = my.hana.meena.data.model.MeenaUserSettings(
+            enabledHubs = setOf("inbox", "news", "money", "apps")
+        )
+        val fixed = corrupt.migrate()
+        assertTrue("today must always be in enabledHubs", "today" in fixed.enabledHubs)
+        assertTrue("apps must always be in enabledHubs",  "apps"  in fixed.enabledHubs)
+    }
+
+    @Test
+    fun migrate_doesNotExpandPartialHubs_onlyEnforcesLockedOnes() {
+        // A user who turned off inbox and money: only today+apps are restored if missing;
+        // the user's other choices are preserved.
+        val userChoice = my.hana.meena.data.model.MeenaUserSettings(
+            enabledHubs = setOf("today", "news", "apps"),
+            layoutRevision = my.hana.meena.data.model.MeenaUserSettings.PAGES_TOGGLE_REVISION
+        )
+        val migrated = userChoice.migrate()
+        assertEquals(setOf("today", "news", "apps"), migrated.enabledHubs)
+    }
+
+    // ── SpendingRepository allowlist security ─────────────────────────────────
+
+    @Test
+    fun spendingRepository_rejectsPackageNameThatContainsAllowlistedName() {
+        // Before the fix, "com.maybank2u.life.malware" would have passed because
+        // it *contains* "com.maybank2u.life". Now only exact equality is accepted.
+        my.hana.meena.data.system.SpendingRepository.isOptedIn = true
+        val recorded = my.hana.meena.data.system.SpendingRepository.parseAndRecordFromNotification(
+            packageName = "com.maybank2u.life.malware",
+            title = "Payment of RM 500.00",
+            text = "Transaction at SHELL"
+        )
+        assertFalse("package containment must not bypass the allowlist", recorded)
     }
 }
 

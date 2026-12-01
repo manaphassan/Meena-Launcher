@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.semantics.contentDescription
@@ -40,6 +41,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -74,6 +77,8 @@ import kotlin.math.roundToInt
 import my.hana.meena.data.system.WeatherRepository
 import my.hana.meena.ui.widgets.WidgetState
 import my.hana.meena.data.system.InstalledAppsRepository
+import my.hana.meena.data.system.InstalledGame
+import my.hana.meena.data.system.DeviceAppInfo
 import my.hana.meena.data.system.ClockInfo
 import my.hana.meena.R
 import androidx.compose.ui.res.stringResource
@@ -87,6 +92,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import androidx.core.net.toUri
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.layout.ContentScale
+import my.hana.meena.ui.components.LiveTileFlip
+import my.hana.meena.data.system.LiveFace
+import my.hana.meena.theme.MeenaAccentFill
+import my.hana.meena.theme.MeenaOnAccent
 
 @Composable
 fun TodayHub(
@@ -111,6 +123,7 @@ fun TodayHub(
     onReorderPin: (Int, Int) -> Unit = { _, _ -> },
     onSetPinned: (List<String>) -> Unit = {},
     onSetWide: (List<String>) -> Unit = {},
+    onSetLarge: (List<String>) -> Unit = {},
     onAddAppWidget: (android.appwidget.AppWidgetProviderInfo) -> Unit = {},
     onRemoveAppWidget: (Int) -> Unit = {},
     onResizeAppWidget: (Int, Int) -> Unit = { _, _ -> },
@@ -144,15 +157,13 @@ fun TodayHub(
     val deviceLocation by my.hana.meena.data.system.DeviceLocationHelper.locationFlow.collectAsState()
     val launchVersion by my.hana.meena.data.system.AppLaunchStats.version.collectAsState()
     val bluetoothState by my.hana.meena.data.system.BluetoothDevicesRepository.state.collectAsState()
-    val wikipediaState by my.hana.meena.data.system.WikipediaRepository.state.collectAsState()
     val isBluetoothWidgetOn = settings.widgetConfigs["widget-bluetooth-devices"]?.isEnabled == true
-    val isWikipediaWidgetOn = settings.widgetConfigs["widget-wikipedia"]?.isEnabled == true
     val quickNotes by my.hana.meena.data.system.NotesRepository.notes.collectAsState()
     val notesUnreadable by my.hana.meena.data.system.NotesRepository.unreadable.collectAsState()
     LaunchedEffect(Unit) { my.hana.meena.data.system.NotesRepository.load(context) }
     val scanHistory by my.hana.meena.data.system.ScannerRepository.scans.collectAsState()
     LaunchedEffect(Unit) { my.hana.meena.data.system.ScannerRepository.load(context) }
-    var appsVersion by remember { mutableStateOf(0) }
+    var appsVersion by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
         InstalledAppsRepository.loadInstalledApps(context)
@@ -183,8 +194,22 @@ fun TodayHub(
     }
 
     val notifications by my.hana.meena.data.system.NotificationRepository.notificationsFlow.collectAsState(initial = emptyList())
-    val notificationCounts = remember(notifications) {
-        notifications.groupingBy { it.packageName }.eachCount()
+    // Per-package counts for regular tiles; per-contact counts for shortcut tiles.
+    val notificationCounts = remember(notifications, settings.pinnedAppIds) {
+        val byPkg = notifications.groupingBy { it.packageName }.eachCount().toMutableMap()
+        // For each pinned shortcut, count only notifications matching that contact's name.
+        settings.pinnedAppIds.filter { my.hana.meena.data.system.FavouriteRules.isShortcut(it) }.forEach { slotId ->
+            val parsed = my.hana.meena.data.system.FavouriteRules.parseShortcut(slotId)
+            val info = my.hana.meena.data.system.ShortcutRepository.getCachedShortcut(slotId)
+            if (parsed != null && info != null) {
+                val (pkg, _) = parsed
+                val label = info.label
+                byPkg[slotId] = notifications.count { n ->
+                    n.packageName == pkg && n.title.equals(label, ignoreCase = true)
+                }
+            }
+        }
+        byPkg
     }
 
     val hijriDateStr = remember(currentDate, settings.showHijriDate, settings.hijriDayOffset) {
@@ -214,10 +239,6 @@ fun TodayHub(
             my.hana.meena.data.system.BluetoothDevicesRepository.refresh(context)
             delay(30_000L)
         }
-    }
-
-    LaunchedEffect(isWikipediaWidgetOn) {
-        if (isWikipediaWidgetOn) my.hana.meena.data.system.WikipediaRepository.refresh(context)
     }
 
     LaunchedEffect(settings.is24HourFormat, settings.dateFormatPattern, settings.showClockSeconds, isOnScreen) {
@@ -298,7 +319,7 @@ fun TodayHub(
                             // Steps the clock down in 5% stages while it overflows, so seconds never clip
                             // on narrow screens or large text (seen at 320dp with 130% text).
                             val clockStyle = MaterialTheme.typography.displayMedium
-                            var clockShrink by remember(clockStyle) { mutableStateOf(1f) }
+                            var clockShrink by remember(clockStyle) { mutableFloatStateOf(1f) }
                             Text(
                                 text = currentTime,
                                 style = clockStyle.copy(
@@ -650,6 +671,7 @@ fun TodayHub(
                         liveOn,
                         settings.pinnedAppIds,
                         settings.wideFavouriteIds,
+                        settings.largeFavouriteIds,
                         notifications,
                         calEvents,
                         nextAlarm,
@@ -659,22 +681,32 @@ fun TodayHub(
                         playing
                     ) {
                         val singles = settings.pinnedAppIds.filterNot { my.hana.meena.data.system.FavouriteRules.isGroup(it) }
-                        fun facesOf(pkg: String, wide: Boolean) = my.hana.meena.data.system.LiveTiles.facesFor(
-                            packageName = pkg,
-                            notifications = notifications,
-                            calendarPackages = calendarPackages,
-                            events = calEvents,
-                            alarm = nextAlarm,
-                            nowMillis = System.currentTimeMillis(),
-                            showNames = settings.liveTileNames,
-                            is24Hour = settings.is24HourFormat,
-                            words = words,
-                            wide = wide,
-                            playing = playing
-                        )
+                        // For shortcut tiles (e.g. a WhatsApp conversation), resolve the actual
+                        // package name and contact label so live faces filter to that one person.
+                        fun facesOf(slotId: String, wide: Boolean): List<my.hana.meena.data.system.LiveFace> {
+                            val parsed = my.hana.meena.data.system.FavouriteRules.parseShortcut(slotId)
+                            val pkg = parsed?.first ?: slotId
+                            val contactLabel = if (parsed != null) {
+                                my.hana.meena.data.system.ShortcutRepository.getCachedShortcut(slotId)?.label
+                            } else null
+                            return my.hana.meena.data.system.LiveTiles.facesFor(
+                                packageName = pkg,
+                                notifications = notifications,
+                                calendarPackages = calendarPackages,
+                                events = calEvents,
+                                alarm = nextAlarm,
+                                nowMillis = System.currentTimeMillis(),
+                                showNames = settings.liveTileNames,
+                                is24Hour = settings.is24HourFormat,
+                                words = words,
+                                wide = wide,
+                                playing = playing,
+                                contactLabel = contactLabel
+                            )
+                        }
                         if (!liveOn) emptyMap<String, List<my.hana.meena.data.system.LiveFace>>() to emptyMap()
                         else singles.associateWith { facesOf(it, wide = false) } to
-                            singles.filter { it in settings.wideFavouriteIds }.associateWith { facesOf(it, wide = true) }
+                            singles.filter { it in settings.wideFavouriteIds || it in settings.largeFavouriteIds }.associateWith { facesOf(it, wide = true) }
                     }
                     val (liveFaces, liveFacesWide) = liveFacesBoth
                     my.hana.meena.ui.components.FavouriteTiles(
@@ -690,6 +722,8 @@ fun TodayHub(
                         onSetPinned = onSetPinned,
                         wideIds = settings.wideFavouriteIds,
                         onSetWide = onSetWide,
+                        largeIds = settings.largeFavouriteIds,
+                        onSetLarge = onSetLarge,
                         liveFaces = liveFaces,
                         liveFacesWide = liveFacesWide,
                         animateLive = liveOn && !settings.reducedMotion
@@ -848,85 +882,6 @@ fun TodayHub(
                                     }
                                 }
                             }
-                        }
-                    }
-                }
-
-                "widget-wikipedia" -> {
-                    CollapsibleWidget(
-                        title = stringResource(R.string.widget_wikipedia_title),
-                        isCollapsed = settings.widgetConfigs[widgetId]?.isCollapsed ?: false,
-                        onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) }
-                    ) {
-                        when (val state = wikipediaState) {
-                            is WidgetState.Ready, is WidgetState.Stale -> {
-                                val article = (state as? WidgetState.Ready)?.data ?: (state as WidgetState.Stale).data
-                                val updatedAt = (state as? WidgetState.Ready)?.updatedAt ?: (state as WidgetState.Stale).updatedAt
-                                val openFailedMessage = stringResource(R.string.error_generic)
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .metroClickable {
-                                            try {
-                                                context.startActivity(
-                                                    android.content.Intent(android.content.Intent.ACTION_VIEW, article.url.toUri())
-                                                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                )
-                                            } catch (_: Exception) {
-                                                my.hana.meena.ui.components.MetroMessage.show(openFailedMessage)
-                                            }
-                                        },
-                                    verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)
-                                ) {
-                                    Text(
-                                        text = article.title.lowercase(),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MeenaTextWhite
-                                    )
-                                    if (article.description.isNotBlank()) {
-                                        Text(
-                                            text = article.description.lowercase(),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MeenaTextMuted
-                                        )
-                                    }
-                                    Text(
-                                        text = article.extract,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MeenaTextWhite,
-                                        maxLines = settings.widgetLines,
-                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.wikipedia_source, my.hana.meena.ui.widgets.updatedAgoText(updatedAt)),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MeenaTextMuted
-                                    )
-                                }
-                                Text(
-                                    text = stringResource(R.string.wikipedia_another),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .metroClickable { my.hana.meena.data.system.WikipediaRepository.refresh(context, force = true) }
-                                        .padding(vertical = my.hana.meena.theme.MeenaSpacing.m)
-                                )
-                            }
-                            is WidgetState.Error -> Text(
-                                text = "${state.message}. ${stringResource(R.string.tap_to_retry)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MeenaTextMuted,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .metroClickable { my.hana.meena.data.system.WikipediaRepository.refresh(context, force = true) }
-                            )
-                            else -> Text(
-                                text = stringResource(R.string.wikipedia_loading),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MeenaTextMuted
-                            )
                         }
                     }
                 }
@@ -2002,6 +1957,219 @@ fun TodayHub(
                         }
                     }
                 }
+
+                "widget-games" -> {
+                    CollapsibleWidget(
+                        title = stringResource(R.string.widget_name_games),
+                        isCollapsed = settings.widgetConfigs[widgetId]?.isCollapsed ?: false,
+                        onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) }
+                    ) {
+                        val gCtx = LocalContext.current
+                        var gamesAccess by remember { mutableStateOf(my.hana.meena.data.system.ScreenTimeRepository.hasAccess(gCtx)) }
+                        var games by remember { mutableStateOf<List<my.hana.meena.data.system.InstalledGame>>(emptyList()) }
+                        var gamesLoading by remember { mutableStateOf(false) }
+                        var network by remember { mutableStateOf<my.hana.meena.data.system.NetworkSnapshot?>(null) }
+                        var pingMs by remember { mutableStateOf<Long?>(null) }
+                        var pingLoading by remember { mutableStateOf(false) }
+                        var pingTrigger by remember { mutableIntStateOf(0) }
+                        var pingFailed by remember { mutableStateOf(false) }
+                        val gamesMax = settings.widgetConfigs[widgetId]?.maxLinesOrItems ?: settings.widgetLines
+                        val gamesCustom = settings.widgetConfigs[widgetId]?.customSettings
+                        val sortBy = gamesCustom?.get("sort_by") ?: "recent"
+                        val showNetwork = gamesCustom?.get("show_network") != "false"
+
+                        LaunchedEffect(isOnScreen) {
+                            if (isOnScreen) gamesAccess = my.hana.meena.data.system.ScreenTimeRepository.hasAccess(gCtx)
+                        }
+                        LaunchedEffect(gamesAccess, isOnScreen) {
+                            if (!gamesAccess || !isOnScreen) return@LaunchedEffect
+                            gamesLoading = true
+                            games = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                my.hana.meena.data.system.GamesRepository.loadGames(gCtx)
+                            }
+                            gamesLoading = false
+                        }
+                        LaunchedEffect(isOnScreen) {
+                            while (isOnScreen) {
+                                network = my.hana.meena.data.system.GamesRepository.networkSnapshot(gCtx)
+                                delay(30_000L)
+                            }
+                        }
+                        LaunchedEffect(pingTrigger) {
+                            if (pingTrigger == 0) return@LaunchedEffect
+                            pingLoading = true
+                            pingFailed = false
+                            val result = my.hana.meena.data.system.GamesRepository.measurePing()
+                            pingMs = result
+                            pingFailed = result == null
+                            pingLoading = false
+                        }
+
+                        when {
+                            !gamesAccess -> Text(
+                                text = stringResource(R.string.games_needs_access),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MeenaTextMuted,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .metroClickable { my.hana.meena.data.system.ScreenTimeRepository.openAccessSettings(gCtx) }
+                                    .padding(vertical = my.hana.meena.theme.MeenaSpacing.s)
+                            )
+                            gamesLoading -> my.hana.meena.ui.components.MetroDottedProgress()
+                            games.isEmpty() -> Text(
+                                text = stringResource(R.string.games_empty),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MeenaTextMuted,
+                                modifier = Modifier.padding(vertical = my.hana.meena.theme.MeenaSpacing.s)
+                            )
+                            else -> {
+                                val perRow = if (settings.smallFavouriteTiles) 4 else 3
+                                val todayLabel = stringResource(R.string.settings_page_today)
+                                val sortedGames = when (sortBy) {
+                                    "size" -> games.sortedByDescending { it.sizeBytes }
+                                    "name" -> games.sortedBy { it.label.lowercase() }
+                                    else   -> games
+                                }
+                                val visibleGames = sortedGames.take(gamesMax)
+                                // auto-size: 1 col for 1 game, 2 for 2, perRow for 3+
+                                val effectiveCols = visibleGames.size.coerceIn(1, perRow)
+                                Column(verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)) {
+                                    visibleGames.chunked(effectiveCols).forEachIndexed { rowIdx, rowGames ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)
+                                        ) {
+                                            rowGames.forEachIndexed { colIdx, game ->
+                                                val appInfo = remember(game.packageName) { InstalledAppsRepository.getCachedApp(game.packageName) }
+                                                val tileColor = if (settings.colorfulTiles && (appInfo?.dominantColor ?: 0) != 0)
+                                                    androidx.compose.ui.graphics.Color(appInfo!!.dominantColor) else MeenaAccentFill
+                                                val h = (game.minutesToday / 60).toInt(); val m = (game.minutesToday % 60).toInt()
+                                                val timeStr = when {
+                                                    game.minutesToday <= 0 -> ""
+                                                    h > 0 -> stringResource(R.string.screen_time_app_hm, h, m)
+                                                    else  -> stringResource(R.string.screen_time_app_m, m)
+                                                }
+                                                val sizeStr = if (game.sizeBytes > 0)
+                                                    android.text.format.Formatter.formatShortFileSize(gCtx, game.sizeBytes) else ""
+                                                val cacheStr = if (game.cacheBytes > 0)
+                                                    stringResource(R.string.games_cache, android.text.format.Formatter.formatShortFileSize(gCtx, game.cacheBytes))
+                                                else ""
+                                                val faces = remember(timeStr, sizeStr, cacheStr) {
+                                                    buildList {
+                                                        if (timeStr.isNotEmpty()) add(LiveFace(timeStr, todayLabel))
+                                                        if (sizeStr.isNotEmpty()) add(LiveFace(sizeStr, cacheStr))
+                                                    }
+                                                }
+                                                val pressSource = remember { MutableInteractionSource() }
+                                                Box(modifier = Modifier.weight(1f)) {
+                                                    LiveTileFlip(
+                                                        faces = faces,
+                                                        animate = settings.liveTiles && !settings.reducedMotion,
+                                                        index = rowIdx * effectiveCols + colIdx,
+                                                        color = tileColor,
+                                                        interactionSource = pressSource,
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .aspectRatio(1f)
+                                                            .combinedClickable(
+                                                                interactionSource = pressSource,
+                                                                indication = null,
+                                                                onClick = {
+                                                                    val launchIntent = gCtx.packageManager
+                                                                        .getLaunchIntentForPackage(game.packageName)
+                                                                    if (launchIntent != null) {
+                                                                        launchIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                                        runCatching { gCtx.startActivity(launchIntent) }
+                                                                    }
+                                                                }
+                                                            )
+                                                    ) { GameTileFront(game, appInfo) }
+                                                }
+                                            }
+                                            repeat(effectiveCols - rowGames.size) {
+                                                Spacer(modifier = Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                    if (games.size > gamesMax) {
+                                        Text(
+                                            text = stringResource(R.string.inbox_more, games.size - gamesMax),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MeenaTextMuted,
+                                            modifier = Modifier.padding(vertical = my.hana.meena.theme.MeenaSpacing.s)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (showNetwork) {
+                        network?.let { snap ->
+                            Spacer(modifier = Modifier.height(my.hana.meena.theme.MeenaSpacing.m))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = snap.typeName,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    if (snap.estimatedDownKbps > 0) {
+                                        Text(
+                                            text = if (snap.estimatedDownKbps >= 1000)
+                                                stringResource(R.string.games_network_mbps, snap.estimatedDownKbps / 1000)
+                                            else stringResource(R.string.games_network_kbps, snap.estimatedDownKbps),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MeenaTextMuted
+                                        )
+                                    }
+                                }
+                                when {
+                                    pingLoading -> Text(
+                                        text = stringResource(R.string.games_network_testing),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MeenaTextMuted
+                                    )
+                                    pingMs != null -> Text(
+                                        text = stringResource(R.string.games_ping_result, pingMs!!),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MeenaTextMuted
+                                    )
+                                    pingFailed -> Text(
+                                        text = stringResource(R.string.games_ping_failed),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MeenaTextMuted,
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .metroClickable {
+                                                pingFailed = false
+                                                pingMs = null
+                                                pingTrigger++
+                                            }
+                                            .padding(vertical = my.hana.meena.theme.MeenaSpacing.s)
+                                    )
+                                    else -> Text(
+                                        text = stringResource(R.string.games_network_test),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .metroClickable { pingTrigger++ }
+                                            .padding(vertical = my.hana.meena.theme.MeenaSpacing.s)
+                                    )
+                                }
+                            }
+                        }
+                        } // end if (showNetwork)
+                    }
+                }
             }
         }
     }
@@ -2056,5 +2224,35 @@ fun TodayHub(
 
         item { Spacer(modifier = Modifier.height(64.dp)) }
     }
+}
+
+/** Front face shared by all game tiles: icon fills the tile, name at bottom-left (Windows Phone style). */
+@Composable
+private fun BoxScope.GameTileFront(game: InstalledGame, appInfo: DeviceAppInfo?) {
+    if (appInfo?.iconBitmap != null) {
+        Image(
+            bitmap = appInfo.iconBitmap,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+    } else {
+        Text(
+            text = game.label.firstOrNull()?.lowercase() ?: "#",
+            style = MaterialTheme.typography.titleMedium,
+            color = MeenaOnAccent,
+            modifier = Modifier.align(Alignment.Center)
+        )
+    }
+    Text(
+        text = game.label.lowercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = MeenaOnAccent,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .align(Alignment.BottomStart)
+            .padding(start = 6.dp, end = 6.dp, bottom = my.hana.meena.theme.MeenaSpacing.s)
+    )
 }
 

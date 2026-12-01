@@ -99,6 +99,7 @@ fun FinanceHub(
     LaunchedEffect(settings) {
         val isSpendingEnabled = settings.widgetConfigs["widget-spending-summary"]?.isEnabled == true
         SpendingRepository.isOptedIn = isSpendingEnabled
+        SpendingRepository.load(context)
     }
 
     val financeState by FinanceRepository.state.collectAsState()

@@ -11,11 +11,9 @@ import org.junit.Test
 class FavouriteTilesLogicTest {
 
     @Test
-    fun `pinned apps cap at 8 and maintain order`() {
-        val pinnedAppIds = listOf(
-            "app1", "app2", "app3", "app4", "app5", "app6", "app7", "app8", "app9"
-        )
-        val installedApps = (1..10).map {
+    fun `pinned apps are unlimited and maintain order`() {
+        val pinnedAppIds = (1..20).map { "app$it" }
+        val installedApps = (1..20).map {
             DeviceAppInfo(
                 packageName = "app$it",
                 label = "App $it",
@@ -27,16 +25,17 @@ class FavouriteTilesLogicTest {
 
         val result = getPinnedApps(pinnedAppIds, installedApps)
 
-        assertEquals(8, result.size)
-        assertEquals("app1", result[0].packageName)
-        assertEquals("app8", result[7].packageName)
+        assertEquals(20, result.size)
+        assertEquals("app1",  result[0].packageName)
+        assertEquals("app20", result[19].packageName)
     }
 
     @Test
-    fun `toggle refuses a ninth pin but always unpins`() {
-        val eight = (1..8).map { "app$it" }
-        assertNull(FavouriteRules.toggle(eight, "app9"))
-        assertEquals(eight - "app3", FavouriteRules.toggle(eight, "app3"))
+    fun `toggle always pins and unpins without a cap`() {
+        val twenty = (1..20).map { "app$it" }
+        // Adding a 21st works now (no cap)
+        assertEquals(twenty + "app21", FavouriteRules.toggle(twenty, "app21"))
+        assertEquals(twenty - "app3", FavouriteRules.toggle(twenty, "app3"))
         assertEquals(listOf("app1", "app2"), FavouriteRules.toggle(listOf("app1"), "app2"))
     }
 

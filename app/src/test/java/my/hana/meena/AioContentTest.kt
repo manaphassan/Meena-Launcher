@@ -3,7 +3,6 @@ package my.hana.meena
 import my.hana.meena.data.system.AppLaunchStats
 import my.hana.meena.data.system.BluetoothDevicesRepository
 import my.hana.meena.data.system.ConnectedDevice
-import my.hana.meena.data.system.WikipediaRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -42,25 +41,5 @@ class AioContentTest {
             listOf(ConnectedDevice("buds", "audio"), ConnectedDevice("smart band 9", "wearable")),
             merged
         )
-    }
-
-    @Test
-    fun wikipediaParse_readsStandardArticle() {
-        val body = """{"type":"standard","title":"Kevin Dunn","description":"American actor",
-            "extract":"Kevin Dunn is an American actor.","unknown":1,
-            "content_urls":{"desktop":{"page":"https://en.wikipedia.org/wiki/Kevin_Dunn"},
-            "mobile":{"page":"https://en.m.wikipedia.org/wiki/Kevin_Dunn"}}}"""
-        val article = WikipediaRepository.parse(body)!!
-        assertEquals("Kevin Dunn", article.title)
-        assertEquals("American actor", article.description)
-        assertEquals("https://en.m.wikipedia.org/wiki/Kevin_Dunn", article.url)
-    }
-
-    @Test
-    fun wikipediaParse_rejectsDisambiguationEmptyAndBadInput() {
-        assertNull(WikipediaRepository.parse("""{"type":"disambiguation","title":"X","extract":"x","content_urls":{"mobile":{"page":"https://a"}}}"""))
-        assertNull(WikipediaRepository.parse("""{"type":"standard","title":"X","extract":"","content_urls":{"mobile":{"page":"https://a"}}}"""))
-        assertNull(WikipediaRepository.parse("""{"type":"standard","title":"X","extract":"x","content_urls":{"mobile":{"page":"http://a"}}}"""))
-        assertNull(WikipediaRepository.parse("not json"))
     }
 }

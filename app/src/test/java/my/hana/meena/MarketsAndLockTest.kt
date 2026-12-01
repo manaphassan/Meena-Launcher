@@ -7,6 +7,7 @@ import my.hana.meena.data.model.MeenaUserSettings
 import my.hana.meena.data.model.WidgetConfig
 import my.hana.meena.theme.MeenaDarkPalette
 import my.hana.meena.theme.MeenaLightPalette
+import my.hana.meena.theme.MeenaMidnightPalette
 import my.hana.meena.theme.MeenaPaperPalette
 import my.hana.meena.theme.calculateContrastRatio
 import my.hana.meena.theme.chartSeriesColours
@@ -112,7 +113,7 @@ class MarketsAndLockTest {
 
     @Test
     fun chartColours_readOnEveryPage() {
-        for (palette in listOf(MeenaDarkPalette, MeenaLightPalette, MeenaPaperPalette)) {
+        for (palette in listOf(MeenaDarkPalette, MeenaMidnightPalette, MeenaLightPalette, MeenaPaperPalette)) {
             val colours = chartSeriesColours(palette)
             assertTrue(colours.size >= Markets.MAX_MARKET_TICKERS)
             for (colour in colours) for (page in pageColours(palette)) {
@@ -137,7 +138,7 @@ class MarketsAndLockTest {
         val money = migrated.widgetConfigs.filterValues { it.hubId == "money" }.entries
             .sortedBy { it.value.position }.map { it.key }
         assertEquals(listOf("widget-markets", "widget-kijang-emas", "widget-finance-charts", "widget-exchange-rates", "widget-spending-summary"), money)
-        assertEquals(MeenaUserSettings.KIJANG_EMAS_REVISION, migrated.layoutRevision)
+        assertEquals(MeenaUserSettings.PAGES_TOGGLE_REVISION, migrated.layoutRevision)
 
         // Afterwards the user's own order is kept.
         val moved = migrated.copy(widgetConfigs = migrated.widgetConfigs + ("widget-markets" to WidgetConfig("money", 9)))

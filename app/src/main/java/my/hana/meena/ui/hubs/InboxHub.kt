@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -64,6 +66,22 @@ import my.hana.meena.theme.MeenaTextWhite
 import my.hana.meena.ui.components.CollapsibleWidget
 import my.hana.meena.ui.components.ConversationsWidget
 import my.hana.meena.ui.components.MetroDialog
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.launch
+import my.hana.meena.data.system.InstalledAppsRepository
+import my.hana.meena.theme.MeenaOnAccent
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
 fun InboxHub(
@@ -225,10 +243,17 @@ fun InboxHub(
                                         .size(48.dp)
                                         .metroClickable { my.hana.meena.data.system.MediaPlayerRepository.next() }
                                         .padding(my.hana.meena.theme.MeenaSpacing.m)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(my.hana.meena.theme.MeenaSpacing.s))
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
                                 )
                             }
                         }
-                    }
                 }
 
                 "widget-conversations" -> {
@@ -271,6 +296,7 @@ fun InboxHub(
                                             modifier = Modifier
                                                 .metroFeatherIn(index = idx, reducedMotion = settings.reducedMotion)
                                                 .sensitive(),
+                                            packageName = mail.packageName,
                                             badgeColor = MaterialTheme.colorScheme.primary,
                                             app = mail.appName,
                                             title = mail.title,
@@ -335,10 +361,7 @@ fun InboxHub(
                                     val items = if (isExpanded) group.items else listOf(group.latest)
                                     // App header with count - tappable to expand/collapse if multiple
                                     if (group.items.size > 1) {
-                                        Text(
-                                            text = stringResource(R.string.inbox_app_count, group.appName, group.items.size),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (isExpanded) MaterialTheme.colorScheme.primary else MeenaTextMuted,
+                                        Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .heightIn(min = 48.dp)
@@ -346,14 +369,32 @@ fun InboxHub(
                                                     expandedApps = if (isExpanded) expandedApps - group.packageName
                                                     else expandedApps + group.packageName
                                                 }
-                                                .padding(vertical = my.hana.meena.theme.MeenaSpacing.s)
-                                        )
+                                                .padding(vertical = my.hana.meena.theme.MeenaSpacing.s),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = group.appName.lowercase(),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Text(
+                                                text = if (isExpanded) stringResource(R.string.inbox_less)
+                                                       else stringResource(R.string.inbox_more, group.items.size - 1),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MeenaTextMuted
+                                            )
+                                        }
                                     }
                                     items.forEachIndexed { itemIdx, notif ->
                                         InboxNotificationRow(
                                             modifier = Modifier
                                                 .metroFeatherIn(index = idx + itemIdx, reducedMotion = settings.reducedMotion)
                                                 .sensitive(),
+                                            packageName = group.packageName,
                                             badgeColor = MeenaTextWhite,
                                             app = if (group.items.size == 1) group.appName else "",
                                             title = notif.title,
@@ -413,9 +454,9 @@ fun InboxHub(
 private fun QuietLine() {
     Text(
         text = stringResource(R.string.state_all_quiet),
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodyMedium,
         color = MeenaTextMuted,
-        modifier = Modifier.padding(vertical = my.hana.meena.theme.MeenaSpacing.s)
+        modifier = Modifier.padding(vertical = my.hana.meena.theme.MeenaSpacing.m)
     )
 }
 
@@ -448,6 +489,7 @@ private fun AccessPrompt(text: String, onClick: () -> Unit) {
 @Composable
 private fun InboxNotificationRow(
     modifier: Modifier = Modifier,
+    packageName: String = "",
     badgeColor: Color,
     app: String,
     title: String,
@@ -461,23 +503,85 @@ private fun InboxNotificationRow(
     var showReplyField by remember { mutableStateOf(false) }
     var replyText by remember { mutableStateOf("") }
     var replySent by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val offsetX = remember { Animatable(0f) }
+    var rowWidth by remember { mutableIntStateOf(1) }
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .onSizeChanged { rowWidth = it.width }
+            .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+            .alpha((1f - abs(offsetX.value) / (rowWidth * 0.6f)).coerceIn(0f, 1f))
+            .pointerInput(onDismiss) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        if (abs(offsetX.value) > rowWidth * 0.35f) {
+                            scope.launch {
+                                val dir = if (offsetX.value > 0) 1f else -1f
+                                offsetX.animateTo(rowWidth.toFloat() * dir, tween(150))
+                                onDismiss()
+                            }
+                        } else {
+                            scope.launch {
+                                offsetX.animateTo(0f, spring(stiffness = Spring.StiffnessMedium))
+                            }
+                        }
+                    },
+                    onHorizontalDrag = { _, dragAmount ->
+                        scope.launch { offsetX.snapTo(offsetX.value + dragAmount) }
+                    }
+                )
+            }
+    ) {
+        // Accent left indicator (WP Action Center style)
+        val accentColor = MaterialTheme.colorScheme.primary
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
+                .drawBehind {
+                    drawRect(
+                        color = accentColor,
+                        topLeft = Offset.Zero,
+                        size = Size(3.dp.toPx(), size.height)
+                    )
+                }
                 .metroClickable(onClick = onClick)
-                .padding(vertical = my.hana.meena.theme.MeenaSpacing.s),
+                .padding(
+                    start = my.hana.meena.theme.MeenaSpacing.m,
+                    top = my.hana.meena.theme.MeenaSpacing.s,
+                    bottom = my.hana.meena.theme.MeenaSpacing.s
+                ),
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m)
         ) {
-            Box(
-                modifier = Modifier
-                    .padding(top = my.hana.meena.theme.MeenaSpacing.s)
-                    .size(my.hana.meena.theme.MeenaSpacing.s)
-                    .background(badgeColor)
-            )
+            val appInfo = remember(packageName) {
+                if (packageName.isNotEmpty()) InstalledAppsRepository.getCachedApp(packageName) else null
+            }
+            if (appInfo?.iconBitmap != null) {
+                Image(
+                    bitmap = appInfo.iconBitmap,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .padding(top = my.hana.meena.theme.MeenaSpacing.s)
+                        .size(40.dp)
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .padding(top = my.hana.meena.theme.MeenaSpacing.s)
+                        .size(40.dp)
+                        .background(badgeColor),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = app.firstOrNull()?.lowercase() ?: "#",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MeenaOnAccent
+                    )
+                }
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -487,7 +591,7 @@ private fun InboxNotificationRow(
                     Text(
                         text = app.lowercase(),
                         style = MaterialTheme.typography.labelSmall,
-                        color = badgeColor,
+                        color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -499,7 +603,7 @@ private fun InboxNotificationRow(
                 }
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Normal,
                     color = MeenaTextWhite,
                     maxLines = 1,

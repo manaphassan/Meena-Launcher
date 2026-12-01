@@ -62,6 +62,26 @@ val MeenaDarkPalette = MeenaPalette(
     isLight = false
 )
 
+/** Windows 10 dark mode: deep navy background, blue-tinted surfaces. */
+val MeenaMidnightPalette = MeenaPalette(
+    id = "midnight",
+    background = Color(0xFF0D1B2A),
+    darkSlate = Color(0xFF1B2838),
+    surface = Color(0xFF0F1D2D),
+    surfaceElevated = Color(0xFF162B40),
+    border = Color(0xFF1E3A5F),
+    borderSubtle = Color(0xFF152435),
+    text = Color(0xFFFFFFFF),          // 18.3:1
+    textSecondary = Color(0xFFAABBCC), // 8.1:1
+    textMuted = Color(0xFF8899AA),     // 5.5:1
+    textDisabled = Color(0xFF556677),
+    onAccent = Color(0xFFFFFFFF),
+    positive = Color(0xFF16A516),
+    negative = Color(0xFFFF4D5E),
+    warning = Color(0xFFF0A30A),
+    isLight = false
+)
+
 /** Windows Phone light: white page, black type. */
 val MeenaLightPalette = MeenaPalette(
     id = "light",
@@ -107,6 +127,7 @@ val MeenaPaperPalette = MeenaPalette(
 fun meenaPaletteFor(baseTheme: String): MeenaPalette = when (baseTheme) {
     "light" -> MeenaLightPalette
     "paper" -> MeenaPaperPalette
+    "midnight" -> MeenaMidnightPalette
     else -> MeenaDarkPalette
 }
 

@@ -86,7 +86,9 @@ object LiveTiles {
         words: LiveTileWords,
         timeZone: TimeZone = TimeZone.getDefault(),
         wide: Boolean = false,
-        playing: PlayingNow? = null
+        playing: PlayingNow? = null,
+        /** When set, only notifications whose title matches this contact are counted (shortcut tiles). */
+        contactLabel: String? = null
     ): List<LiveFace> {
         val faces = mutableListOf<LiveFace>()
 
@@ -98,30 +100,54 @@ object LiveTiles {
             )
         }
 
-        val mine = notifications.filter { it.packageName == packageName }.sortedByDescending { it.timestamp }
-        if (mine.isNotEmpty() && wide) {
-            faces += wideCountFace(mine, showNames, words)
-        } else if (mine.isNotEmpty()) {
-            // Names only come from chats (sender or group); other apps' titles can be message text.
-            val names = if (showNames) {
-                mine.filter { it.isConversation }.map { PlainText.stripEmoji(it.title) }.filter { it.isNotBlank() }.distinct()
-            } else emptyList()
-            val secondary = when {
-                names.isEmpty() -> words.new
-                names.size == 1 -> names.first()
-                else -> words.andMore(names.first(), names.size - 1)
+        val mine = notifications.filter { it.packageName == packageName }.let { all ->
+            if (contactLabel != null) all.filter { it.title.equals(contactLabel, ignoreCase = true) }
+            else all
+        }.sortedByDescending { it.timestamp }
+        if (mine.isNotEmpty()) {
+            // Face 1: notification count with sender summary
+            if (wide) {
+                faces += wideCountFace(mine, showNames, words)
+            } else {
+                val names = if (showNames) {
+                    mine.filter { it.isConversation }.map { PlainText.stripEmoji(it.title) }.filter { it.isNotBlank() }.distinct()
+                } else emptyList()
+                val secondary = when {
+                    names.isEmpty() -> words.new
+                    names.size == 1 -> names.first()
+                    else -> words.andMore(names.first(), names.size - 1)
+                }
+                faces += LiveFace(mine.size.toString(), secondary.lowercase(Locale.UK))
             }
-            faces += LiveFace(mine.size.toString(), secondary.lowercase(Locale.UK))
+            // Individual notification preview faces (WP style).
+            // Wide/large tiles cycle through recent previews; conversations excluded
+            // for privacy (only the count and sender names are shown).
+            if (showNames && wide) {
+                mine.filter { !it.isConversation }.take(2).forEach { notif ->
+                    val primary = PlainText.stripEmoji(notif.title).lowercase(Locale.UK)
+                    val body = PlainText.stripEmoji(notif.text).lowercase(Locale.UK)
+                    if (primary.isNotBlank() && body.isNotBlank()) {
+                        faces += LiveFace(primary, body)
+                    }
+                }
+            }
         }
 
         if (packageName in calendarPackages) {
+            // Face: WP-style big date number + day and month name
+            val cal = java.util.Calendar.getInstance(timeZone).apply { timeInMillis = nowMillis }
+            val dateNum = cal.get(java.util.Calendar.DAY_OF_MONTH).toString()
+            val dayMonth = SimpleDateFormat("EEEE, MMMM", Locale.UK)
+                .apply { this.timeZone = timeZone }.format(Date(nowMillis)).lowercase(Locale.UK)
+            faces += LiveFace(dateNum, dayMonth)
+
+            // Face: next event title + time
             nextEvent(events, nowMillis)?.let { event ->
                 val title = PlainText.stripEmoji(event.title).lowercase(Locale.UK)
                 val start = whenText(event, nowMillis, is24Hour, words, timeZone)
                 faces += if (!wide) {
                     LiveFace(title, start)
                 } else {
-                    // Timed events that haven't started say when they end too; all-day and running ones don't.
                     val whenWide = if (event.isAllDay || start == words.onNow) start
                     else words.fromTo(start, timeOf(event.endTime, is24Hour, timeZone))
                     LiveFace(title, whenWide, PlainText.stripEmoji(event.location).lowercase(Locale.UK))
@@ -139,7 +165,6 @@ object LiveTiles {
             } else {
                 MalaysianEnglish.dayName(alarm.triggerMillis, nowMillis, timeZone)
             }
-            // Under 12 hours away, a wide tile also says how long is left.
             val minutesLeft = ((alarm.triggerMillis - nowMillis) / 60_000L).toInt()
             val left = if (wide && minutesLeft < 12 * 60) words.inTime(minutesLeft / 60, minutesLeft % 60) else ""
             faces += LiveFace(time, words.alarm(day), left)

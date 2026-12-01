@@ -11,12 +11,13 @@ sealed interface FavouriteSlot<T> {
 }
 
 /**
- * Today shows at most [MAX] favourite slots, in two rows of [PER_ROW]. A slot is either one app
- * or a group of up to [GROUP_MAX] apps, saved in the same list as "group:pkg1|pkg2|...", so old
- * settings and backups read as before.
+ * Today shows favourite slots in rows of [PER_ROW]. A slot is
+ * either one app or a group of up to [GROUP_MAX] apps, saved in the same list as
+ * "group:pkg1|pkg2|...", so old settings and backups read as before.
  */
 object FavouriteRules {
-    const val MAX = 8
+    /** Soft display cap — the grid scrolls, so there is no hard maximum. */
+    const val MAX_GRID_ROWS = 50
     const val PER_ROW = 3
     const val PER_ROW_SMALL = 4
     const val GROUP_MAX = 4
@@ -71,7 +72,80 @@ object FavouriteRules {
         return rows
     }
 
-    /** Slots that still have an installed app, in the user's order, capped at [MAX]. */
+    /** Grid position and span of one tile placed by [packGrid]. */
+    data class GridPlacement(
+        val index: Int,
+        val row: Int,
+        val col: Int,
+        val colSpan: Int,
+        val rowSpan: Int
+    )
+
+    /**
+     * Places tiles into a 2D grid supporting mixed sizes (1 by 1, 2 by 1 wide, 2 by 2 large).
+     * Each tile is placed at the first cell (reading order) where it fits.
+     * Tiles that cannot fit within [maxRows] are simply omitted.
+     */
+    fun packGrid(
+        colSpans: List<Int>,
+        rowSpans: List<Int>,
+        perRow: Int,
+        maxRows: Int = Int.MAX_VALUE
+    ): List<GridPlacement> {
+        val occupied = mutableListOf<BooleanArray>()
+        fun ensure(n: Int) { while (occupied.size < n) occupied.add(BooleanArray(perRow)) }
+
+        val out = mutableListOf<GridPlacement>()
+        for (i in colSpans.indices) {
+            val cs = colSpans[i].coerceIn(1, perRow)
+            val rs = rowSpans.getOrElse(i) { 1 }.coerceIn(1, maxRows)
+            if (rs > maxRows) continue
+
+            var placed = false
+            for (r in 0 until maxRows) {
+                if (r + rs > maxRows) break
+                ensure(r + rs)
+                for (c in 0..perRow - cs) {
+                    var fits = true
+                    check@ for (dr in 0 until rs) {
+                        for (dc in 0 until cs) {
+                            if (occupied[r + dr][c + dc]) { fits = false; break@check }
+                        }
+                    }
+                    if (fits) {
+                        for (dr in 0 until rs) {
+                            for (dc in 0 until cs) {
+                                occupied[r + dr][c + dc] = true
+                            }
+                        }
+                        out += GridPlacement(i, r, c, cs, rs)
+                        placed = true
+                        break
+                    }
+                }
+                if (placed) break
+            }
+            // Fallback: a wide or large tile that doesn't fit at its requested size
+            // degrades to 1 by 1 so it never vanishes from the grid.
+            if (!placed && (cs > 1 || rs > 1)) {
+                for (r in 0 until maxRows) {
+                    ensure(r + 1)
+                    for (c in 0 until perRow) {
+                        if (!occupied[r][c]) {
+                            occupied[r][c] = true
+                            out += GridPlacement(i, r, c, 1, 1)
+                            placed = true
+                            break
+                        }
+                    }
+                    if (placed) break
+                }
+            }
+        }
+        return out
+    }
+
+    /** Slots that still have an installed app, in the user's order. */
     fun <T : Any> visible(pinned: List<String>, lookup: (String) -> T?): List<FavouriteSlot<T>> =
         pinned.mapNotNull { id ->
             if (isGroup(id)) {
@@ -79,7 +153,7 @@ object FavouriteRules {
             } else {
                 lookup(id)?.let { FavouriteSlot.App(id, it) }
             }
-        }.take(MAX)
+        }
 
     /**
      * The list after tapping [pkg] from the apps page, or null when it would be one slot too many.
@@ -88,7 +162,6 @@ object FavouriteRules {
     fun toggle(pinned: List<String>, pkg: String, isInstalled: (String) -> Boolean = { true }): List<String>? =
         when {
             contains(pinned, pkg) -> remove(pinned, pkg)
-            pinned.count { id -> members(id).any(isInstalled) } >= MAX -> null
             else -> pinned + pkg
         }
 

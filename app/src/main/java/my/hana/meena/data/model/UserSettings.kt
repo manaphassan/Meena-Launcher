@@ -46,6 +46,8 @@ data class MeenaUserSettings(
     val pinnedAppIds: List<String> = emptyList(),
     /** Favourite slots shown two cells wide (single apps and shortcuts only). */
     val wideFavouriteIds: List<String> = emptyList(),
+    /** Favourite slots shown as a full-width 2×2 large tile at the top of the widget. */
+    val largeFavouriteIds: List<String> = emptyList(),
     /** Android widget IDs Meena hosts on today, in order. See [my.hana.meena.data.system.AppWidgetRepository]. */
     val hostedWidgetIds: List<Int> = emptyList(),
     /** Height in dp the person dragged each hosted widget to, by widget ID. */
@@ -88,7 +90,9 @@ data class MeenaUserSettings(
     /** Currencies in the exchange rates table, as ISO codes, in the person's order. */
     val rateCurrencies: List<String> = my.hana.meena.data.finance.Markets.DEFAULT_RATES,
     /** Bumped when a one-time Today layout change is applied, so it never runs twice. */
-    val layoutRevision: Int = 0
+    val layoutRevision: Int = 0,
+    /** Pages shown in the panorama; today and apps are always on and cannot be hidden. */
+    val enabledHubs: Set<String> = setOf("today", "inbox", "news", "money", "apps")
 ) {
     /** Paper is for e-ink screens, where animation smears, so it always moves calmly. */
     val reducedMotion: Boolean get() = isReducedMotion || baseTheme == "paper"
@@ -172,6 +176,18 @@ data class MeenaUserSettings(
             revision = KIJANG_EMAS_REVISION
             changed = true
         }
+        // Revision 5 (Dec 2026): page on/off toggle introduced.
+        if (revision < PAGES_TOGGLE_REVISION) {
+            revision = PAGES_TOGGLE_REVISION
+            changed = true
+        }
+
+        // Safety guardrail: locked pages can never be hidden regardless of saved state.
+        var fixedHubs = enabledHubs
+        if (!LOCKED_HUBS.all { it in fixedHubs }) {
+            fixedHubs = fixedHubs + LOCKED_HUBS
+            changed = true
+        }
 
         return if (changed) {
             copy(
@@ -180,7 +196,8 @@ data class MeenaUserSettings(
                 dateFormatPattern = datePattern,
                 newsFeeds = feeds,
                 nsfwFeeds = nsfw,
-                layoutRevision = revision
+                layoutRevision = revision,
+                enabledHubs = fixedHubs
             )
         } else {
             this
@@ -245,6 +262,11 @@ data class MeenaUserSettings(
         const val EMAIL_SECTION_REVISION = 2
         const val MARKETS_FIRST_REVISION = 3
         const val KIJANG_EMAS_REVISION = 4
+        const val PAGES_TOGGLE_REVISION = 5
+        /** Pages that cannot be turned off. */
+        val LOCKED_HUBS = setOf("today", "apps")
+        /** Canonical order of all panorama pages. */
+        val ALL_HUBS = listOf("today", "inbox", "news", "money", "apps")
         const val SHORT_LINES = 3
         const val LONG_LINES = 5
         private const val FAVOURITES_ID = "widget-favourites"
@@ -289,9 +311,9 @@ data class MeenaUserSettings(
             "widget-device-telemetry" to WidgetConfig("today", 11, isEnabled = false),
             "widget-screen-time" to WidgetConfig("today", 12, isEnabled = false),
             "widget-map-radar" to WidgetConfig("today", 13, isEnabled = false),
-            "widget-wikipedia" to WidgetConfig("today", 14, isEnabled = false),
             "widget-scanner" to WidgetConfig("today", 15, isEnabled = false),
             "widget-app-widgets" to WidgetConfig("today", 16, isEnabled = false),
+            "widget-games" to WidgetConfig("today", 17, isEnabled = false),
 
             // Inbox Hub (chats, email, alerts / notification stream)
             "widget-music-player" to WidgetConfig("inbox", 0, isEnabled = true),

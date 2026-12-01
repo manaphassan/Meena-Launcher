@@ -88,8 +88,14 @@ class LiveTilesTest {
         val past = DeviceCalendarEvent(1, "Breakfast", at("2026-11-13 07:00"), at("2026-11-13 08:00"), false)
         val running = DeviceCalendarEvent(2, "Standup", at("2026-11-13 08:15"), at("2026-11-13 08:45"), false)
         val later = DeviceCalendarEvent(3, "Lunch", at("2026-11-13 13:00"), at("2026-11-13 14:00"), false)
-        assertEquals(listOf(LiveFace("standup", "on now")), faces("cal.app", events = listOf(past, later, running)))
-        assertEquals(listOf(LiveFace("lunch", "today 13:00")), faces("cal.app", events = listOf(past, later)))
+        // Date face comes first (WP style), then the event face
+        val dateFace = LiveFace("13", "friday, november")
+        val resultRunning = faces("cal.app", events = listOf(past, later, running))
+        assertEquals(dateFace, resultRunning[0])
+        assertEquals(LiveFace("standup", "on now"), resultRunning[1])
+        val resultLater = faces("cal.app", events = listOf(past, later))
+        assertEquals(dateFace, resultLater[0])
+        assertEquals(LiveFace("lunch", "today 13:00"), resultLater[1])
         // Other apps never get the calendar face.
         assertEquals(emptyList<LiveFace>(), faces("chat.app", events = listOf(later)))
     }
@@ -100,7 +106,10 @@ class LiveTilesTest {
         val start =
             SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).apply { timeZone = utc }.parse("2026-11-14 00:00")!!.time
         val birthday = DeviceCalendarEvent(4, "Isa's birthday", start, start + 86_400_000L, true)
-        assertEquals(listOf(LiveFace("isa's birthday", "tomorrow")), faces("cal.app", events = listOf(birthday)))
+        val result = faces("cal.app", events = listOf(birthday))
+        // Date face first, then event
+        assertEquals(LiveFace("13", "friday, november"), result[0])
+        assertEquals(LiveFace("isa's birthday", "tomorrow"), result[1])
     }
 
     @Test
@@ -157,7 +166,12 @@ class LiveTilesTest {
     @Test
     fun wideEmail_showsNewestSenderAndSubject_oneCellStaysACount() {
         val mail = listOf(email("Siti Aminah", "Invoice for November", 1), email("Bank", "Statement \uD83D\uDCB0", 30))
-        assertEquals(listOf(LiveFace("2", "siti aminah", "invoice for november")), faces("mail.app", mail, wide = true))
+        val result = faces("mail.app", mail, wide = true)
+        // Count face first, then individual email preview faces cycle through
+        assertEquals(LiveFace("2", "siti aminah", "invoice for november"), result[0])
+        assertEquals(LiveFace("siti aminah", "invoice for november"), result[1])
+        assertEquals(LiveFace("bank", "statement"), result[2])
+        // One-cell tile stays as a count only
         assertEquals(listOf(LiveFace("2", "new")), faces("mail.app", mail))
     }
 
@@ -166,14 +180,13 @@ class LiveTilesTest {
         val running = DeviceCalendarEvent(2, "Standup", at("2026-11-13 08:15"), at("2026-11-13 08:45"), false)
         val later =
             DeviceCalendarEvent(3, "Lunch", at("2026-11-13 13:00"), at("2026-11-13 14:00"), false, location = "Bilik 2")
-        assertEquals(
-            listOf(LiveFace("lunch", "today 13:00 to 14:00", "bilik 2")),
-            faces("cal.app", events = listOf(later), wide = true)
-        )
-        assertEquals(
-            listOf(LiveFace("standup", "on now")),
-            faces("cal.app", events = listOf(running, later), wide = true)
-        )
+        val dateFace = LiveFace("13", "friday, november")
+        val resultLater = faces("cal.app", events = listOf(later), wide = true)
+        assertEquals(dateFace, resultLater[0])
+        assertEquals(LiveFace("lunch", "today 13:00 to 14:00", "bilik 2"), resultLater[1])
+        val resultRunning = faces("cal.app", events = listOf(running, later), wide = true)
+        assertEquals(dateFace, resultRunning[0])
+        assertEquals(LiveFace("standup", "on now"), resultRunning[1])
     }
 
     @Test

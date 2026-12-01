@@ -114,6 +114,66 @@ object NoteRules {
     fun title(note: String, max: Int = 60): String =
         lines(note).firstOrNull()?.first?.take(max)?.trim().orEmpty()
 
+    // ── Inline markdown ──────────────────────────────────────────────────────
+
+    /** Position and type of one inline formatting span in a note line. */
+    data class InlineSpan(
+        /** Index of the opening marker in the raw text. */
+        val rawStart: Int,
+        /** Index past the closing marker in the raw text. */
+        val rawEnd: Int,
+        /** Index of the first content character (after the opening marker). */
+        val contentStart: Int,
+        /** Index past the last content character (before the closing marker). */
+        val contentEnd: Int,
+        val type: InlineType
+    )
+
+    /** Inline formatting types. */
+    enum class InlineType { Bold, Italic, Code }
+
+    /**
+     * Returns inline formatting spans found in [text], in order:
+     *   **word**  → Bold   (double asterisk)
+     *   _word_    → Italic (underscore; single asterisk is the BuJo task marker)
+     *   `word`    → Code   (backtick)
+     *
+     * Unclosed markers produce no span. Spans do not nest.
+     * [InlineSpan.rawStart]..[rawEnd) covers marker + content + marker.
+     * [InlineSpan.contentStart]..[contentEnd) covers visible content only.
+     */
+    fun inlineSpans(text: String): List<InlineSpan> {
+        val spans = mutableListOf<InlineSpan>()
+        var i = 0
+        while (i < text.length) {
+            when {
+                text.startsWith("**", i) -> {
+                    val close = text.indexOf("**", i + 2)
+                    if (close != -1) {
+                        spans.add(InlineSpan(i, close + 2, i + 2, close, InlineType.Bold))
+                        i = close + 2
+                    } else i++
+                }
+                text[i] == '_' && i + 1 < text.length && text[i + 1] != ' ' -> {
+                    val close = text.indexOf('_', i + 1)
+                    if (close > i + 1) {
+                        spans.add(InlineSpan(i, close + 1, i + 1, close, InlineType.Italic))
+                        i = close + 1
+                    } else i++
+                }
+                text[i] == '`' && i + 1 < text.length -> {
+                    val close = text.indexOf('`', i + 1)
+                    if (close != -1) {
+                        spans.add(InlineSpan(i, close + 1, i + 1, close, InlineType.Code))
+                        i = close + 1
+                    } else i++
+                }
+                else -> i++
+            }
+        }
+        return spans
+    }
+
     fun encode(notes: List<String>): String = Json.encodeToString(ListSerializer(String.serializer()), notes)
 
     /** Null when the saved text isn't a list of notes. */

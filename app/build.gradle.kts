@@ -29,8 +29,8 @@ android {
         applicationId = "my.hana.meena"
         minSdk = 24
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.2.5"
+        versionCode = 9
+        versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Phones only (owner, 18 Nov 2026): x86 and x86_64 are for emulators.
         ndk {

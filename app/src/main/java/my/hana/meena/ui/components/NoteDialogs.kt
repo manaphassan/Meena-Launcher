@@ -31,6 +31,13 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,6 +50,29 @@ import my.hana.meena.theme.MeenaBlack
 import my.hana.meena.theme.MeenaSpacing
 import my.hana.meena.theme.MeenaTextMuted
 import my.hana.meena.theme.MeenaTextWhite
+
+/**
+ * Renders inline markdown spans from [NoteRules.inlineSpans] as a formatted [AnnotatedString].
+ * Nesting is not supported; unclosed markers pass through as plain text.
+ */
+private fun parseInlineMarkdown(text: String): AnnotatedString {
+    val spans = NoteRules.inlineSpans(text)
+    if (spans.isEmpty()) return AnnotatedString(text)
+    return buildAnnotatedString {
+        var pos = 0
+        for (span in spans) {
+            if (span.rawStart > pos) append(text.substring(pos, span.rawStart))
+            val style = when (span.type) {
+                NoteRules.InlineType.Bold   -> SpanStyle(fontWeight = FontWeight.Medium)
+                NoteRules.InlineType.Italic -> SpanStyle(fontStyle = FontStyle.Italic)
+                NoteRules.InlineType.Code   -> SpanStyle(fontFamily = FontFamily.Monospace)
+            }
+            withStyle(style) { append(text.substring(span.contentStart, span.contentEnd)) }
+            pos = span.rawEnd
+        }
+        if (pos < text.length) append(text.substring(pos))
+    }
+}
 
 /**
  * A note as written with bullet-journal style indicators:
@@ -109,7 +139,7 @@ fun NoteText(
                     NoteRules.LineType.Plain -> { /* no marker */ }
                 }
                 Text(
-                    text = text,
+                    text = parseInlineMarkdown(text),
                     style = if (type == NoteRules.LineType.Done) {
                         MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.LineThrough)
                     } else {

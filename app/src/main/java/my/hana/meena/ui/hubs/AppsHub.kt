@@ -77,6 +77,11 @@ import my.hana.meena.ui.components.MetroDottedProgress
 import my.hana.meena.ui.components.metroClickable
 import kotlinx.coroutines.launch
 import androidx.core.net.toUri
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.scale
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -763,10 +768,20 @@ private fun AppRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit = {}
 ) {
+    val pressSource = remember { MutableInteractionSource() }
+    val isPressed by pressSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.96f else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessHigh),
+        label = "appRowScale"
+    )
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .scale(scale)
             .combinedClickable(
+                interactionSource = pressSource,
+                indication = null,
                 onClick = onClick,
                 onLongClick = onLongClick
             )

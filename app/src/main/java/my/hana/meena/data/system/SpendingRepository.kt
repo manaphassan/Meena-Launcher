@@ -1,15 +1,25 @@
 package my.hana.meena.data.system
 
+import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 import my.hana.meena.ui.widgets.RefreshPolicy
 import my.hana.meena.ui.widgets.WidgetSpec
 import my.hana.meena.ui.widgets.WidgetState
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+@Serializable
 data class SpendingTransaction(
     val id: String,
     val bank: String,
@@ -18,8 +28,57 @@ data class SpendingTransaction(
     val channel: String,
     val amount: Double,
     val timestamp: Long,
-    val formattedTime: String
+    val formattedTime: String,
+    val category: String = "other",
+    val monthKey: String = ""
 )
+
+/** Monthly spending summary computed from stored transactions. */
+data class SpendingMonth(
+    val monthKey: String,
+    val total: Double,
+    val count: Int,
+    val byCategory: Map<String, Double>,
+    val topMerchants: List<Pair<String, Double>>
+)
+
+/** Rule-based category detection from merchant names. */
+object SpendingCategory {
+    private val FOOD = listOf(
+        "grab food", "foodpanda", "shopee food", "mcd", "mcdonald", "kfc", "starbucks",
+        "restaurant", "cafe", "bakery", "pizza", "burger", "nasi", "ayam", "sushi",
+        "chatime", "tealive", "subway", "domino", "kenny rogers", "secret recipe",
+        "mamak", "kopitiam", "old town", "zus coffee", "dunkin"
+    )
+    private val TRANSPORT = listOf(
+        "grab", "myrapid", "touch n go", "tng", "parking", "petrol", "shell",
+        "petronas", "caltex", "toll", "lrt", "mrt", "ktm", "bus", "taxi", "fuel"
+    )
+    private val SHOPPING = listOf(
+        "shopee", "lazada", "amazon", "mr diy", "uniqlo", "h&m", "daiso",
+        "watsons", "guardian", "aeon", "mydin", "tesco", "lotus", "ikea",
+        "decathlon", "popular"
+    )
+    private val TRANSFER = listOf(
+        "duitnow", "transfer", "to account", "ibg", "instant transfer"
+    )
+    private val BILLS = listOf(
+        "tenaga", "tnb", "air selangor", "unifi", "celcom", "digi", "maxis",
+        "astro", "netflix", "spotify", "insurance", "takaful", "loan", "instalment"
+    )
+
+    fun detect(merchant: String): String {
+        val lower = merchant.lowercase()
+        return when {
+            FOOD.any { lower.contains(it) } -> "food"
+            TRANSPORT.any { lower.contains(it) } -> "transport"
+            SHOPPING.any { lower.contains(it) } -> "shopping"
+            TRANSFER.any { lower.contains(it) } -> "transfer"
+            BILLS.any { lower.contains(it) } -> "bills"
+            else -> "other"
+        }
+    }
+}
 
 object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
     override val id = "widget-spending-summary"
@@ -28,9 +87,16 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
     override val refreshPolicy = RefreshPolicy.MANUAL
     override val defaultRefreshMinutes = 0
 
-    private val timeFormat = SimpleDateFormat("hh:mm a", Locale.US)
+    private const val PREFS_NAME = "meena_spending"
+    private const val KEY_ENC = "spending_enc"
+    private const val KEY_PLAIN = "spending_plain"
 
-    // Allowed banking & payment apps (strictly allowlisted, no arbitrary notification parsing)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val timeFormat = SimpleDateFormat("hh:mm a", Locale.US)
+    private val monthFormat = SimpleDateFormat("yyyy-MM", Locale.US)
+
+    // Allowed banking and payment apps (strictly allowlisted)
     val BANK_ALLOWLIST = mapOf(
         "com.maybank2u.life" to Triple("Maybank MAE", "M", "DuitNow / QR"),
         "com.v2u" to Triple("Maybank2u", "M", "Maybank Debit"),
@@ -54,58 +120,139 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
             if (!value) {
                 _transactionsFlow.value = WidgetState.NeedsSetup
             } else if (_transactionsFlow.value is WidgetState.NeedsSetup) {
-                _transactionsFlow.value = WidgetState.Empty
+                _transactionsFlow.value = if (_allTransactions.isEmpty()) WidgetState.Empty
+                    else WidgetState.Ready(_allTransactions, System.currentTimeMillis())
             }
         }
 
     private val _transactionsFlow = MutableStateFlow<WidgetState<List<SpendingTransaction>>>(WidgetState.NeedsSetup)
     val state: StateFlow<WidgetState<List<SpendingTransaction>>> = _transactionsFlow.asStateFlow()
 
-    override fun fetchInitialState(): WidgetState<List<SpendingTransaction>> = _transactionsFlow.value
+    /** All transactions ever recorded, newest first. Loaded from encrypted storage on init. */
+    private var _allTransactions: List<SpendingTransaction> = emptyList()
 
-    override suspend fun refresh(): WidgetState<List<SpendingTransaction>> {
-        return _transactionsFlow.value
+    @Volatile private var loaded = false
+
+    override fun fetchInitialState(): WidgetState<List<SpendingTransaction>> = _transactionsFlow.value
+    override suspend fun refresh(): WidgetState<List<SpendingTransaction>> = _transactionsFlow.value
+
+    private fun store(context: Context) =
+        SharedPrefsStore(context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
+
+    /** Load saved transactions from encrypted storage. Call once from the activity. */
+    fun load(context: Context) {
+        if (loaded) return
+        scope.launch {
+            when (val read = SecureFields.read(store(context), KeystoreSecretsManager.fieldCipher, KEY_ENC, KEY_PLAIN)) {
+                is SecureRead.Value -> {
+                    val list = read.text?.let { decode(it) }.orEmpty()
+                    _allTransactions = list
+                    if (isOptedIn && list.isNotEmpty()) {
+                        _transactionsFlow.value = WidgetState.Ready(list, System.currentTimeMillis())
+                    }
+                }
+                SecureRead.Unreadable -> { /* can't decrypt; start fresh */ }
+            }
+            loaded = true
+        }
     }
 
+    private fun save(context: Context) {
+        scope.launch {
+            SecureFields.write(
+                store(context), KeystoreSecretsManager.fieldCipher,
+                KEY_ENC, KEY_PLAIN, encode(_allTransactions)
+            )
+        }
+    }
+
+    private fun encode(txs: List<SpendingTransaction>): String =
+        json.encodeToString(ListSerializer(SpendingTransaction.serializer()), txs)
+
+    private fun decode(saved: String): List<SpendingTransaction>? =
+        runCatching { json.decodeFromString(ListSerializer(SpendingTransaction.serializer()), saved) }.getOrNull()
+
+    /** Export all transactions as a JSON string for backup. */
+    fun exportJson(): String = encode(_allTransactions)
+
     fun addTransaction(
+        context: Context? = null,
         bank: String,
         bankCode: String,
         merchant: String,
         channel: String,
         amount: Double
     ) {
+        val now = System.currentTimeMillis()
         val newTx = SpendingTransaction(
-            id = "tx-${System.currentTimeMillis()}",
+            id = "tx-$now",
             bank = bank,
             bankCode = bankCode,
             merchant = merchant,
             channel = channel,
             amount = amount,
-            timestamp = System.currentTimeMillis(),
-            formattedTime = timeFormat.format(Date())
+            timestamp = now,
+            formattedTime = timeFormat.format(Date(now)),
+            category = SpendingCategory.detect(merchant),
+            monthKey = monthFormat.format(Date(now))
         )
-        val currentData = (_transactionsFlow.value as? WidgetState.Ready)?.data ?: emptyList()
-        val current = currentData.toMutableList()
-        current.add(0, newTx)
-        _transactionsFlow.value = WidgetState.Ready(current, System.currentTimeMillis())
+        _allTransactions = listOf(newTx) + _allTransactions
+        _transactionsFlow.value = WidgetState.Ready(_allTransactions, now)
+        if (context != null) save(context)
     }
 
-    fun parseAndRecordFromNotification(packageName: String, title: String, text: String): Boolean {
+    // --- Monthly summaries ---
+
+    fun thisMonthKey(): String = monthFormat.format(Date())
+
+    fun monthSummary(monthKey: String): SpendingMonth {
+        val txs = _allTransactions.filter { it.monthKey == monthKey }
+        val byCategory = txs.groupBy { it.category }.mapValues { (_, v) -> v.sumOf { it.amount } }
+        val topMerchants = txs.groupBy { it.merchant.lowercase() }
+            .mapValues { (_, v) -> v.sumOf { it.amount } }
+            .entries.sortedByDescending { it.value }
+            .take(5)
+            .map { it.key to it.value }
+        return SpendingMonth(
+            monthKey = monthKey,
+            total = txs.sumOf { it.amount },
+            count = txs.size,
+            byCategory = byCategory,
+            topMerchants = topMerchants
+        )
+    }
+
+    fun recentMonths(n: Int): List<SpendingMonth> {
+        val cal = Calendar.getInstance()
+        return (0 until n).map { offset ->
+            cal.time = Date()
+            cal.add(Calendar.MONTH, -offset)
+            val key = monthFormat.format(cal.time)
+            monthSummary(key)
+        }
+    }
+
+    fun thisMonthVsLast(): Double {
+        val thisMonth = monthSummary(thisMonthKey()).total
+        val cal = Calendar.getInstance()
+        cal.add(Calendar.MONTH, -1)
+        val lastMonth = monthSummary(monthFormat.format(cal.time)).total
+        return if (lastMonth > 0) ((thisMonth - lastMonth) / lastMonth) * 100.0 else 0.0
+    }
+
+    fun parseAndRecordFromNotification(context: Context? = null, packageName: String, title: String, text: String): Boolean {
         if (!isOptedIn) return false
 
-        // Match against known bank allowlist only
         val matchedBank = BANK_ALLOWLIST.entries.firstOrNull { (pkg, _) ->
-            packageName.equals(pkg, ignoreCase = true) || packageName.contains(pkg, ignoreCase = true)
+            packageName.equals(pkg, ignoreCase = true)
         }?.value ?: return false
 
-        // Regex to extract currency amounts: RM 45.00, RM45, MYR 50.00, $25.00
         val regex = Regex("""(?:RM|MYR|\$)\s*([0-9]+(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
         val match = regex.find("$title $text") ?: return false
         val amount = match.groupValues[1].toDoubleOrNull() ?: return false
 
         val (bank, bankCode, channel) = matchedBank
 
-        // Detect Merchant
         var merchant = "Card Transaction"
         val atIndex = text.indexOf("at ", ignoreCase = true)
         val toIndex = text.indexOf("to ", ignoreCase = true)
@@ -118,6 +265,7 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
         }
 
         addTransaction(
+            context = context,
             bank = bank,
             bankCode = bankCode,
             merchant = merchant,

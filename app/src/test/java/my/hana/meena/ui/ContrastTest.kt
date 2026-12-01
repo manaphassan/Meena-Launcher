@@ -5,6 +5,7 @@ import my.hana.meena.theme.Meena10AccentSwatches
 import my.hana.meena.theme.MeenaCyan
 import my.hana.meena.theme.MeenaDarkPalette
 import my.hana.meena.theme.MeenaLightPalette
+import my.hana.meena.theme.MeenaMidnightPalette
 import my.hana.meena.theme.MeenaPaperPalette
 import my.hana.meena.theme.calculateContrastRatio
 import my.hana.meena.theme.getMeenaColorScheme
@@ -17,7 +18,7 @@ import org.junit.Test
 /** Every text colour must reach 4.5:1 on every page colour, in dark, light and paper. */
 class ContrastTest {
 
-    private val palettes = listOf(MeenaDarkPalette, MeenaLightPalette, MeenaPaperPalette)
+    private val palettes = listOf(MeenaDarkPalette, MeenaMidnightPalette, MeenaLightPalette, MeenaPaperPalette)
 
     @Test
     fun allTextColours_readOnAllPageColours_inEveryTheme() {
