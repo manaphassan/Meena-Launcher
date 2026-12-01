@@ -705,6 +705,7 @@
     <string name="kijang_note">bank negara\'s gold coin, so it differs from world gold</string>
     <string name="spending_today">rm %1$s today</string>
     <string name="spending_month_total">rm %1$s this month</string>
+    <string name="spending_this_month">this month</string>
     <string name="spending_up_vs_last">%1$s%% more than last month</string>
     <string name="spending_down_vs_last">%1$s%% less than last month</string>
     <string name="spending_avg_daily">daily average</string>
