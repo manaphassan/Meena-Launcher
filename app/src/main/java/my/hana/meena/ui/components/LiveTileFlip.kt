@@ -116,24 +116,25 @@ fun LiveTileFlip(
         }
     }
 
-    // The touch target (modifier) never moves; only the painted tile inside it does.
-    Box(modifier = modifier) {
+    // Outer Box carries the grid position, size, drag transforms.
+    // Inner Box carries the flip/peek animation and accent fill.
+    // They must be separate graphicsLayers so drag and flip don't interfere.
+    Box(modifier = modifier.background(color)) {
         Box(
             modifier = Modifier
-                .matchParentSize()
+                .fillMaxSize()
                 .graphicsLayer {
                     rotationX = rotation.value
                     cameraDistance = 12f * density
                 }
                 .clipToBounds()
-                .background(color)
         ) {
             if (peeking) {
-                Box(modifier = Modifier.matchParentSize().graphicsLayer { translationY = -rise.value * size.height }) {
+                Box(modifier = Modifier.fillMaxSize().graphicsLayer { translationY = -rise.value * size.height }) {
                     FaceOrFront(faces.getOrNull(leaving), wide, front)
                 }
                 Box(
-                    modifier = Modifier.matchParentSize()
+                    modifier = Modifier.fillMaxSize()
                         .graphicsLayer { translationY = (1f - rise.value) * size.height }) {
                     FaceOrFront(faces.getOrNull(shown), wide, front)
                 }
@@ -153,7 +154,7 @@ private fun BoxScope.FaceOrFront(face: LiveFace?, wide: Boolean, front: @Composa
     }
 }
 
-/** The playing track: on a wide tile the cover fills the left square beside the words; one cell is the cover alone. */
+/** The playing track: on a wide tile the cover fills the left square beside the words; one cell or large tile is the cover alone with text overlaid. */
 @Composable
 private fun BoxScope.CoverFace(face: LiveFace, wide: Boolean) {
     val playing by MediaPlayerRepository.nowPlaying.collectAsState()
@@ -163,6 +164,7 @@ private fun BoxScope.CoverFace(face: LiveFace, wide: Boolean) {
         return
     }
     if (!wide) {
+        // 1x1 tile: cover fills everything
         Image(
             bitmap = art,
             contentDescription = null,
@@ -171,39 +173,80 @@ private fun BoxScope.CoverFace(face: LiveFace, wide: Boolean) {
         )
         return
     }
-    Row(modifier = Modifier.fillMaxSize()) {
-        Image(
-            bitmap = art,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxHeight()
-                .aspectRatio(1f)
-        )
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .padding(my.hana.meena.theme.MeenaSpacing.s),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.Bottom
-        ) {
-            Text(
-                text = face.primary,
-                style = MaterialTheme.typography.bodyMedium,
-                fontSize = 15.sp,
-                lineHeight = 19.sp,
-                color = MeenaTextWhite,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+    // Check if the tile is roughly square (large 2x2) by measuring aspect ratio.
+    // Wide tiles (2x1) show cover + text side by side; square tiles overlay text on the cover.
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isSquarish = maxHeight > maxWidth * 0.8f
+        if (isSquarish) {
+            // Large (2x2) tile: cover fills the whole tile, text overlaid at bottom
+            Image(
+                bitmap = art,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
             )
-            if (face.secondary.isNotBlank()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(my.hana.meena.theme.MeenaSpacing.s),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.Bottom
+            ) {
                 Text(
-                    text = face.secondary,
-                    style = MaterialTheme.typography.labelSmall,
+                    text = face.primary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontSize = 15.sp,
+                    lineHeight = 19.sp,
                     color = MeenaTextWhite,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (face.secondary.isNotBlank()) {
+                    Text(
+                        text = face.secondary,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MeenaTextWhite,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        } else {
+            // Wide (2x1) tile: cover on the left, text on the right
+            Row(modifier = Modifier.fillMaxSize()) {
+                Image(
+                    bitmap = art,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .aspectRatio(1f)
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(my.hana.meena.theme.MeenaSpacing.s),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.Bottom
+                ) {
+                    Text(
+                        text = face.primary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontSize = 15.sp,
+                        lineHeight = 19.sp,
+                        color = MeenaTextWhite,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (face.secondary.isNotBlank()) {
+                        Text(
+                            text = face.secondary,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MeenaTextWhite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
         }
     }

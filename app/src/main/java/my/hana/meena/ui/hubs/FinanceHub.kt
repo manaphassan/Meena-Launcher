@@ -83,11 +83,11 @@ fun FinanceHub(
     var localShowAmounts by remember(settings.showFinanceAmounts) { mutableStateOf(settings.showFinanceAmounts) }
     var holdingToDelete by remember { mutableStateOf<FinanceHolding?>(null) }
     var showResetPortfolioDialog by remember { mutableStateOf(false) }
+    var isSpendingDetailOpen by remember { mutableStateOf(false) }
 
     // Initialize repositories on entry
     LaunchedEffect(Unit) {
         FinanceRepository.initialize(context)
-        KijangEmasRepository.initialize(context)
     }
     LaunchedEffect(settings.rateCurrencies) {
         ExchangeRateRepository.initialize(context, settings.rateCurrencies)
@@ -109,7 +109,6 @@ fun FinanceHub(
     val financeState by FinanceRepository.state.collectAsState()
     val exchangeRateState by ExchangeRateRepository.state.collectAsState()
     val marketsState by MarketsRepository.state.collectAsState()
-    val kijangState by KijangEmasRepository.state.collectAsState()
     val spendingState by SpendingRepository.state.collectAsState()
 
     val liveTransactions = (spendingState as? WidgetState.Ready)?.data ?: emptyList()
@@ -187,14 +186,6 @@ fun FinanceHub(
                         )
                     }
 
-                    "widget-kijang-emas" -> {
-                        KijangEmasSection(
-                            state = kijangState,
-                            maxItems = settings.widgetLines,
-                            onRefresh = { KijangEmasRepository.refresh(context, force = true) }
-                        )
-                    }
-
                     "widget-finance-charts" -> androidx.compose.foundation.layout.Box(Modifier.sensitive()) {
                         PortfolioSection(
                             state = financeState,
@@ -230,7 +221,8 @@ fun FinanceHub(
                             monthSummary = monthSummary,
                             recentMonths = recentMonths,
                             maxItems = settings.widgetLines,
-                            onOpenSettings = onOpenSettings
+                            onOpenSettings = onOpenSettings,
+                            onOpenDetail = { isSpendingDetailOpen = true }
                         )
                     }
                 }
@@ -238,6 +230,27 @@ fun FinanceHub(
         }
 
         item { Spacer(modifier = Modifier.height(80.dp)) }
+    }
+
+    // Spending detail sub-page overlay
+    if (isSpendingDetailOpen) {
+        SpendingDetailPage(
+            monthSummary = monthSummary,
+            recentMonths = recentMonths,
+            transactions = liveTransactions,
+            onBack = { isSpendingDetailOpen = false },
+            onExport = {
+                val exported = SpendingRepository.exportJson()
+                try {
+                    val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "application/json"
+                        putExtra(android.content.Intent.EXTRA_TEXT, exported)
+                        putExtra(android.content.Intent.EXTRA_SUBJECT, "meena-spending.json")
+                    }
+                    context.startActivity(android.content.Intent.createChooser(shareIntent, null))
+                } catch (_: Exception) {}
+            }
+        )
     }
 }
 
@@ -633,11 +646,14 @@ private fun SpendingSection(
     monthSummary: my.hana.meena.data.system.SpendingMonth,
     recentMonths: List<my.hana.meena.data.system.SpendingMonth>,
     maxItems: Int,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenDetail: () -> Unit = {}
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .metroClickable(onClick = onOpenDetail),
             horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m)
         ) {
             SectionTitle(stringResource(R.string.widget_name_spending), Modifier.weight(1f).alignByBaseline())
@@ -1039,6 +1055,329 @@ private fun RateTableRow(
     }
 }
 
+/**
+ * Spending detail sub-page: full metrics, history, averages, forecast.
+ * Opens as an overlay from the spending section header tap.
+ */
+@Composable
+private fun SpendingDetailPage(
+    monthSummary: my.hana.meena.data.system.SpendingMonth,
+    recentMonths: List<my.hana.meena.data.system.SpendingMonth>,
+    transactions: List<my.hana.meena.data.system.SpendingTransaction>,
+    onBack: () -> Unit,
+    onExport: () -> Unit
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    val cal = java.util.Calendar.getInstance()
+    val dayOfMonth = cal.get(java.util.Calendar.DAY_OF_MONTH)
+    val daysInMonth = cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+    val avgDaily = if (dayOfMonth > 0) monthSummary.total / dayOfMonth else 0.0
+    val forecast = avgDaily * daysInMonth
+    val change = my.hana.meena.data.system.SpendingRepository.thisMonthVsLast()
+
+    androidx.compose.foundation.layout.Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(my.hana.meena.theme.MeenaBlack)
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = my.hana.meena.theme.MeenaSpacing.l),
+            verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m)
+        ) {
+            // Header with back
+            item {
+                Spacer(modifier = Modifier.height(my.hana.meena.theme.MeenaSpacing.l))
+                Text(
+                    text = stringResource(R.string.widget_name_spending),
+                    style = MaterialTheme.typography.displayLarge,
+                    color = accent
+                )
+            }
+
+            // Key metrics
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m)) {
+                    // Monthly total
+                    Text(
+                        text = stringResource(R.string.spending_month_total, "%.2f".format(monthSummary.total)),
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MeenaTextWhite
+                    )
+                    if (change != 0.0) {
+                        Text(
+                            text = stringResource(
+                                if (change > 0) R.string.spending_up_vs_last else R.string.spending_down_vs_last,
+                                "%.0f".format(kotlin.math.abs(change))
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (change > 0) MaterialTheme.colorScheme.error else MeenaProfitGreen
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(my.hana.meena.theme.MeenaSpacing.s))
+
+                    // Metric row: daily average + forecast
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.l)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.spending_avg_daily),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MeenaTextMuted
+                            )
+                            Text(
+                                text = "rm %.2f".format(avgDaily),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MeenaTextWhite
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.spending_forecast),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MeenaTextMuted
+                            )
+                            Text(
+                                text = "rm %.2f".format(forecast),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MeenaTextWhite
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.l)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.spending_transactions),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MeenaTextMuted
+                            )
+                            Text(
+                                text = monthSummary.count.toString(),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MeenaTextWhite
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.spending_day_of_month),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MeenaTextMuted
+                            )
+                            Text(
+                                text = "$dayOfMonth / $daysInMonth",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MeenaTextWhite
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Category breakdown
+            if (monthSummary.byCategory.isNotEmpty() && monthSummary.total > 0) {
+                item {
+                    val maxCat = monthSummary.byCategory.values.maxOrNull() ?: 1.0
+                    Column(verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)) {
+                        Text(
+                            text = stringResource(R.string.spending_by_category),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MeenaTextWhite
+                        )
+                        monthSummary.byCategory.entries
+                            .sortedByDescending { it.value }
+                            .forEach { (cat, amount) ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 24.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m)
+                                ) {
+                                    Text(
+                                        text = cat,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MeenaTextWhite,
+                                        modifier = Modifier.width(80.dp)
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(6.dp)
+                                            .background(my.hana.meena.theme.MeenaDarkSlate)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxHeight()
+                                                .fillMaxWidth((amount / maxCat).toFloat().coerceIn(0.02f, 1f))
+                                                .background(accent)
+                                        )
+                                    }
+                                    Text(
+                                        text = "rm %.0f".format(amount),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MeenaTextSecondary,
+                                        modifier = Modifier.width(72.dp),
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.End
+                                    )
+                                }
+                            }
+                    }
+                }
+            }
+
+            // 6-month trend
+            val nonZeroMonths = recentMonths.filter { it.total > 0 }
+            if (nonZeroMonths.size >= 2) {
+                item {
+                    val maxMonth = nonZeroMonths.maxOf { it.total }
+                    Column(verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)) {
+                        Text(
+                            text = stringResource(R.string.spending_trend),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MeenaTextWhite
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(72.dp),
+                            horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s),
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            recentMonths.reversed().forEach { month ->
+                                val fraction = if (maxMonth > 0) (month.total / maxMonth).toFloat() else 0f
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(fraction.coerceIn(0.04f, 1f))
+                                        .background(if (month.monthKey == my.hana.meena.data.system.SpendingRepository.thisMonthKey()) accent else accent.copy(alpha = 0.4f))
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)
+                        ) {
+                            recentMonths.reversed().forEach { month ->
+                                Text(
+                                    text = month.monthKey.takeLast(2),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MeenaTextMuted,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Top merchants
+            if (monthSummary.topMerchants.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)) {
+                        Text(
+                            text = stringResource(R.string.spending_top_merchants),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MeenaTextWhite
+                        )
+                        monthSummary.topMerchants.forEach { (merchant, amount) ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = merchant,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MeenaTextWhite,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "rm %.2f".format(amount),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MeenaTextSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Transaction history
+            item {
+                Text(
+                    text = stringResource(R.string.spending_history),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MeenaTextWhite
+                )
+            }
+            items(transactions.size, key = { transactions[it].id }) { idx ->
+                val tx = transactions[idx]
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = tx.merchant.lowercase(),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MeenaTextWhite
+                        )
+                        Text(
+                            text = "${tx.category} ${tx.formattedTime}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MeenaTextMuted
+                        )
+                    }
+                    Text(
+                        text = "-rm %.2f".format(tx.amount),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+
+            // Export + back
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = my.hana.meena.theme.MeenaSpacing.m),
+                    horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m)
+                ) {
+                    Text(
+                        text = stringResource(R.string.spending_export),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = accent,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .metroClickable(onClick = onExport)
+                            .padding(vertical = my.hana.meena.theme.MeenaSpacing.m)
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    Text(
+                        text = stringResource(R.string.action_back),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = accent,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .metroClickable(onClick = onBack)
+                            .padding(vertical = my.hana.meena.theme.MeenaSpacing.m)
+                    )
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(80.dp)) }
+        }
+    }
+
+    // Back handler
+    androidx.activity.compose.BackHandler(onBack = onBack)
+}
+
 /** "show 4 more" under a list cut to the widget length, and "show fewer" once opened. */
 @Composable
 private fun ShowMoreRow(hidden: Int, expanded: Boolean, onToggle: () -> Unit) {
@@ -1052,132 +1391,6 @@ private fun ShowMoreRow(hidden: Int, expanded: Boolean, onToggle: () -> Unit) {
             .metroClickable { onToggle() }
             .padding(vertical = my.hana.meena.theme.MeenaSpacing.m)
     )
-}
-
-/**
- * Kijang Emas: Bank Negara's gold coin, one line per size with what you pay and what you get back,
- * like a bank's price board. Published once each business day, so the date is always shown.
- */
-@Composable
-private fun KijangEmasSection(
-    state: WidgetState<KijangEmasData>,
-    maxItems: Int,
-    onRefresh: () -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)) {
-        SectionTitle(stringResource(R.string.widget_name_kijang))
-
-        when (state) {
-            is WidgetState.NeedsSetup, is WidgetState.Loading -> {
-                Text(
-                    text = stringResource(R.string.kijang_loading),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MeenaTextMuted
-                )
-            }
-
-            is WidgetState.Ready, is WidgetState.Stale -> {
-                val data = if (state is WidgetState.Ready) state.data else (state as WidgetState.Stale).data
-                val updatedAt = if (state is WidgetState.Ready) state.updatedAt else (state as WidgetState.Stale).updatedAt
-                val change = data.changePercent
-                val since = data.previousDate?.let { KijangEmas.dayLabel(it) }.orEmpty()
-                if (change != null && since.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.kijang_change, signedPercent(change), since),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (change >= 0) MeenaProfitGreen else MaterialTheme.colorScheme.error
-                    )
-                }
-                KijangEmasRow(
-                    label = "",
-                    pay = stringResource(R.string.kijang_you_pay),
-                    get = stringResource(R.string.kijang_you_get),
-                    isHeader = true
-                )
-                data.prices.take(maxItems).forEach { price ->
-                    KijangEmasRow(
-                        label = stringResource(
-                            when (price.size) {
-                                "one_oz" -> R.string.kijang_one_oz
-                                "half_oz" -> R.string.kijang_half_oz
-                                else -> R.string.kijang_quarter_oz
-                            }
-                        ),
-                        pay = stringResource(R.string.finance_amount, Markets.formatPrice(price.youPay)),
-                        get = stringResource(R.string.finance_amount, Markets.formatPrice(price.youGet)),
-                        isHeader = false
-                    )
-                }
-                val day = KijangEmas.dayLabel(data.date)
-                Text(
-                    text = if (state is WidgetState.Stale) stringResource(R.string.kijang_source_saved, updatedAgoText(updatedAt), day)
-                    else stringResource(R.string.kijang_source, updatedAgoText(updatedAt), day),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MeenaTextMuted
-                )
-                Text(
-                    text = stringResource(R.string.kijang_note),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MeenaTextMuted
-                )
-            }
-
-            is WidgetState.Error -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .metroClickable { onRefresh() }
-                ) {
-                    Text(
-                        text = state.message.lowercase(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-
-            is WidgetState.Empty -> {
-                Text(
-                    text = stringResource(R.string.markets_empty),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MeenaTextMuted
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun KijangEmasRow(label: String, pay: String, get: String, isHeader: Boolean) {
-    val style = if (isHeader) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyMedium
-    val colour = if (isHeader) MeenaTextMuted else MeenaTextWhite
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MeenaTextWhite,
-            modifier = Modifier.weight(1f)
-        )
-        Text(
-            text = pay,
-            style = style,
-            color = colour,
-            textAlign = androidx.compose.ui.text.style.TextAlign.End,
-            modifier = Modifier.widthIn(min = 96.dp)
-        )
-        Text(
-            text = get,
-            style = style,
-            color = colour,
-            textAlign = androidx.compose.ui.text.style.TextAlign.End,
-            modifier = Modifier.widthIn(min = 96.dp)
-        )
-    }
 }
 
 /**

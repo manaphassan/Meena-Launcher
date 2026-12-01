@@ -128,7 +128,7 @@ class MarketsAndLockTest {
     fun migrate_putsMarketsFirstOnTheMoneyPage_once() {
         val old = MeenaUserSettings(
             layoutRevision = MeenaUserSettings.EMAIL_SECTION_REVISION,
-            widgetConfigs = MeenaUserSettings.defaultWidgetMap() - "widget-markets" - "widget-kijang-emas" + mapOf(
+            widgetConfigs = MeenaUserSettings.defaultWidgetMap() - "widget-markets" + mapOf(
                 "widget-finance-charts" to WidgetConfig("money", 0),
                 "widget-exchange-rates" to WidgetConfig("money", 1),
                 "widget-spending-summary" to WidgetConfig("money", 2)
@@ -137,7 +137,7 @@ class MarketsAndLockTest {
         val migrated = old.migrate()
         val money = migrated.widgetConfigs.filterValues { it.hubId == "money" }.entries
             .sortedBy { it.value.position }.map { it.key }
-        assertEquals(listOf("widget-markets", "widget-kijang-emas", "widget-finance-charts", "widget-exchange-rates", "widget-spending-summary"), money)
+        assertEquals(listOf("widget-markets", "widget-finance-charts", "widget-exchange-rates", "widget-spending-summary"), money)
         assertEquals(MeenaUserSettings.PAGES_TOGGLE_REVISION, migrated.layoutRevision)
 
         // Afterwards the user's own order is kept.

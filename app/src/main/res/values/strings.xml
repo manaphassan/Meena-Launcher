@@ -702,6 +702,16 @@
     <string name="spending_month_total">rm %1$s this month</string>
     <string name="spending_up_vs_last">%1$s%% more than last month</string>
     <string name="spending_down_vs_last">%1$s%% less than last month</string>
+    <string name="spending_avg_daily">daily average</string>
+    <string name="spending_forecast">forecast this month</string>
+    <string name="spending_transactions">transactions</string>
+    <string name="spending_day_of_month">day of month</string>
+    <string name="spending_by_category">by category</string>
+    <string name="spending_trend">6 month trend</string>
+    <string name="spending_top_merchants">top merchants</string>
+    <string name="spending_history">all transactions</string>
+    <string name="spending_export">export data</string>
+    <string name="action_back">back</string>
     <string name="spending_turn_on">turn on spending</string>
     <string name="spending_opt_in">tap to track payments from the banking apps meena knows.</string>
     <string name="spending_quiet">all quiet today</string>

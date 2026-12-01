@@ -326,11 +326,10 @@ data class MeenaUserSettings(
             // News Hub
             "widget-news-feed" to WidgetConfig("news", 0, isEnabled = true),
 
-            // Money Hub (markets, kijang emas, portfolio & watchlist, exchange rates, spending)
+            // Money Hub (markets, portfolio & watchlist, exchange rates, spending)
             "widget-markets" to WidgetConfig("money", 0, isEnabled = true),
-            "widget-kijang-emas" to WidgetConfig("money", 1, isEnabled = true),
-            "widget-finance-charts" to WidgetConfig("money", 2, isEnabled = true),
-            "widget-exchange-rates" to WidgetConfig("money", 3, isEnabled = true),
+            "widget-finance-charts" to WidgetConfig("money", 1, isEnabled = true),
+            "widget-exchange-rates" to WidgetConfig("money", 2, isEnabled = true),
             "widget-spending-summary" to WidgetConfig("money", 4, isEnabled = true)
         )
     }
