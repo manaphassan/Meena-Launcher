@@ -300,7 +300,8 @@ data class MeenaUserSettings(
          */
         fun defaultWidgetMap(): Map<String, WidgetConfig> = mapOf(
             "widget-clock-weather" to WidgetConfig("today", 0, isEnabled = true),
-            "widget-favourites" to WidgetConfig("today", 1, maxLinesOrItems = 8, isEnabled = true),
+            "widget-briefing" to WidgetConfig("today", 1, isEnabled = true),
+            "widget-favourites" to WidgetConfig("today", 2, maxLinesOrItems = 8, isEnabled = true),
             "widget-weather-forecast" to WidgetConfig("today", 2, isEnabled = true),
             "widget-calendar" to WidgetConfig("today", 3, isEnabled = true),
             "widget-solat" to WidgetConfig("today", 4, isEnabled = true),

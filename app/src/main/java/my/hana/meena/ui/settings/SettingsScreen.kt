@@ -346,6 +346,7 @@ internal fun themeLabelRes(baseTheme: String): Int = when (baseTheme) {
 /** Widget id to the name used on its row and sub-page. */
 internal val SETTINGS_WIDGET_TITLES = linkedMapOf<String, Int>(
     "widget-clock-weather" to R.string.widget_name_clock,
+    "widget-briefing" to R.string.widget_name_briefing,
     "widget-weather-forecast" to R.string.widget_name_forecast,
     "widget-calendar" to R.string.widget_name_calendar,
     "widget-solat" to R.string.widget_name_solat,

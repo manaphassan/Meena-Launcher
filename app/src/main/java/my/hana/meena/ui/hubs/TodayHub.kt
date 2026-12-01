@@ -474,6 +474,42 @@ fun TodayHub(
                     }
                 }
 
+                "widget-briefing" -> {
+                    // Briefing: short natural-language story from real data
+                    val weatherData = (weatherState as? WidgetState.Ready)?.data
+                        ?: (weatherState as? WidgetState.Stale)?.data
+                    val calEvents = (calendarState as? CalendarState.Ready)?.events ?: emptyList()
+                    val notifs by my.hana.meena.data.system.NotificationRepository.notificationsFlow.collectAsState(initial = emptyList())
+                    val briefing = remember(
+                        currentTime, weatherData, calEvents, notifs
+                    ) {
+                        my.hana.meena.data.system.BriefingEngine.build(
+                            nowMillis = System.currentTimeMillis(),
+                            tempC = weatherData?.current?.temperature?.toDouble(),
+                            weatherCondition = weatherData?.current?.condition,
+                            events = calEvents,
+                            unreadCount = notifs.size,
+                            is24Hour = settings.is24HourFormat
+                        )
+                    }
+                    if (briefing != null) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = my.hana.meena.theme.MeenaSpacing.s),
+                            verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)
+                        ) {
+                            briefing.lines.forEach { line ->
+                                Text(
+                                    text = line,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MeenaTextSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+
                 "widget-weather-forecast" -> {
                     val tempUnit = settings.widgetConfigs["widget-clock-weather"]?.customSettings?.get("temp_unit") ?: "c"
                     val isFahrenheit = tempUnit.equals("f", ignoreCase = true)

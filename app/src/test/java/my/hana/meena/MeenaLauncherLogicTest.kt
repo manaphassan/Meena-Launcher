@@ -59,6 +59,7 @@ class MeenaLauncherLogicTest {
         assertEquals(
             listOf(
                 "widget-clock-weather",
+                "widget-briefing",
                 "widget-favourites",
                 "widget-weather-forecast",
                 "widget-calendar",
@@ -67,7 +68,7 @@ class MeenaLauncherLogicTest {
             enabledTodayWidgets
         )
 
-        // 3. Acceptance verification: on a fresh install Today reads now, apps, sky, calendar, prayer.
+        // 3. Acceptance verification: on a fresh install Today reads clock, briefing, apps, sky, calendar, prayer.
         val freshSettings = MeenaUserSettings()
         val visibleTodayWidgetsOnFreshInstall = freshSettings.widgetConfigs.entries
             .filter {
@@ -82,6 +83,7 @@ class MeenaLauncherLogicTest {
         assertEquals(
             listOf(
                 "widget-clock-weather",
+                "widget-briefing",
                 "widget-favourites",
                 "widget-weather-forecast",
                 "widget-calendar",

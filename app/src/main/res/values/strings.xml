@@ -362,6 +362,7 @@
     <string name="about_charter">meena ui: clean, light, open, fast</string>
     <!-- settings sub-pages -->
     <string name="widget_name_clock">clock</string>
+    <string name="widget_name_briefing">briefing</string>
     <string name="widget_name_forecast">forecast and air</string>
     <string name="widget_name_week">your week</string>
     <string name="widget_name_calendar">calendar</string>
