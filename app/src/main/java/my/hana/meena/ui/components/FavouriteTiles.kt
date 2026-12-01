@@ -226,23 +226,33 @@ fun FavouriteTiles(
                                     modifier = Modifier.fillMaxSize()
                                 )
                             } else {
-                                // App tile: small glyph or icon centred on accent background
-                                val iconSize = when {
-                                    isLarge && glyph != null -> 56.dp
-                                    isLarge -> 48.dp
-                                    isSmall && glyph != null -> 32.dp
-                                    isSmall -> 28.dp
-                                    glyph != null -> 40.dp
-                                    else -> 32.dp
+                                // App tile: icon fills the tile, scaled to fit.
+                                // The adaptive icon's transparent padding naturally shows
+                                // the accent fill underneath, like WP8's flat icon on accent.
+                                if (glyph != null) {
+                                    val glyphSize = when {
+                                        isLarge -> 88.dp
+                                        isSmall -> 40.dp
+                                        else -> 56.dp
+                                    }
+                                    Image(
+                                        bitmap = bitmap,
+                                        contentDescription = null,
+                                        modifier = Modifier
+                                            .align(Alignment.Center)
+                                            .size(glyphSize),
+                                        colorFilter = ColorFilter.tint(my.hana.meena.theme.MeenaOnAccent)
+                                    )
+                                } else {
+                                    // Full-colour app icon: fill the tile with Fit,
+                                    // the adaptive mask's padding becomes the tile margin.
+                                    Image(
+                                        bitmap = bitmap,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
                                 }
-                                Image(
-                                    bitmap = bitmap,
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .align(Alignment.Center)
-                                        .size(iconSize),
-                                    colorFilter = if (glyph != null) ColorFilter.tint(my.hana.meena.theme.MeenaOnAccent) else null
-                                )
                             }
                         }
 
