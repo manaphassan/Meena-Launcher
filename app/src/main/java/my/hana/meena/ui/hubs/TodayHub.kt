@@ -164,6 +164,7 @@ fun TodayHub(
     val scanHistory by my.hana.meena.data.system.ScannerRepository.scans.collectAsState()
     LaunchedEffect(Unit) { my.hana.meena.data.system.ScannerRepository.load(context) }
     var appsVersion by remember { mutableIntStateOf(0) }
+    var isCalendarDetailOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         InstalledAppsRepository.loadInstalledApps(context)
@@ -1058,70 +1059,14 @@ fun TodayHub(
                     }
                 }
 
-                "widget-calendar-month" -> {
-                    // Month grid with event dots (AIO content, D14); events themselves are listed by agenda.
-                    val calEvents = (calendarState as? CalendarState.Ready)?.events ?: emptyList()
-                    val isNeedsPermission = calendarState is CalendarState.NeedsPermission
-                    CollapsibleWidget(
-                        title = stringResource(R.string.calendar_month_title),
-                        isCollapsed = settings.widgetConfigs[widgetId]?.isCollapsed ?: false,
-                        onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) },
-                        collapsedSummary = {
-                            Text(
-                                text = when {
-                                    isNeedsPermission -> stringResource(R.string.state_needs_setup)
-                                    calEvents.isEmpty() -> stringResource(R.string.state_all_quiet)
-                                    else -> pluralStringResource(R.plurals.events_upcoming, calEvents.size, calEvents.size)
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (isNeedsPermission) MeenaTextMuted else MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    ) {
-                        when {
-                            isNeedsPermission -> {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .metroClickable { onRequestCalendarPermission() }
-                                        .padding(vertical = my.hana.meena.theme.MeenaSpacing.s),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.calendar_allow_prompt),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MeenaTextMuted,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.action_allow),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
-                            }
-                            else -> {
-                                // Month grid only; the event list lives in the agenda widget.
-                                my.hana.meena.ui.components.MonthCalendarGrid(
-                                    nowMillis = System.currentTimeMillis(),
-                                    eventStartTimes = calEvents.map { it.startTime }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                "widget-tasks" -> {
-                    // Your week: the 7-day strip, then events in time order.
+                "widget-calendar" -> {
+                    // Unified calendar: compact event list on today, tap for full sub-page
                     val isNeedsPermission = calendarState is CalendarState.NeedsPermission
                     val calEvents = (calendarState as? CalendarState.Ready)?.events ?: emptyList()
                     val agendaItems = calEvents.sortedBy { it.startTime }
-                    val agendaConfig = settings.widgetConfigs[widgetId]
+                    val calConfig = settings.widgetConfigs[widgetId]
                     val maxItems = settings.widgetLines
-                    val showStrip = agendaConfig?.customSettings?.get("show_week_strip") != "false"
+                    val showStrip = calConfig?.customSettings?.get("show_week_strip") != "false"
                     val stripDays = remember(currentDate, calEvents, settings.calendarDaysAhead) {
                         my.hana.meena.data.system.WeekStripBuilder.build(
                             nowMillis = System.currentTimeMillis(),
@@ -1131,7 +1076,7 @@ fun TodayHub(
                     }
 
                     CollapsibleWidget(
-                        title = stringResource(R.string.agenda_title),
+                        title = stringResource(R.string.widget_name_calendar),
                         isCollapsed = settings.widgetConfigs[widgetId]?.isCollapsed ?: false,
                         onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) },
                         collapsedSummary = {
@@ -1141,7 +1086,8 @@ fun TodayHub(
                                     agendaItems.isEmpty() -> stringResource(R.string.state_all_quiet)
                                     else -> {
                                         val todayCount = agendaItems.count { it.formattedDate == "today" }
-                                        if (todayCount > 0) pluralStringResource(R.plurals.events_today, todayCount, todayCount) else pluralStringResource(R.plurals.events_upcoming, agendaItems.size, agendaItems.size)
+                                        if (todayCount > 0) pluralStringResource(R.plurals.events_today, todayCount, todayCount)
+                                        else pluralStringResource(R.plurals.events_upcoming, agendaItems.size, agendaItems.size)
                                     }
                                 },
                                 style = MaterialTheme.typography.labelSmall,
@@ -1183,28 +1129,14 @@ fun TodayHub(
                                 }
                             }
                             agendaItems.isEmpty() -> {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.agenda_empty),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MeenaTextMuted
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.agenda_add_event),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .metroClickable { DeviceCalendarRepository.openNewEvent(context) }
-                                            .padding(vertical = my.hana.meena.theme.MeenaSpacing.m, horizontal = my.hana.meena.theme.MeenaSpacing.s)
-                                    )
-                                }
+                                Text(
+                                    text = stringResource(R.string.agenda_empty),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MeenaTextMuted
+                                )
                             }
                             else -> {
+                                // Compact event list (today page)
                                 Column(verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)) {
                                     agendaItems.take(maxItems).forEach { item ->
                                         Row(
@@ -1225,10 +1157,10 @@ fun TodayHub(
                                                 Text(
                                                     text = buildString {
                                                         append(item.formattedDate)
-                                                        append(" · ")
+                                                        append(" ")
                                                         append(item.formattedTime)
                                                         if (item.location.isNotBlank()) {
-                                                            append(" · ")
+                                                            append(" ")
                                                             append(item.location)
                                                         }
                                                     },
@@ -1238,18 +1170,16 @@ fun TodayHub(
                                             }
                                         }
                                     }
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(top = my.hana.meena.theme.MeenaSpacing.s),
-                                        horizontalArrangement = Arrangement.End
-                                    ) {
+                                    // Tap to open full calendar sub-page
+                                    if (agendaItems.size > maxItems || true) {
                                         Text(
-                                            text = stringResource(R.string.action_new_event),
+                                            text = stringResource(R.string.calendar_see_all),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier
                                                 .heightIn(min = 48.dp)
-                                                .metroClickable { DeviceCalendarRepository.openNewEvent(context) }
-                                                .padding(vertical = my.hana.meena.theme.MeenaSpacing.m, horizontal = my.hana.meena.theme.MeenaSpacing.s)
+                                                .metroClickable { isCalendarDetailOpen = true }
+                                                .padding(vertical = my.hana.meena.theme.MeenaSpacing.m)
                                         )
                                     }
                                 }
@@ -2225,6 +2155,157 @@ fun TodayHub(
 
         item { Spacer(modifier = Modifier.height(64.dp)) }
     }
+
+    // Calendar detail sub-page overlay
+    if (isCalendarDetailOpen) {
+        val calEvents = (calendarState as? CalendarState.Ready)?.events ?: emptyList()
+        CalendarDetailPage(
+            events = calEvents.sortedBy { it.startTime },
+            eventStartTimes = calEvents.map { it.startTime },
+            nowMillis = System.currentTimeMillis(),
+            onOpenEvent = { id -> DeviceCalendarRepository.openEventDetail(context, id) },
+            onOpenDay = { millis -> DeviceCalendarRepository.openDay(context, millis) },
+            onNewEvent = { DeviceCalendarRepository.openNewEvent(context) },
+            onBack = { isCalendarDetailOpen = false }
+        )
+    }
+}
+
+/**
+ * Calendar detail sub-page: month grid on top, then all events grouped by day.
+ * Opens as an overlay from the calendar widget's "see all" link.
+ */
+@Composable
+private fun CalendarDetailPage(
+    events: List<my.hana.meena.data.system.DeviceCalendarEvent>,
+    eventStartTimes: List<Long>,
+    nowMillis: Long,
+    onOpenEvent: (Long) -> Unit,
+    onOpenDay: (Long) -> Unit,
+    onNewEvent: () -> Unit,
+    onBack: () -> Unit
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    // Group events by their display date
+    val grouped = remember(events) {
+        events.groupBy { it.formattedDate }.toList()
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(my.hana.meena.theme.MeenaBlack)
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = my.hana.meena.theme.MeenaSpacing.l),
+            verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m)
+        ) {
+            item {
+                Spacer(modifier = Modifier.height(my.hana.meena.theme.MeenaSpacing.l))
+                Text(
+                    text = stringResource(R.string.widget_name_calendar),
+                    style = MaterialTheme.typography.displayLarge,
+                    color = accent
+                )
+            }
+
+            // Month grid
+            item {
+                my.hana.meena.ui.components.MonthCalendarGrid(
+                    nowMillis = nowMillis,
+                    eventStartTimes = eventStartTimes
+                )
+            }
+
+            // Events grouped by day
+            if (grouped.isEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.agenda_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MeenaTextMuted,
+                        modifier = Modifier.padding(vertical = my.hana.meena.theme.MeenaSpacing.m)
+                    )
+                }
+            } else {
+                grouped.forEach { (day, dayEvents) ->
+                    item {
+                        Text(
+                            text = day,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = accent,
+                            modifier = Modifier.padding(top = my.hana.meena.theme.MeenaSpacing.m)
+                        )
+                    }
+                    dayEvents.forEach { event ->
+                        item(key = event.id) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .metroClickable { onOpenEvent(event.id) }
+                                    .padding(vertical = my.hana.meena.theme.MeenaSpacing.s),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = event.title.lowercase(),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MeenaTextWhite
+                                    )
+                                    Text(
+                                        text = buildString {
+                                            append(event.formattedTime)
+                                            if (event.location.isNotBlank()) {
+                                                append(" ")
+                                                append(event.location.lowercase())
+                                            }
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MeenaTextMuted
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Actions
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = my.hana.meena.theme.MeenaSpacing.m),
+                    horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m)
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_new_event),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = accent,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .metroClickable(onClick = onNewEvent)
+                            .padding(vertical = my.hana.meena.theme.MeenaSpacing.m)
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    Text(
+                        text = stringResource(R.string.action_back),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = accent,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .metroClickable(onClick = onBack)
+                            .padding(vertical = my.hana.meena.theme.MeenaSpacing.m)
+                    )
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(80.dp)) }
+        }
+    }
+
+    androidx.activity.compose.BackHandler(onBack = onBack)
 }
 
 /** Front face shared by all game tiles: icon fills the tile, name at bottom-left (Windows Phone style). */

@@ -38,7 +38,6 @@ class MeenaLauncherLogicTest {
 
         // 1. Verify default-off widgets (isEnabled = false)
         val expectedDisabled = listOf(
-            "widget-calendar-month",
             "widget-notes",
             "widget-health-device",
             "widget-health-telemetry",
@@ -62,13 +61,13 @@ class MeenaLauncherLogicTest {
                 "widget-clock-weather",
                 "widget-favourites",
                 "widget-weather-forecast",
-                "widget-tasks",
+                "widget-calendar",
                 "widget-solat"
             ),
             enabledTodayWidgets
         )
 
-        // 3. Acceptance verification: on a fresh install Today reads now, apps, sky, your week, prayer.
+        // 3. Acceptance verification: on a fresh install Today reads now, apps, sky, calendar, prayer.
         val freshSettings = MeenaUserSettings()
         val visibleTodayWidgetsOnFreshInstall = freshSettings.widgetConfigs.entries
             .filter {
@@ -85,7 +84,7 @@ class MeenaLauncherLogicTest {
                 "widget-clock-weather",
                 "widget-favourites",
                 "widget-weather-forecast",
-                "widget-tasks",
+                "widget-calendar",
                 "widget-solat"
             ),
             visibleTodayWidgetsOnFreshInstall
@@ -907,6 +906,8 @@ class MeenaLauncherLogicTest {
             // Precise location for the nearby map, approved by the owner on 14 Nov 2026.
             "android.permission.ACCESS_FINE_LOCATION",
             "android.permission.READ_CALENDAR",
+            // People tile mosaic, approved by the owner on 2 Dec 2026.
+            "android.permission.READ_CONTACTS",
             // Connected devices widget, approved by the owner on 12 Nov 2026 (plan D14).
             "android.permission.BLUETOOTH",
             "android.permission.BLUETOOTH_CONNECT",

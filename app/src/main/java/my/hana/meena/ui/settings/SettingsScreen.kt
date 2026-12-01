@@ -347,12 +347,11 @@ internal fun themeLabelRes(baseTheme: String): Int = when (baseTheme) {
 internal val SETTINGS_WIDGET_TITLES = linkedMapOf<String, Int>(
     "widget-clock-weather" to R.string.widget_name_clock,
     "widget-weather-forecast" to R.string.widget_name_forecast,
-    "widget-tasks" to R.string.widget_name_week,
+    "widget-calendar" to R.string.widget_name_calendar,
     "widget-solat" to R.string.widget_name_solat,
     "widget-favourites" to R.string.widget_name_favourites,
     "widget-frequent-apps" to R.string.widget_name_frequent,
     "widget-notes" to R.string.widget_name_notes,
-    "widget-calendar-month" to R.string.widget_name_month,
     "widget-health-telemetry" to R.string.widget_name_health,
     "widget-bluetooth-devices" to R.string.widget_name_devices,
     "widget-device-telemetry" to R.string.widget_name_phone,
@@ -1073,7 +1072,7 @@ private fun SubPageContainer(
                     }
                 }
 
-                "widget-tasks" -> {
+                "widget-calendar" -> {
                     item {
                         SettingToggleRow(
                             title = stringResource(R.string.agenda_show_strip),

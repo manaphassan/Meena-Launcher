@@ -12,6 +12,7 @@
     <string name="action_all_settings">all settings</string>
     <string name="action_search">search</string>
     <string name="action_new_event">new event</string>
+    <string name="calendar_see_all">see all events</string>
 
     <!-- App Menu -->
     <string name="menu_app_info">app info</string>
@@ -359,11 +360,11 @@
     <string name="widget_name_clock">clock</string>
     <string name="widget_name_forecast">forecast and air</string>
     <string name="widget_name_week">your week</string>
+    <string name="widget_name_calendar">calendar</string>
     <string name="widget_name_solat">prayer times</string>
     <string name="widget_name_favourites">favourites</string>
     <string name="widget_name_frequent">frequent apps</string>
     <string name="widget_name_notes">notes</string>
-    <string name="widget_name_month">month</string>
     <string name="widget_name_health">health</string>
     <string name="widget_name_devices">connected devices</string>
     <string name="widget_name_phone">phone</string>
