@@ -560,6 +560,14 @@ private fun LazyListScope.personalizeTab(settingsState: MeenaUserSettings, onUpd
     }
     item {
         SettingToggleRow(
+            title = stringResource(R.string.settings_transparent_tiles),
+            subtitle = stringResource(R.string.settings_transparent_tiles_hint),
+            checked = settingsState.transparentTiles,
+            onCheckedChange = { onUpdate { it.copy(transparentTiles = !it.transparentTiles) } }
+        )
+    }
+    item {
+        SettingToggleRow(
             title = stringResource(R.string.settings_small_tiles),
             subtitle = stringResource(R.string.settings_small_tiles_hint),
             checked = settingsState.smallFavouriteTiles,

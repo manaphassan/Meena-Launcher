@@ -72,7 +72,8 @@ fun FavouriteTiles(
     liveFaces: Map<String, List<my.hana.meena.data.system.LiveFace>> = emptyMap(),
     /** Fuller faces for wide tiles; a wide tile without its own falls back to [liveFaces]. */
     liveFacesWide: Map<String, List<my.hana.meena.data.system.LiveFace>> = emptyMap(),
-    animateLive: Boolean = false
+    animateLive: Boolean = false,
+    transparentTiles: Boolean = false
 ) {
     // While shake to hide is on, tiles neither show nor read out who wrote.
     val veiled by my.hana.meena.data.system.PrivacyVeil.hidden.collectAsState()
@@ -99,7 +100,9 @@ fun FavouriteTiles(
     }
     val perRow = if (isSmall) FavouriteRules.PER_ROW_SMALL else FavouriteRules.PER_ROW
 
-    val tileColor = my.hana.meena.theme.MeenaAccentFill
+    val tileColor = my.hana.meena.theme.MeenaAccentFill.let {
+        if (transparentTiles) it.copy(alpha = 0.65f) else it
+    }
 
     if (slots.isEmpty()) {
         Row(
@@ -167,7 +170,9 @@ fun FavouriteTiles(
                 is FavouriteSlot.App -> {
                     val app = slot.app
                     val appTileColor = if (colorful && app.dominantColor != 0) {
-                        androidx.compose.ui.graphics.Color(app.dominantColor)
+                        androidx.compose.ui.graphics.Color(app.dominantColor).let {
+                            if (transparentTiles) it.copy(alpha = 0.65f) else it
+                        }
                     } else {
                         tileColor
                     }

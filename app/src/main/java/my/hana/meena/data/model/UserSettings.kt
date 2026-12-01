@@ -32,6 +32,8 @@ data class MeenaUserSettings(
     val isMonochromeFavourites: Boolean = true,
     /** Tile backgrounds use each app's dominant colour instead of the accent. */
     val colorfulTiles: Boolean = false,
+    /** Tiles show the wallpaper through them, tinted by the accent or app colour. WP8.1 style. */
+    val transparentTiles: Boolean = false,
     /** Smaller favourite tiles: 4 per row instead of 3, icon only. */
     val smallFavouriteTiles: Boolean = false,
     /** Show the maker's digital business card on the today page. */

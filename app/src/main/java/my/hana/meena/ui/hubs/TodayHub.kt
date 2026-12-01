@@ -726,7 +726,8 @@ fun TodayHub(
                         onSetLarge = onSetLarge,
                         liveFaces = liveFaces,
                         liveFacesWide = liveFacesWide,
-                        animateLive = liveOn && !settings.reducedMotion
+                        animateLive = liveOn && !settings.reducedMotion,
+                        transparentTiles = settings.transparentTiles
                     )
                 }
 
