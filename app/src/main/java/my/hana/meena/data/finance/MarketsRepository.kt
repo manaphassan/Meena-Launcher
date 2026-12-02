@@ -52,11 +52,13 @@ object MarketsRepository : WidgetSpec<MarketsData> {
 
     @Volatile
     private var codes: List<String> = Markets.DEFAULT_TICKERS
+    private var baseCurrency: String = "MYR"
 
-    fun initialize(context: Context, tickers: List<String> = Markets.DEFAULT_TICKERS) {
+    fun initialize(context: Context, tickers: List<String> = Markets.DEFAULT_TICKERS, baseCurrency: String = "MYR") {
         val appContext = context.applicationContext
         val changed = tickers != codes
         codes = tickers
+        this.baseCurrency = baseCurrency
         if (!initialized) {
             initialized = true
             loadCachedData(appContext)
@@ -75,7 +77,8 @@ object MarketsRepository : WidgetSpec<MarketsData> {
         return _state.value
     }
 
-    fun refresh(context: Context, force: Boolean = true) {
+    fun refresh(context: Context, force: Boolean = true, baseCurrency: String = "MYR") {
+        this.baseCurrency = baseCurrency
         val appContext = context.applicationContext
         scope.launch { refreshInternal(appContext, force) }
     }
@@ -99,7 +102,7 @@ object MarketsRepository : WidgetSpec<MarketsData> {
         try {
             val wanted = codes
             if (wanted.isEmpty()) return@withLock
-            val request = Request.Builder().url(Markets.url(Markets.oneYearAgo(now), wanted)).build()
+            val request = Request.Builder().url(Markets.url(Markets.oneYearAgo(now), wanted, baseCurrency)).build()
             httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     handleFailure("couldn't load prices (${response.code}). tap to try again.")

@@ -533,7 +533,8 @@ fun TodayHub(
                             spentToday = spentToday,
                             screenMinutes = briefScreenTime?.toInt(),
                             birthdayEvents = birthdayEvents,
-                            is24Hour = settings.is24HourFormat
+                            is24Hour = settings.is24HourFormat,
+                            currencySymbol = settings.currencySymbol
                         )
                     }
                     if (briefing != null) {

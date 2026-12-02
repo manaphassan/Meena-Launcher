@@ -51,7 +51,7 @@ class BriefingEngineTest {
         assertNotNull(story)
         val evening = story!!.lines.joinToString(" ")
         assertTrue(evening.contains("3h 0m screen time"))
-        assertTrue(evening.contains("rm 45.50"))
+        assertTrue(evening.contains("45.50 spent"))
         assertTrue(evening.contains("5 unread"))
     }
 

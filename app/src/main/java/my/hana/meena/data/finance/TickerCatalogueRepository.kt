@@ -43,7 +43,10 @@ object TickerCatalogueRepository {
         .readTimeout(15, TimeUnit.SECONDS)
         .build()
 
-    fun load(context: Context) {
+    private var baseCurrency: String = "MYR"
+
+    fun load(context: Context, baseCurrency: String = "MYR") {
+        this.baseCurrency = baseCurrency
         val appContext = context.applicationContext
         scope.launch { loadInternal(appContext) }
     }
@@ -56,7 +59,7 @@ object TickerCatalogueRepository {
 
     private suspend fun loadInternal(context: Context) = mutex.withLock {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val saved = prefs.getString(KEY_JSON, null)?.let { Markets.parseCatalogue(it) }.orEmpty()
+        val saved = prefs.getString(KEY_JSON, null)?.let { Markets.parseCatalogue(it, baseCurrency) }.orEmpty()
         val age = System.currentTimeMillis() - prefs.getLong(KEY_TIME, 0L)
         if (saved.isNotEmpty()) {
             _state.value = State.Ready(saved)
@@ -67,7 +70,7 @@ object TickerCatalogueRepository {
         try {
             httpClient.newCall(Request.Builder().url(Markets.CATALOGUE_URL).build()).execute().use { response ->
                 val body = if (response.isSuccessful) response.body.string() else ""
-                val fresh = Markets.parseCatalogue(body)
+                val fresh = Markets.parseCatalogue(body, baseCurrency)
                 if (fresh.isNotEmpty()) {
                     _state.value = State.Ready(fresh)
                     prefs.edit {

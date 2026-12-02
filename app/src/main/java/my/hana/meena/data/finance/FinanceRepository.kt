@@ -188,6 +188,7 @@ object FinanceRepository : WidgetSpec<FinanceData> {
     private var sheetUrlConfigured: String = ""
     private var sheetSyncedAt: Long? = null
     private var coinPricing: CoinPricing? = null
+    internal var baseCurrency: String = "MYR"
     private var appContext: Context? = null
     /** One price load at a time, so the sheet and the coin prices never write over each other. */
     private val refreshMutex = Mutex()
@@ -328,7 +329,7 @@ object FinanceRepository : WidgetSpec<FinanceData> {
         publish()
 
         coinPricing = try {
-            val request = Request.Builder().url(CoinPrices.latestUrl(coins.values.toSet())).build()
+            val request = Request.Builder().url(CoinPrices.latestUrl(coins.values.toSet(), baseCurrency)).build()
             httpClient.newCall(request).execute().use { response ->
                 val body = if (response.isSuccessful) response.body.string() else ""
                 val latest = CoinPrices.latest(Markets.parse(body))

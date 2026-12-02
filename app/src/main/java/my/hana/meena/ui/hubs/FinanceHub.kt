@@ -88,15 +88,16 @@ fun FinanceHub(
     // Initialize repositories on entry
     LaunchedEffect(Unit) {
         FinanceRepository.initialize(context)
+        FinanceRepository.baseCurrency = settings.currencyCode
     }
     LaunchedEffect(settings.rateCurrencies) {
-        ExchangeRateRepository.initialize(context, settings.rateCurrencies)
+        ExchangeRateRepository.initialize(context, settings.rateCurrencies, settings.currencyCode)
     }
     LaunchedEffect(settings.marketTickers) {
-        MarketsRepository.initialize(context, settings.marketTickers)
+        MarketsRepository.initialize(context, settings.marketTickers, settings.currencyCode)
         // Names for tickers beyond the four built-in ones come from the saved ticker list.
         if (!Markets.DEFAULT_TICKERS.containsAll(settings.marketTickers)) {
-            my.hana.meena.data.finance.TickerCatalogueRepository.load(context)
+            my.hana.meena.data.finance.TickerCatalogueRepository.load(context, settings.currencyCode)
         }
     }
 
@@ -182,7 +183,7 @@ fun FinanceHub(
                             tickers = settings.marketTickers,
                             currencySymbol = settings.currencySymbol,
                             maxItems = settings.widgetLines,
-                            onRefresh = { MarketsRepository.refresh(context, force = true) },
+                            onRefresh = { MarketsRepository.refresh(context, force = true, baseCurrency = settings.currencyCode) },
                             onOpenSettings = onOpenSettings
                         )
                     }
@@ -211,7 +212,7 @@ fun FinanceHub(
                             state = exchangeRateState,
                             currencySymbol = settings.currencySymbol,
                             maxRows = settings.widgetLines,
-                            onRefresh = { ExchangeRateRepository.refresh(context, force = true) },
+                            onRefresh = { ExchangeRateRepository.refresh(context, force = true, baseCurrency = settings.currencyCode) },
                             onOpenSettings = onOpenSettings
                         )
                     }

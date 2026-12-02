@@ -38,7 +38,8 @@ object BriefingEngine {
         screenMinutes: Int? = null,
         /** All-day events that contain "birthday" — detected from the calendar. */
         birthdayEvents: List<DeviceCalendarEvent> = emptyList(),
-        is24Hour: Boolean = true
+        is24Hour: Boolean = true,
+        currencySymbol: String = "rm"
     ): Story? {
         val lines = mutableListOf<String>()
         val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
@@ -126,7 +127,7 @@ object BriefingEngine {
                 parts += if (h > 0) "${h}h ${m}m screen time" else "${m}m screen time"
             }
             if (spentToday != null && spentToday > 0) {
-                parts += "rm %.2f spent".format(spentToday)
+                parts += "$currencySymbol %.2f spent".format(spentToday)
             }
             if (unreadCount > 0) {
                 parts += "$unreadCount unread"
