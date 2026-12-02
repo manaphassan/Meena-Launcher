@@ -8,11 +8,21 @@ Status on 2 December 2026. Plan of record: [`meena-ui-fix-plan.md`](meena-ui-fix
 **Blocked on:** a personal Google Play developer account (owner; on hold for now, 16 Nov 2026).
 
 **New in 0.5.1:**
-- **Casual worldwide copy:** all user-facing strings, Play Store listing, tester guide and privacy policy rewritten in a warmer, less technical tone. Developer jargon (library names, licence codes, format names) replaced with plain words.
-- **International default feeds:** out-of-box news feeds are now TechCrunch and Hacker News. Suggested feeds expanded with BBC, Reuters, The Verge, Al Jazeera. Source name lookup covers 13 outlets.
-- **19 unused strings removed**, 3 KTX lint fixes, icon shape and plurals lint suppressed. Lint warnings 49 to 21 (all remaining are version bumps).
-- **Jargon stripped:** widget to section, portfolio to holdings, companion app to fitness app, quick toggles to shortcuts, and more throughout.
-- Maker credit updated to manaphassan.
+- **Currency picker:** 28 currencies in settings, connections, money. Changes both the display symbol and the API base currency for all finance features.
+- **Currency auto-detect:** on first run, meena picks your currency from your phone's locale. Malaysian users keep MYR; others get their local currency.
+- **International spending tracker:** regex matches 30+ currency symbols. Bank allowlist expanded from 14 Malaysian apps to 36 apps (US, UK, AU, SG, international).
+- **International default feeds:** TechCrunch and Hacker News out of the box. Suggested feeds include BBC, Reuters, The Verge, Al Jazeera.
+- **Casual worldwide copy:** all user-facing strings, Play Store listing, tester guide and privacy policy rewritten.
+- **All dependencies bumped:** AGP 9.5.3, Kotlin 2.4.21, Compose BOM 2026.09.00, OkHttp 5.5.1, Gradle 9.9.3, compileSdk 37.
+- **All deprecated API warnings fixed.** Compiler warnings: 0. Lint: 0 errors, 4 warnings (blocked on SDK 37.1).
+- 19 unused strings removed, 1 unused font removed, jargon stripped throughout.
+
+| Check | Result (2 Dec 2026, 0.5.1) |
+|---|---|
+| Unit tests | 321 live, 321 demo, 0 failed |
+| Lint | 0 errors, 4 warnings |
+| Compiler warnings | 0 |
+| Release build | Signed with the upload key |
 
 **New in 0.4.0:**
 - **Unified WP8-style tile grid:** large, wide, and normal tiles flow together in one grid with uniform gaps. The old separate large-tile section is gone; `packGrid` places mixed sizes in reading order.

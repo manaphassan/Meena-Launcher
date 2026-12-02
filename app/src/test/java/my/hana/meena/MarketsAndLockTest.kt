@@ -139,7 +139,7 @@ class MarketsAndLockTest {
         val money = migrated.widgetConfigs.filterValues { it.hubId == "money" }.entries
             .sortedBy { it.value.position }.map { it.key }
         assertEquals(listOf("widget-markets", "widget-finance-charts", "widget-exchange-rates", "widget-spending-summary"), money)
-        assertEquals(MeenaUserSettings.PAGES_TOGGLE_REVISION, migrated.layoutRevision)
+        assertEquals(MeenaUserSettings.CURRENCY_AUTO_DETECT_REVISION, migrated.layoutRevision)
 
         // Afterwards the user's own order is kept.
         val moved = migrated.copy(widgetConfigs = migrated.widgetConfigs + ("widget-markets" to WidgetConfig("money", 9)))

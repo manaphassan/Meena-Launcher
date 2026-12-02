@@ -198,6 +198,19 @@ data class MeenaUserSettings(
             revision = PAGES_TOGGLE_REVISION
             changed = true
         }
+        // Revision 6 (Dec 2026): auto-detect currency from phone locale.
+        var detectedCode = currencyCode
+        var detectedSymbol = currencySymbol
+        if (revision < CURRENCY_AUTO_DETECT_REVISION && currencyCode == "MYR") {
+            val detected = LocaleCurrency.detect()
+            detectedCode = detected.code
+            detectedSymbol = detected.symbol
+            revision = CURRENCY_AUTO_DETECT_REVISION
+            changed = true
+        } else if (revision < CURRENCY_AUTO_DETECT_REVISION) {
+            revision = CURRENCY_AUTO_DETECT_REVISION
+            changed = true
+        }
 
         // Safety guardrail: locked pages can never be hidden regardless of saved state.
         var fixedHubs = enabledHubs
@@ -214,7 +227,9 @@ data class MeenaUserSettings(
                 newsFeeds = feeds,
                 nsfwFeeds = nsfw,
                 layoutRevision = revision,
-                enabledHubs = fixedHubs
+                enabledHubs = fixedHubs,
+                currencyCode = detectedCode,
+                currencySymbol = detectedSymbol
             )
         } else {
             this
@@ -280,6 +295,7 @@ data class MeenaUserSettings(
         const val MARKETS_FIRST_REVISION = 3
         const val KIJANG_EMAS_REVISION = 4
         const val PAGES_TOGGLE_REVISION = 5
+        const val CURRENCY_AUTO_DETECT_REVISION = 6
         /** Pages that cannot be turned off. */
         val LOCKED_HUBS = setOf("today", "apps")
         /** Canonical order of all panorama pages. */

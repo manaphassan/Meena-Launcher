@@ -5,15 +5,26 @@ Versions follow `versionName` in `app/build.gradle.kts`.
 
 ## 0.5.1 (2 December 2026)
 
-Copy and tone refresh. Installs over 0.5.0: same signing key, version code 11.
+Copy and tone refresh + worldwide currency support. Installs over 0.5.0: same signing key, version code 11.
+
+### New
+- **currency picker:** 28 currencies in settings, connections, money. changes both the display symbol and the api base currency.
+- **currency auto-detect:** on first run, meena picks your currency from your phone's locale.
+- **international spending tracker:** regex matches 30+ currency symbols. bank allowlist expanded from 14 malaysian apps to 36 apps covering us, uk, au, sg, and international payment apps.
+- **international default feeds:** out-of-box news feeds are techcrunch and hacker news. suggested feeds include bbc, reuters, the verge, al jazeera.
 
 ### Changed
 - all user-facing strings rewritten in a casual, worldwide-friendly tone. developer jargon replaced with plain words.
-- default news feeds changed from Malaysian sources to TechCrunch and Hacker News. suggested feeds expanded with BBC, Reuters, The Verge, Al Jazeera.
 - "widget" renamed to "section", "portfolio" to "holdings", "companion app" to "fitness app" throughout.
-- Play Store listing, tester guide and privacy policy refreshed to match.
-- 19 unused strings removed. 3 KTX lint fixes. lint warnings reduced from 49 to 21.
+- play store listing, tester guide and privacy policy refreshed to match.
+- 19 unused strings removed. 1 unused font removed.
 - maker credit updated to manaphassan.
+
+### Dependencies
+- agp 9.0.1 to 9.5.3, kotlin 2.3.20 to 2.4.21, compose bom 2026.03.01 to 2026.09.00
+- okhttp 4.12.0 to 5.5.1, lifecycle 2.10.0 to 2.11.1, navigation3 1.0.1 to 1.2.2
+- camerax 1.4.1 to 1.7.0, datastore 1.1.2 to 1.3.0, gradle 9.1.0 to 9.9.3
+- compilesdk 36 to 37. all deprecated api warnings fixed. compiler warnings: 0.
 
 ## 0.5.0 (2 December 2026)
 

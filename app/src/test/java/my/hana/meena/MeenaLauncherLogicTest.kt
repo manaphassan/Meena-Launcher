@@ -106,8 +106,7 @@ class MeenaLauncherLogicTest {
         val migrated = old.migrate()
         val today = migrated.widgetConfigs.filterValues { it.hubId == "today" }.entries.sortedBy { it.value.position }.map { it.key }
         assertEquals(listOf("widget-notes", "widget-clock-weather", "widget-favourites", "widget-weather-forecast"), today.take(4))
-        // Every one-time layout change has now run (the latest adds the page on/off toggle).
-        assertEquals(MeenaUserSettings.PAGES_TOGGLE_REVISION, migrated.layoutRevision)
+        assertEquals(MeenaUserSettings.CURRENCY_AUTO_DETECT_REVISION, migrated.layoutRevision)
 
         // Afterwards the user's own order is kept: moving favourites back down sticks.
         val userMoved = migrated.copy(widgetConfigs = migrated.widgetConfigs.mapValues { (id, c) -> if (id == "widget-favourites") c.copy(position = 99) else c })
