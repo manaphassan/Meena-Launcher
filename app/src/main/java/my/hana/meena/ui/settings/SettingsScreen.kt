@@ -392,11 +392,11 @@ private fun LazyListScope.settingsGroupLabel(labelRes: Int) {
     item {
         Text(
             text = stringResource(labelRes),
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(
                 top = my.hana.meena.theme.MeenaSpacing.l,
-                bottom = my.hana.meena.theme.MeenaSpacing.s
+                bottom = my.hana.meena.theme.MeenaSpacing.m
             )
         )
     }

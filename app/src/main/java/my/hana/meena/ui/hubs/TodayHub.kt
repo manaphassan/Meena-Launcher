@@ -200,21 +200,24 @@ fun TodayHub(
 
     val notifications by my.hana.meena.data.system.NotificationRepository.notificationsFlow.collectAsState(initial = emptyList())
     // Per-package counts for regular tiles; per-contact counts for shortcut tiles.
-    val notificationCounts = remember(notifications, settings.pinnedAppIds) {
-        val byPkg = notifications.groupingBy { it.packageName }.eachCount().toMutableMap()
-        // For each pinned shortcut, count only notifications matching that contact's name.
-        settings.pinnedAppIds.filter { my.hana.meena.data.system.FavouriteRules.isShortcut(it) }.forEach { slotId ->
-            val parsed = my.hana.meena.data.system.FavouriteRules.parseShortcut(slotId)
-            val info = my.hana.meena.data.system.ShortcutRepository.getCachedShortcut(slotId)
-            if (parsed != null && info != null) {
-                val (pkg, _) = parsed
-                val label = info.label
-                byPkg[slotId] = notifications.count { n ->
-                    n.packageName == pkg && n.title.equals(label, ignoreCase = true)
+    // derivedStateOf avoids recomputing on unrelated state changes.
+    val notificationCounts by remember {
+        androidx.compose.runtime.derivedStateOf {
+            val notifs = my.hana.meena.data.system.NotificationRepository.notificationsFlow.value
+            val byPkg = notifs.groupingBy { it.packageName }.eachCount().toMutableMap()
+            settings.pinnedAppIds.filter { my.hana.meena.data.system.FavouriteRules.isShortcut(it) }.forEach { slotId ->
+                val parsed = my.hana.meena.data.system.FavouriteRules.parseShortcut(slotId)
+                val info = my.hana.meena.data.system.ShortcutRepository.getCachedShortcut(slotId)
+                if (parsed != null && info != null) {
+                    val (pkg, _) = parsed
+                    val label = info.label
+                    byPkg[slotId] = notifs.count { n ->
+                        n.packageName == pkg && n.title.equals(label, ignoreCase = true)
+                    }
                 }
             }
+            byPkg
         }
-        byPkg
     }
 
     val hijriDateStr = remember(currentDate, settings.showHijriDate, settings.hijriDayOffset) {
