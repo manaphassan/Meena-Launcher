@@ -38,31 +38,31 @@
 
     <!-- Prominent Disclosures & Privacy -->
     <string name="disclosure_location_title">your location</string>
-    <string name="disclosure_location_body">meena uses your location for local weather, prayer times and the nearby map. you can choose approximate on the next screen. weather and air quality only get your area to about 1 km, and openfreemap gets the part of the map you look at. no background tracking.</string>
+    <string name="disclosure_location_body">meena uses your location for weather, prayer times and the nearby map. you can pick approximate on the next screen. only your rough area is used, and there\'s no background tracking.</string>
     <string name="disclosure_location_question">allow location access?</string>
     <string name="disclosure_calendar_title">calendar access</string>
     <string name="disclosure_calendar_body">meena reads your calendar to show today\'s events. your events stay on your phone.</string>
     <string name="disclosure_calendar_question">allow calendar access?</string>
     <string name="privacy_status">no ads · no tracking</string>
-    <string name="privacy_intro">meena keeps your data on your phone. a few features need the internet, and each one is listed below.</string>
-    <string name="privacy_on_device_body">notifications, bank alerts, calendar events and health stats are read on your phone and never leave it. no analytics, no ads, no tracking.</string>
-    <string name="privacy_notifications_line">notifications and bank alerts: read on your phone and never sent anywhere.</string>
-    <string name="privacy_location_line">location: used for weather, air quality and the map. open-meteo gets your area to about 1 km, openfreemap gets the map area you look at. no background tracking.</string>
-    <string name="privacy_calendar_line">calendar: read on your phone to show your agenda. never sent anywhere.</string>
+    <string name="privacy_intro">your data lives on your phone. some things need the internet — here\'s what.</string>
+    <string name="privacy_on_device_body">notifications, calendar, health — all read right here on your phone. never sent anywhere. no ads, no tracking, ever.</string>
+    <string name="privacy_notifications_line">notifications and bank alerts: read on your phone, never sent out.</string>
+    <string name="privacy_location_line">location: for weather, air quality and the map. gets your rough area only. no background tracking.</string>
+    <string name="privacy_calendar_line">calendar: read on your phone to show what\'s coming up. stays here.</string>
     <string name="privacy_policy_title">privacy policy</string>
     <string name="privacy_policy_status">the full policy, opens in your browser</string>
     <string name="privacy_policy_open_failed">couldn\'t open the privacy policy. check you have a browser, then try again.</string>
 
     <!-- First Run Setup -->
     <string name="welcome_title">welcome to meena</string>
-    <string name="welcome_body">to show your local prayer times, weather, and upcoming calendar agenda, meena needs a couple of quick okays. all your data stays strictly on your phone.\n\nwould you like to allow these?</string>
+    <string name="welcome_body">meena shows your day at a glance — weather, events and the things you care about. it needs a couple of quick okays to get going.\n\nyour stuff stays on your phone.</string>
     <string name="onboarding_welcome">meena</string>
-    <string name="onboarding_welcome_sub">your daily companion. pick a look to start.</string>
+    <string name="onboarding_welcome_sub">your phone, your way. pick a look to start.</string>
     <string name="onboarding_pick_theme">theme</string>
     <string name="onboarding_pick_colour">colour</string>
     <string name="onboarding_colour_sub">this tints your tiles, links and buttons.</string>
     <string name="onboarding_ready">ready</string>
-    <string name="onboarding_ready_sub">swipe between pages. hold a tile to move it. everything stays on your phone.</string>
+    <string name="onboarding_ready_sub">swipe to explore. hold a tile to move it. your stuff stays on your phone.</string>
     <string name="onboarding_start">start</string>
     <string name="onboarding_next">next</string>
     <string name="onboarding_back">back</string>
@@ -74,7 +74,7 @@
     <string name="card_scan_to_save">scan to save contact</string>
     <string name="card_qr_description">vcard qr code</string>
     <string name="card_empty">no card yet</string>
-    <string name="card_empty_hint">add your details in settings to create your digital business card.</string>
+    <string name="card_empty_hint">add your details in settings to make your digital card.</string>
     <string name="card_tap_to_open">tap to show your card</string>
     <string name="settings_card_title">business card</string>
     <string name="settings_card_name">name</string>
@@ -129,8 +129,8 @@
     <string name="dialog_clear_app_history_title">clear app history</string>
     <string name="dialog_clear_app_history_question">forget which apps you open most?</string>
     <string name="widget_devices_title">connected devices</string>
-    <string name="devices_needs_setup">want to see your band and headphones here? tap to allow nearby devices.</string>
-    <string name="devices_empty">nothing seen yet. devices that connect while meena is running show up here.</string>
+    <string name="devices_needs_setup">want your band or headphones here? tap to get started.</string>
+    <string name="devices_empty">nothing here yet. your connected devices will show up as they come online.</string>
     <string name="devices_loading">looking for devices…</string>
     <string name="devices_kind_wearable">band or watch</string>
     <string name="devices_kind_audio">audio</string>
@@ -207,7 +207,7 @@
     <string name="live_tiles_title">live tiles</string>
     <string name="live_tiles_status_on">favourites flip to show what\'s new</string>
     <string name="live_tiles_status_off">off</string>
-    <string name="live_tiles_intro">favourite tiles turn over now and then to show unread counts, the next event on your calendar app and the next alarm on your clock app. it all comes from your phone. tiles stay still while meena is in the background.</string>
+    <string name="live_tiles_intro">your favourite tiles flip now and then to show what\'s new — unread counts, upcoming events and alarms. tiles stay still when meena is in the background.</string>
     <string name="live_tiles_toggle_hint">let favourite tiles turn over</string>
     <string name="live_tiles_names">show who it\'s from</string>
     <string name="live_tiles_names_hint">chat tiles show the sender or group name, never the message</string>
@@ -219,9 +219,9 @@
     <string name="live_tile_from_to">%1$s to %2$s</string>
     <string name="live_tile_in_time">in %1$dh %2$dm</string>
     <string name="settings_icon_pack_system">system icons</string>
-    <string name="settings_icon_pack_intro">pick a set of icons for your apps. apps the pack doesn\'t cover keep their usual icon.</string>
+    <string name="settings_icon_pack_intro">pick an icon style for your apps. anything the pack doesn\'t cover keeps its usual look.</string>
     <string name="settings_icon_pack_loading">looking for icon packs</string>
-    <string name="settings_icon_pack_none">no icon packs installed yet. get one from the play store, then come back.</string>
+    <string name="settings_icon_pack_none">no icon packs yet. grab one from the play store and come back.</string>
     <string name="settings_colorful_tiles">colorful tiles</string>
     <string name="settings_colorful_tiles_hint">tile backgrounds use each app’s own colour</string>
     <string name="settings_transparent_tiles">transparent tiles</string>
@@ -244,7 +244,7 @@
     <string name="news_from">from %1$s</string>
     <string name="news_feeds_using_defaults">built-in feeds</string>
     <string name="news_feeds_yours">your feeds</string>
-    <string name="news_feeds_defaults_note">you haven\'t picked any feeds yet, so meena uses these. add or remove one and the list becomes yours. remove them all to go back to these.</string>
+    <string name="news_feeds_defaults_note">you haven\'t picked any feeds yet, so these are the defaults. change one and the list becomes yours. remove them all to go back.</string>
     <string name="news_feeds_not_checked">not checked yet</string>
     <plurals name="news_feeds_ok">
         <item quantity="one">%1$d article · %2$s</item>
@@ -331,13 +331,13 @@
     <string name="map_found_just_now">just now</string>
     <string name="map_found_minutes">%1$dm ago</string>
     <string name="map_found_hours">%1$dh ago</string>
-    <string name="map_rough_note">meena only has your approximate location, so the dot can be a few km off. tap to switch it to precise in android settings.</string>
-    <string name="map_rough_note_signal">your phone could only find a rough spot this time. tap to try again, ideally outdoors or with wi-fi on.</string>
+    <string name="map_rough_note">meena only has a rough location, so the dot might be a few km off. tap to make it more precise.</string>
+    <string name="map_rough_note_signal">only got a rough spot this time. tap to try again — works best outdoors or with wi-fi.</string>
     <string name="disclosure_bluetooth_title">nearby devices</string>
-    <string name="disclosure_bluetooth_body">meena checks which bluetooth devices are connected, like your band or headphones, and shows their names on today. it doesn\'t scan for new devices, and names stay on your phone.</string>
+    <string name="disclosure_bluetooth_body">meena shows your connected devices, like a band or headphones, on today. it doesn\'t scan for new ones, and names stay on your phone.</string>
     <string name="disclosure_bluetooth_question">allow nearby devices?</string>
     <string name="disclosure_contacts_title">people</string>
-    <string name="disclosure_contacts_body">meena reads your contact photos to show a people mosaic on today. names and photos stay on your phone and are never sent anywhere. allow contacts?</string>
+    <string name="disclosure_contacts_body">meena shows your contacts as a photo mosaic on today. names and photos stay on your phone and are never sent anywhere. allow contacts?</string>
     <string name="people_allow_prompt">tap to allow contacts for the people mosaic.</string>
     <string name="people_empty">no contacts with photos yet.</string>
     <string name="tap_to_retry">tap to retry</string>
@@ -360,7 +360,7 @@
     <string name="finance_hide_amounts">hide amounts</string>
 
     <!-- Milestone 3: Health Connect & Air Quality -->
-    <string name="health_connect_notice">meena reads your health stats from health connect, right on your phone.</string>
+    <string name="health_connect_notice">your health stats, straight from health connect on your phone.</string>
     <string name="health_manage_permissions">manage health connect access</string>
     <string name="health_install_app">get health connect from play store</string>
     <string name="health_open_companion">open companion app</string>
@@ -376,7 +376,7 @@
     <string name="news_empty_stories">no stories right now</string>
     <string name="news_refresh">refresh</string>
     <string name="news_filter_all">all</string>
-    <string name="news_loading">getting the latest stories</string>
+    <string name="news_loading">getting the latest</string>
     <string name="news_error">couldn\'t load news. check your connection, then tap refresh.</string>
     <string name="news_meta_separator">" · "</string>
     <string name="news_age_just_now">just now</string>
@@ -389,7 +389,7 @@
 
     <!-- About -->
     <string name="about_version">version %1$s · my.hana.meena</string>
-    <string name="about_made_by">made by manap hassan</string>
+    <string name="about_made_by">made by manaphassan</string>
     <string name="about_visit_card">visit digital card</string>
     <string name="about_github">source code</string>
     <string name="about_charter">meena ui: clean, light, open, fast</string>
@@ -428,7 +428,7 @@
     <string name="datetime_status_hijri_on">hijri on</string>
     <string name="datetime_status_hijri_off">hijri off</string>
     <string name="notif_access_title">notification access</string>
-    <string name="notif_access_question">meena reads notifications on your phone to show alerts, chats and spending. they never leave your phone. open the setting now?</string>
+    <string name="notif_access_question">meena shows your alerts, chats and spending by reading notifications — all on your phone, never sent out. open the setting?</string>
     <string name="widget_show_title">show this widget</string>
     <string name="widget_show_hint">turn it off to hide it</string>
     <string name="widget_page_title">shows on</string>
@@ -441,8 +441,8 @@
     <string name="temp_fahrenheit">fahrenheit</string>
     <string name="notif_open_settings">open notification settings</string>
     <string name="health_open_settings">open health connect</string>
-    <string name="solat_page_intro">pick your jakim prayer zone, or leave it on auto to use your rough location.</string>
-    <string name="notif_page_intro">meena reads notifications to show alerts, chats and bank spending. the text stays on your phone.</string>
+    <string name="solat_page_intro">pick your prayer zone, or leave it on auto to use your rough location.</string>
+    <string name="notif_page_intro">alerts, chats and spending all come from your notifications. everything stays on your phone.</string>
     <string name="theme_background_title">background</string>
     <string name="theme_dark">dark</string>
     <string name="theme_midnight">midnight</string>
@@ -470,29 +470,29 @@
     <string name="backup_import">import a backup</string>
     <string name="backup_reset">reset all settings</string>
     <string name="backup_reset_question">reset every setting, including favourites and widget order? your holdings and notes stay.</string>
-    <string name="about_intro">meena is a free home screen for android. clean type, lots of space and quick to use.</string>
-    <string name="about_inspired">designed in meena ui: clean, light, open and fast. no boxes or cards, just type and space.</string>
+    <string name="about_intro">a free home screen that gets out of your way. just your stuff, laid out clean.</string>
+    <string name="about_inspired">meena ui: type and space, nothing extra. no boxes, no clutter.</string>
     <string name="privacy_portfolio_line">portfolio and notes: your holdings, sheet link and notes are stored encrypted on your phone.</string>
     <string name="about_open_source_title">open source</string>
-    <string name="about_open_source_body">built with kotlin, jetpack compose, androidx, kotlinx serialization and okhttp, all under the apache 2.0 licence.</string>
+    <string name="about_open_source_body">built with open-source tools, all under the apache 2.0 licence.</string>
     <string name="about_map_libraries">the map is drawn with leaflet (bsd 2-clause), maplibre gl js (bsd 3-clause) and maplibre-gl-leaflet (isc), shipped inside the app. the font is selawik by microsoft, under the sil open font licence 1.1.</string>
     <string name="about_map_licences_show">read the licences</string>
     <string name="about_map_licences_hide">hide the licences</string>
     <string name="privacy_on_device_heading">stays on your phone</string>
     <string name="privacy_reads_heading">what meena reads</string>
-    <string name="privacy_health_line">health connect: steps, distance, calories burned, sleep and heart rate, shown on today. never shared.</string>
+    <string name="privacy_health_line">health: steps, sleep, heart rate and more, shown on today. never leaves your phone.</string>
     <string name="privacy_backup_heading">backup</string>
-    <string name="privacy_backup_body">android backup is off, so your data stays on this phone. clearing meena\'s storage in android settings deletes it all.</string>
+    <string name="privacy_backup_body">backup is off by default, so your data stays on this phone. clearing meena\'s storage removes everything.</string>
     <string name="finance_delete_title">delete holding</string>
     <string name="finance_delete_question">delete %1$s from your portfolio?</string>
     <string name="finance_sheet_title">google sheets, optional</string>
-    <string name="finance_sheet_intro">live prices for stocks on exchanges google sheets supports, such as nasdaq. bursa malaysia isn\'t one of them, so type bursa prices in your holdings above.</string>
+    <string name="finance_sheet_intro">live prices for stocks on exchanges google sheets supports, like nasdaq. if your exchange isn\'t covered, type the prices in your holdings above.</string>
     <string name="finance_sheet_link">sheet or csv link</string>
     <string name="finance_sheet_save">save and load</string>
     <string name="finance_sheet_unlink">unlink</string>
     <string name="finance_guide_title">how to set up the sheet</string>
     <string name="finance_holdings_title">your holdings</string>
-    <string name="finance_holdings_intro">add the stocks and crypto you own. they\'re stored encrypted on your phone.</string>
+    <string name="finance_holdings_intro">add what you own. everything\'s encrypted and stays on your phone.</string>
     <string name="finance_hide_amounts_hint">hide totals and units on your home pages</string>
     <string name="finance_holding_detail">%1$s units · cost rm %2$s · now rm %3$s</string>
     <string name="finance_holding_detail_short">%1$s units · now %2$s</string>
@@ -515,8 +515,8 @@
     <string name="air_quality_title">air quality</string>
     <string name="air_quality_source">air quality comes from open-meteo, using your area to about 1 km.</string>
     <string name="air_quality_open">see air quality on open-meteo</string>
-    <string name="calendar_page_intro">meena reads your agenda from the calendar on your phone. no sign-in needed.</string>
-    <string name="calendar_page_needs_access">let meena see your calendar to show what\'s coming up on today.</string>
+    <string name="calendar_page_intro">your events, straight from the calendar on your phone. no sign-in needed.</string>
+    <string name="calendar_page_needs_access">let meena see your calendar so it can show what\'s next.</string>
     <string name="calendar_turn_on">turn on calendar access</string>
     <string name="calendar_ahead_title">how far ahead</string>
     <string name="calendar_all_day_title">all-day events</string>
@@ -550,7 +550,7 @@
     <string name="finance_guide_col_c">c · change: =googlefinance(a2, \"change\")</string>
     <string name="finance_guide_col_d">d · change in percent: =googlefinance(a2, \"changepct\")</string>
     <string name="finance_guide_col_e">e · name, typed in yourself (the sheet can\'t look names up)</string>
-    <string name="finance_guide_bursa">google sheets can\'t fetch bursa malaysia (klse) prices, so a klse row shows no price. type bursa prices in your holdings instead.</string>
+    <string name="finance_guide_bursa">google sheets can\'t fetch some exchange prices (like bursa malaysia). for those, type the price in your holdings instead.</string>
     <string name="finance_guide_step_2">2. share it so anyone with the link can view</string>
     <string name="finance_guide_step_3">3. copy the link and paste it in settings, connections, money</string>
     <string name="home_title_title">home title</string>
@@ -583,7 +583,7 @@
     <string name="action_remove">remove</string>
     <string name="health_connect_short">connect health</string>
     <string name="health_no_data">no data yet</string>
-    <string name="health_connect_prompt">link health connect to see your steps, sleep and activity.</string>
+    <string name="health_connect_prompt">connect health to see your steps, sleep and activity here.</string>
     <string name="health_connect_action">connect</string>
     <string name="health_steps_label">steps</string>
     <string name="health_sleep_label">sleep</string>
@@ -844,7 +844,7 @@
     <string name="inbox_chats_prompt">want your chats here? turn on notification access. meena reads them on your phone only.</string>
     <string name="weather_near_you">near you</string>
     <string name="news_nsfw_title">nsfw</string>
-    <string name="news_nsfw_intro">turn a feed on to blur its pictures on the news page and in the reader. tap a picture in the reader to see it.</string>
+    <string name="news_nsfw_intro">mark a feed to blur its pictures. you can still tap any picture to see it.</string>
     <string name="news_nsfw_on">pictures blurred</string>
     <string name="news_nsfw_off">pictures shown</string>
     <string name="news_nsfw_tap_to_show">nsfw · tap to show</string>
@@ -898,7 +898,7 @@
 
     <!-- Screen Time -->
     <string name="widget_name_screen_time">screen time</string>
-    <string name="screen_time_needs_access">meena needs usage access to show screen time</string>
+    <string name="screen_time_needs_access">turn on usage access to see your screen time</string>
     <string name="screen_time_grant">allow usage access</string>
     <string name="screen_time_total_hm">%1$dh %2$dm today</string>
     <string name="screen_time_total_m">%1$dm today</string>
@@ -969,15 +969,15 @@
     <string name="home_app_status_on">meena is your home app</string>
     <string name="home_app_status_off">tap to make meena your home app</string>
     <string name="home_app_page_on">meena is your home app. to switch back, choose another one below.</string>
-    <string name="home_app_page_off">meena isn\'t your home app yet, so the home button opens another one.</string>
+    <string name="home_app_page_off">meena isn\'t your home app yet, so pressing home opens something else.</string>
     <string name="home_app_pick">choose home app</string>
     <string name="home_app_pick_hint">opens android settings</string>
-    <string name="home_app_question">make meena your home app, so the home button always brings you here?</string>
+    <string name="home_app_question">make meena your home app? pressing home will always bring you here.</string>
 
     <!-- Shake to hide -->
     <string name="shake_hide_title">shake to hide</string>
     <string name="shake_hide_status">blur chats, email, notes and money</string>
-    <string name="shake_hide_intro">shake your phone to blur chats, email, alerts, notes and money on your home pages. shake again to show them.</string>
+    <string name="shake_hide_intro">give your phone a shake to blur the private stuff — chats, email, notes and money. shake again to bring it back.</string>
     <string name="shake_hide_toggle">shake to hide</string>
     <string name="shake_hide_toggle_hint">two firm shakes. walking or setting the phone down won\'t do it.</string>
     <string name="shake_hidden_message">hidden. shake again to show.</string>
@@ -987,12 +987,12 @@
     <string name="lock_title">double tap to lock</string>
     <string name="lock_status_on">on · double tap an empty spot</string>
     <string name="lock_status_off">off</string>
-    <string name="lock_intro">double tap an empty spot on your home pages to turn the screen off and lock the phone. buttons, tiles and links work as usual.</string>
+    <string name="lock_intro">double tap any empty spot to turn off the screen and lock up. everything else works as usual.</string>
     <string name="lock_toggle">double tap to lock</string>
     <string name="lock_toggle_hint">android will ask you to let meena lock the screen</string>
     <string name="lock_after_note">the next unlock needs your pin, pattern or password, not your fingerprint or face.</string>
     <string name="lock_uninstall_note">to uninstall meena, turn this off first.</string>
-    <string name="lock_admin_description">lets meena lock the screen when you double tap an empty spot on your home pages. it can\'t do anything else.</string>
+    <string name="lock_admin_description">lets meena lock the screen when you double tap an empty spot. it can\'t do anything else.</string>
     <string name="lock_not_allowed">meena can\u2019t lock the phone now. turn double tap to lock on again in settings.</string>
 
     <!-- Wallpaper picker -->
@@ -1005,7 +1005,7 @@
     <string name="settings_wallpaper_remove_hint">go back to a plain background</string>
     <string name="settings_wallpaper_dim_title">dim level</string>
     <string name="settings_wallpaper_dim_status">%1$d%%</string>
-    <string name="settings_wallpaper_dim_hint">the least it fades the image behind text. bright or dark photos fade more on their own so text stays readable.</string>
+    <string name="settings_wallpaper_dim_hint">how much the image fades so text stays easy to read.</string>
     <string name="settings_wallpaper_pick_failed">couldn\u2019t use that image. try another one.</string>
     <string name="debug_build_label">debug</string>
 </resources>
