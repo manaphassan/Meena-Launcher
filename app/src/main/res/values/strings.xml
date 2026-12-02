@@ -232,7 +232,10 @@
     <string name="settings_business_card_hint">show your personal card on today</string>
     <string name="settings_group_quick">quick toggles</string>
     <string name="settings_group_your_data">your data</string>
-    <string name="settings_group_meena">meena</string>
+    <string name="settings_group_meena">made by</string>
+    <string name="settings_group_design">design</string>
+    <string name="settings_group_privacy">privacy</string>
+    <string name="settings_group_system">system</string>
     <string name="settings_privacy_title">privacy</string>
     <string name="settings_backup_title">backup and restore</string>
     <string name="settings_backup_status">save or bring back your settings</string>
@@ -388,6 +391,7 @@
     <string name="about_version">version %1$s · my.hana.meena</string>
     <string name="about_made_by">made by manap hassan</string>
     <string name="about_visit_card">visit digital card</string>
+    <string name="about_github">source code</string>
     <string name="about_charter">meena ui: clean, light, open, fast</string>
     <!-- settings sub-pages -->
     <string name="widget_name_clock">clock</string>

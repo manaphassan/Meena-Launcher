@@ -714,27 +714,119 @@ private fun LazyListScope.personalizeTab(settingsState: MeenaUserSettings, onUpd
 }
 
 private fun LazyListScope.aboutTab(settingsState: MeenaUserSettings, context: android.content.Context, open: (String) -> Unit) {
+    // Hero: app identity
+    item {
+        Column(
+            modifier = Modifier.padding(top = my.hana.meena.theme.MeenaSpacing.m),
+            verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)
+        ) {
+            Text(
+                text = "meena",
+                style = MaterialTheme.typography.displayLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+            val version = remember {
+                runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.0"
+            }
+            Text(
+                text = "version $version",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MeenaTextSecondary
+            )
+        }
+    }
+
+    // What is meena
+    item {
+        Text(
+            text = "your daily companion launcher. inspired by windows phone.",
+            style = MaterialTheme.typography.headlineSmall,
+            color = MeenaTextWhite,
+            modifier = Modifier.padding(top = my.hana.meena.theme.MeenaSpacing.l)
+        )
+    }
     item {
         Text(
             text = stringResource(R.string.about_intro),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MeenaTextSecondary
+        )
+    }
+
+    // Design language
+    settingsGroupLabel(R.string.settings_group_design)
+    item {
+        Text(
+            text = stringResource(R.string.about_charter),
             style = MaterialTheme.typography.bodyLarge,
-            color = MeenaTextWhite,
-            modifier = Modifier.padding(top = my.hana.meena.theme.MeenaSpacing.m)
+            color = MeenaTextWhite
+        )
+    }
+    item {
+        Column(verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)) {
+            listOf(
+                "live tiles that show real information",
+                "a briefing that tells you what matters",
+                "spending tracked from bank notifications",
+                "5 themes, 10 accent colours",
+                "no ads, no accounts, no tracking"
+            ).forEach { feature ->
+                Text(
+                    text = feature,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MeenaTextMuted
+                )
+            }
+        }
+    }
+
+    // Privacy promise
+    settingsGroupLabel(R.string.settings_group_privacy)
+    item {
+        Column(verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m)) {
+            Text(
+                text = "everything stays on your phone. meena doesn't phone home.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MeenaTextWhite
+            )
+            Text(
+                text = "notes, spending and holdings are encrypted with your phone's hardware key. weather uses your approximate location, never precise. backup is a json file you control.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MeenaTextMuted
+            )
+        }
+    }
+    item {
+        SettingsPivotRow(
+            title = stringResource(R.string.settings_privacy_title),
+            status = stringResource(R.string.privacy_status),
+            onClick = { open("look:privacy") }
+        )
+    }
+
+    // Open source
+    settingsGroupLabel(R.string.about_open_source_title)
+    item {
+        Text(
+            text = stringResource(R.string.about_open_source_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = MeenaTextMuted
         )
     }
     item {
         Text(
-            text = stringResource(R.string.about_charter),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary
+            text = stringResource(R.string.about_map_libraries),
+            style = MaterialTheme.typography.bodySmall,
+            color = MeenaTextMuted
         )
     }
-    // Maker
+
+    // Made by
     settingsGroupLabel(R.string.settings_group_meena)
     item {
         Text(
             text = stringResource(R.string.about_made_by),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
             color = MeenaTextWhite
         )
     }
@@ -753,7 +845,24 @@ private fun LazyListScope.aboutTab(settingsState: MeenaUserSettings, context: an
             }
         )
     }
+    item {
+        val ghContext = LocalContext.current
+        SettingLinkRow(
+            title = stringResource(R.string.about_github),
+            status = "github.com/manaphassan/meena-launcher",
+            onClick = {
+                runCatching {
+                    ghContext.startActivity(
+                        android.content.Intent(android.content.Intent.ACTION_VIEW, "https://github.com/manaphassan/Meena-Launcher".toUri())
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+            }
+        )
+    }
+
     // System
+    settingsGroupLabel(R.string.settings_group_system)
     item {
         val isHome = my.hana.meena.data.system.HomeRole.isDefault(context)
         SettingsPivotRow(
