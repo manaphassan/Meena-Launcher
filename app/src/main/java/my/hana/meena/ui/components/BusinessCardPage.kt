@@ -1,5 +1,7 @@
 package my.hana.meena.ui.components
 
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.set
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -74,10 +76,10 @@ fun generateQrBitmap(text: String, sizePx: Int = 512): ImageBitmap? {
         val matrix = com.google.zxing.MultiFormatWriter().encode(
             text, com.google.zxing.BarcodeFormat.QR_CODE, sizePx, sizePx, hints
         )
-        val bitmap = android.graphics.Bitmap.createBitmap(sizePx, sizePx, android.graphics.Bitmap.Config.ARGB_8888)
+        val bitmap = createBitmap(sizePx, sizePx)
         for (x in 0 until sizePx) {
             for (y in 0 until sizePx) {
-                bitmap.setPixel(x, y, if (matrix.get(x, y)) 0xFF000000.toInt() else 0xFFFFFFFF.toInt())
+                bitmap[x, y] = if (matrix.get(x, y)) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
             }
         }
         bitmap.asImageBitmap()
@@ -113,9 +115,7 @@ fun BusinessCardPage(
     val qrBase64 = remember(vcard) {
         generateQrBitmap(vcard, 300)?.let { bmp ->
             val stream = java.io.ByteArrayOutputStream()
-            val androidBmp = android.graphics.Bitmap.createBitmap(
-                bmp.width, bmp.height, android.graphics.Bitmap.Config.ARGB_8888
-            )
+            val androidBmp = createBitmap(bmp.width, bmp.height)
             val canvas = android.graphics.Canvas(androidBmp)
             canvas.drawColor(android.graphics.Color.WHITE)
             // Copy pixels from ImageBitmap to Android Bitmap

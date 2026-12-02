@@ -618,7 +618,7 @@
     <string name="quick_action_flashlight">flashlight</string>
     <string name="settings_quick_actions">quick actions</string>
     <string name="settings_quick_actions_hint">pick up to 5 buttons for the bottom of today</string>
-    <string name="settings_quick_actions_status">%1$d selected</string>
+    <string name="settings_quick_actions_status" tools:ignore="PluralsCandidate">%1$d selected</string>
     <string name="solat_this_month">this month</string>
     <string name="solat_name_subuh">subuh</string>
     <string name="solat_name_syuruk">syuruk</string>

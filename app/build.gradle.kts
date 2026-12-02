@@ -84,6 +84,11 @@ android {
         excludes += "/META-INF/{AL2.0,LGPL2.1}"
       }
     }
+
+    lint {
+        // Legacy PNGs (API 24-25 only) fill every pixel; the adaptive icon handles 26+.
+        disable += "IconLauncherShape"
+    }
 }
 
 kotlin {
