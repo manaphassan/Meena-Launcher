@@ -34,7 +34,7 @@
     <!-- Settings Pivot Tabs -->
 
     <!-- Service Label -->
-    <string name="notification_service_label">meena notifications</string>
+    <string name="notification_service_label">meena alerts</string>
 
     <!-- Prominent Disclosures & Privacy -->
     <string name="disclosure_location_title">your location</string>
@@ -146,10 +146,10 @@
     <string name="settings_tab_connections">connections</string>
     <string name="settings_tab_personalize">personalize</string>
     <string name="settings_tab_about">about</string>
-    <string name="settings_pages_intro">what shows on each page. tap a widget to turn it on, move it or change it.</string>
+    <string name="settings_pages_intro">what shows on each page. tap something to turn it on, move it or change it.</string>
     <string name="settings_story_title">sort as a story</string>
     <string name="settings_story_status">now, weather, your week, prayer times, then apps</string>
-    <string name="settings_story_question">put today\'s widgets back in story order? what\'s on or off stays the same.</string>
+    <string name="settings_story_question">put today\'s sections back in story order? what\'s on or off stays the same.</string>
     <string name="settings_page_today">today</string>
     <string name="settings_page_inbox">inbox</string>
     <string name="settings_page_news">news</string>
@@ -172,7 +172,7 @@
     <string name="settings_health_title">health</string>
     <string name="settings_health_status">steps, sleep and heart rate</string>
     <string name="settings_money_title">money</string>
-    <string name="settings_money_status">portfolio, sheet link and rates</string>
+    <string name="settings_money_status">your holdings, prices and rates</string>
     <string name="settings_news_title">news feeds</string>
     <plurals name="settings_news_status">
         <item quantity="one">%1$d feed</item>
@@ -192,7 +192,7 @@
     <string name="settings_haptics_off">vibration off</string>
     <string name="settings_motion_reduced">less motion</string>
     <string name="settings_clock_link_status">12 or 24 hour, seconds and hijri date</string>
-    <string name="settings_health_link_status">step goal and companion app</string>
+    <string name="settings_health_link_status">step goal and fitness app</string>
     <string name="news_stories_title">stories to show</string>
     <plurals name="news_stories_count">
         <item quantity="one">%1$d story</item>
@@ -225,7 +225,7 @@
     <string name="settings_small_tiles_hint">4 per row, icon only, room for 8 favourites</string>
     <string name="settings_business_card">digital card</string>
     <string name="settings_business_card_hint">show your personal card on today</string>
-    <string name="settings_group_quick">quick toggles</string>
+    <string name="settings_group_quick">shortcuts</string>
     <string name="settings_group_your_data">your data</string>
     <string name="settings_group_meena">made by</string>
     <string name="settings_group_design">design</string>
@@ -342,15 +342,15 @@
     <string name="finance_source_sheet_saved">%1$s · google sheets · saved copy</string>
     <string name="finance_sheet_not_loaded">sheet not loaded yet · showing prices you entered</string>
     <string name="finance_source_local">prices you entered</string>
-    <string name="finance_needs_prices">no prices yet. add a price to your holdings in settings, connections, money.</string>
-    <string name="finance_coins_loading">loading coin prices</string>
+    <string name="finance_needs_prices">no prices yet. add what you own in settings, connections, money.</string>
+    <string name="finance_coins_loading">loading prices</string>
     <string name="finance_coins_source">coins %1$s</string>
     <string name="finance_coins_saved">coins %1$s · couldn\'t refresh. tap to try again.</string>
-    <string name="finance_coins_failed">couldn\'t load coin prices, so they may be old. tap to try again.</string>
+    <string name="finance_coins_failed">couldn\'t load prices, so they may be old. tap to try again.</string>
     <string name="finance_coins_missing">no daily price for %1$s</string>
     <string name="rates_source_live">%1$s · daily rates</string>
     <string name="rates_source_saved">%1$s · daily rates · saved copy</string>
-    <string name="finance_delay_notice">prices from google sheets can be up to 20 minutes late</string>
+    <string name="finance_delay_notice">prices from google sheets can be up to 20 minutes behind</string>
     <string name="finance_hide_amounts">hide amounts</string>
 
     <!-- Milestone 3: Health Connect & Air Quality -->
@@ -359,7 +359,7 @@
     <string name="health_install_app">get the health app from play store</string>
     <string name="health_open_companion">open your fitness app</string>
     <string name="health_step_goal_title">step goal</string>
-    <string name="health_companion_title">companion app</string>
+    <string name="health_companion_title">fitness app</string>
 
     <!-- Apps Hub -->
     <string name="apps_search_hint">search apps</string>
@@ -422,8 +422,8 @@
     <string name="datetime_status_hijri_off">hijri off</string>
     <string name="notif_access_title">notification access</string>
     <string name="notif_access_question">meena shows your alerts, chats and spending by reading notifications — all on your phone, never sent out. open the setting?</string>
-    <string name="widget_show_title">show this widget</string>
-    <string name="widget_show_hint">turn it off to hide it</string>
+    <string name="widget_show_title">show this section</string>
+    <string name="widget_show_hint">turn it off to hide this section</string>
     <string name="widget_page_title">shows on</string>
     <string name="widget_folded_title">start folded</string>
     <string name="widget_folded_hint">show one line until you tap it</string>
@@ -478,9 +478,9 @@
     <string name="privacy_backup_body">backup is off by default, so your data stays on this phone. clearing meena\'s storage removes everything.</string>
     <string name="finance_delete_title">delete holding</string>
     <string name="finance_delete_question">delete %1$s from your portfolio?</string>
-    <string name="finance_sheet_title">google sheets, optional</string>
+    <string name="finance_sheet_title">google sheets (optional)</string>
     <string name="finance_sheet_intro">live prices for stocks on exchanges google sheets supports, like nasdaq. if your exchange isn\'t covered, type the prices in your holdings above.</string>
-    <string name="finance_sheet_link">sheet or csv link</string>
+    <string name="finance_sheet_link">spreadsheet or csv link</string>
     <string name="finance_sheet_save">save and load</string>
     <string name="finance_sheet_unlink">unlink</string>
     <string name="finance_guide_title">how to set up the sheet</string>
@@ -536,7 +536,7 @@
     </plurals>
     <string name="solat_zone_title">prayer zone</string>
     <string name="finance_guide_status">5 columns and a share link</string>
-    <string name="finance_guide_page">sheet setup</string>
+    <string name="finance_guide_page">how to set up the sheet</string>
     <string name="finance_guide_step_1">1. make a sheet with these five columns</string>
     <string name="finance_guide_col_a">a · symbol, like nasdaq:hlal</string>
     <string name="finance_guide_col_b">b · price: =googlefinance(a2, \"price\")</string>
@@ -666,7 +666,7 @@
     <string name="action_cancel" tools:ignore="ButtonCase">cancel</string>
     <!-- money, apps, inbox, weather -->
     <string name="finance_portfolio_setup">add what you own. tap to set up.</string>
-    <string name="finance_portfolio_loading">updating your portfolio</string>
+    <string name="finance_portfolio_loading">checking your prices</string>
     <string name="finance_amount">rm %1$s</string>
     <string name="finance_amount_hidden">rm ·····</string>
     <string name="finance_hidden_short">··.··</string>
@@ -678,11 +678,11 @@
     <string name="finance_units_hidden">··· units · avg rm ··.··</string>
     <string name="finance_units_hidden_count">···</string>
     <string name="finance_watchlist_title">watchlist</string>
-    <string name="finance_portfolio_empty">nothing in your portfolio yet</string>
+    <string name="finance_portfolio_empty">nothing here yet</string>
     <string name="rates_title">exchange rates</string>
     <string name="rates_setup">pick your currencies. tap to set up.</string>
-    <string name="rates_loading">loading exchange rates</string>
-    <string name="rates_empty">no exchange rates right now</string>
+    <string name="rates_loading">loading rates</string>
+    <string name="rates_empty">no rates right now</string>
     <string name="rates_col_currency">currency</string>
     <string name="rates_col_ringgit">in ringgit</string>
     <string name="rates_col_change">change</string>
@@ -830,15 +830,15 @@
     <string name="news_nsfw_tap_to_show">nsfw · tap to show</string>
 
     <!-- Widget length (3-line rule) -->
-    <string name="widget_lines_title">widget length</string>
+    <string name="widget_lines_title">section length</string>
     <string name="widget_lines_status" tools:ignore="PluralsCandidate">up to %1$d lines each</string>
-    <string name="widget_lines_toggle">keep widgets short</string>
-    <string name="widget_lines_toggle_hint">on shows up to 3 lines in each widget. off shows up to 5.</string>
+    <string name="widget_lines_toggle">keep sections short</string>
+    <string name="widget_lines_toggle_hint">on shows up to 3 lines in each section. off shows up to 5.</string>
 
     <!-- Reorder widgets -->
-    <string name="settings_reorder_title">reorder widgets</string>
-    <string name="settings_reorder_status">move widgets up or down on today</string>
-    <string name="settings_reorder_intro">tap up or down to move a widget. the order changes on the today page right away.</string>
+    <string name="settings_reorder_title">reorder sections</string>
+    <string name="settings_reorder_status">move sections up or down on today</string>
+    <string name="settings_reorder_intro">tap up or down to move a section. the order changes on the today page right away.</string>
     <string name="settings_visible_pages_title">visible pages</string>
     <string name="settings_visible_pages_all_on">all on</string>
     <string name="settings_visible_pages_hidden" tools:ignore="PluralsCandidate">%1$d hidden</string>
@@ -904,7 +904,7 @@
     <string name="widget_name_people">people</string>
     <string name="games_needs_access">turn on usage access to see your games and time played.</string>
     <string name="games_empty">no games found</string>
-    <string name="games_cache">cache %1$s</string>
+    <string name="games_cache">storage %1$s</string>
     <string name="games_network_test">test</string>
     <string name="games_network_testing">testing…</string>
     <string name="games_ping_result">%1$d ms</string>
