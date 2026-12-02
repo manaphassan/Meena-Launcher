@@ -470,7 +470,7 @@ fun TodayHub(
                                 "${nextUp.title.lowercase()} ${my.hana.meena.data.system.NextUpCalculator.formatRemaining(nextUp.minutesUntil(nowMs))}"
                             } else {
                                 val pattern = if (settings.is24HourFormat) "HH:mm" else "h:mm a"
-                                "${nextUp.title.lowercase()} ${SimpleDateFormat(pattern, Locale.getDefault()).format(Date(nextUp.startMillis)).lowercase()}"
+                                "${nextUp.title.lowercase()} ${SimpleDateFormat(pattern, androidx.compose.ui.text.intl.Locale.current.platformLocale).format(Date(nextUp.startMillis)).lowercase()}"
                             }
                             Text(
                                 text = nextText,

@@ -41,8 +41,9 @@ fun WeekStrip(
     modifier: Modifier = Modifier
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    val weekday = SimpleDateFormat("EEE", Locale.getDefault())
-    val longDate = SimpleDateFormat("EEEE d MMMM", Locale.getDefault())
+    val locale = androidx.compose.ui.text.intl.Locale.current.platformLocale
+    val weekday = SimpleDateFormat("EEE", locale)
+    val longDate = SimpleDateFormat("EEEE d MMMM", locale)
     Row(modifier = modifier.fillMaxWidth()) {
         days.forEach { day ->
             val time = Calendar.getInstance().apply { timeInMillis = day.startMillis }.time

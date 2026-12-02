@@ -9,7 +9,7 @@ plugins {
 
 android {
     namespace = "my.hana.meena"
-    compileSdk = 36
+    compileSdk = 37
 
     signingConfigs {
         val keystorePropertiesFile = rootProject.file("keystore.properties")
