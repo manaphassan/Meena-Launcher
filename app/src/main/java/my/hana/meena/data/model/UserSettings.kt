@@ -36,8 +36,17 @@ data class MeenaUserSettings(
     val transparentTiles: Boolean = false,
     /** Smaller favourite tiles: 4 per row instead of 3, icon only. */
     val smallFavouriteTiles: Boolean = false,
-    /** Show the maker's digital business card on the today page. */
+    /** Show the digital business card on the today page. */
     val showBusinessCard: Boolean = false,
+    /** Business card fields — edited in settings, shown on today, encoded as vCard QR. */
+    val cardName: String = "",
+    val cardTitle: String = "",
+    val cardCompany: String = "",
+    val cardEmail: String = "",
+    val cardPhone: String = "",
+    val cardWebsite: String = "",
+    /** Optional custom HTML template for the card design. */
+    val cardHtml: String = "",
     val iconPack: String = "", // icon pack app id; empty = system icons
     /** Favourite tiles flip to show counts, the next event or alarm. */
     val liveTiles: Boolean = true,

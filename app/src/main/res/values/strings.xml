@@ -67,6 +67,24 @@
     <string name="onboarding_next">next</string>
     <string name="onboarding_back">back</string>
     <string name="onboarding_skip">skip</string>
+    <string name="card_title">business card</string>
+    <string name="card_email">email</string>
+    <string name="card_phone">phone</string>
+    <string name="card_website">website</string>
+    <string name="card_scan_to_save">scan to save contact</string>
+    <string name="card_qr_description">vcard qr code</string>
+    <string name="card_empty">no card yet</string>
+    <string name="card_empty_hint">add your details in settings to create your digital business card.</string>
+    <string name="card_tap_to_open">tap to show your card</string>
+    <string name="settings_card_title">business card</string>
+    <string name="settings_card_name">name</string>
+    <string name="settings_card_jobtitle">title</string>
+    <string name="settings_card_company">company</string>
+    <string name="settings_card_email">email</string>
+    <string name="settings_card_phone">phone</string>
+    <string name="settings_card_website">website</string>
+    <string name="settings_card_html">custom html theme</string>
+    <string name="settings_card_html_hint">paste html to customise the card look</string>
 
     <!-- Errors & Toasts -->
     <string name="error_app_not_installed">%1$s isn\'t installed</string>

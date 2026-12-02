@@ -607,6 +607,15 @@ private fun LazyListScope.personalizeTab(settingsState: MeenaUserSettings, onUpd
             onCheckedChange = { onUpdate { it.copy(showBusinessCard = !it.showBusinessCard) } }
         )
     }
+    if (settingsState.showBusinessCard) {
+        item {
+            SettingsPivotRow(
+                title = stringResource(R.string.settings_card_title),
+                status = settingsState.cardName.ifBlank { stringResource(R.string.card_empty) },
+                onClick = { open("look:card") }
+            )
+        }
+    }
     // Look
     settingsGroupLabel(R.string.settings_group_look)
     item {
@@ -1536,6 +1545,43 @@ private fun SubPageContainer(
             }
 
 
+        }
+
+        subPageId == "look:card" -> {
+            item {
+                MetroSubPageHeader(
+                    parentTitle = stringResource(R.string.settings_tab_personalize),
+                    pageTitle = stringResource(R.string.settings_card_title),
+                    onBack = onBack
+                )
+            }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m)) {
+                    listOf(
+                        Triple(settingsState.cardName, R.string.settings_card_name) { v: String -> onUpdate { it.copy(cardName = v) } },
+                        Triple(settingsState.cardTitle, R.string.settings_card_jobtitle) { v: String -> onUpdate { it.copy(cardTitle = v) } },
+                        Triple(settingsState.cardCompany, R.string.settings_card_company) { v: String -> onUpdate { it.copy(cardCompany = v) } },
+                        Triple(settingsState.cardEmail, R.string.settings_card_email) { v: String -> onUpdate { it.copy(cardEmail = v) } },
+                        Triple(settingsState.cardPhone, R.string.settings_card_phone) { v: String -> onUpdate { it.copy(cardPhone = v) } },
+                        Triple(settingsState.cardWebsite, R.string.settings_card_website) { v: String -> onUpdate { it.copy(cardWebsite = v) } }
+                    ).forEach { (value, labelRes, onChange) ->
+                        OutlinedTextField(
+                            value = value,
+                            onValueChange = onChange,
+                            label = { Text(stringResource(labelRes), style = MaterialTheme.typography.labelSmall) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(0.dp),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = MeenaSurface,
+                                unfocusedContainerColor = MeenaSurface,
+                                focusedTextColor = MeenaTextWhite,
+                                unfocusedTextColor = MeenaTextWhite
+                            )
+                        )
+                    }
+                }
+            }
         }
 
         subPageId == "look:wallpaper" -> {

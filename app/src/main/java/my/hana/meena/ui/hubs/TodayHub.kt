@@ -166,6 +166,7 @@ fun TodayHub(
     LaunchedEffect(Unit) { my.hana.meena.data.system.ScannerRepository.load(context) }
     var appsVersion by remember { mutableIntStateOf(0) }
     var isCalendarDetailOpen by remember { mutableStateOf(false) }
+    var isBusinessCardOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         InstalledAppsRepository.loadInstalledApps(context)
@@ -656,36 +657,22 @@ fun TodayHub(
                 }
                 
                 "widget-favourites" -> Column(verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m)) {
-                    // Business card: a tappable link to the owner's digital card, above the tiles.
-                    // (The widget slot is a Box, so without this Column the link sat under the tiles
-                    // and caught taps in the gaps between them.)
-                    if (settings.showBusinessCard) {
-                        val cardContext = androidx.compose.ui.platform.LocalContext.current
-                        Row(
+                    // Native business card: shows name + title, tap opens full card with QR
+                    if (settings.showBusinessCard && settings.cardName.isNotBlank()) {
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .metroClickable {
-                                    runCatching {
-                                        cardContext.startActivity(
-                                            android.content.Intent(
-                                                android.content.Intent.ACTION_VIEW,
-                                                "https://manaphassan.github.io/cv".toUri()
-                                            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        )
-                                    }
-                                }
-                                .padding(vertical = my.hana.meena.theme.MeenaSpacing.s),
-                            verticalAlignment = Alignment.CenterVertically
+                                .metroClickable { isBusinessCardOpen = true }
+                                .padding(vertical = my.hana.meena.theme.MeenaSpacing.s)
                         ) {
-                            Column {
+                            Text(
+                                text = settings.cardName.lowercase(),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            if (settings.cardTitle.isNotBlank()) {
                                 Text(
-                                    text = stringResource(R.string.settings_business_card),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = "manaphassan.github.io/cv",
+                                    text = settings.cardTitle.lowercase(),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MeenaTextMuted
                                 )
@@ -2315,6 +2302,20 @@ fun TodayHub(
             onOpenDay = { millis -> DeviceCalendarRepository.openDay(context, millis) },
             onNewEvent = { DeviceCalendarRepository.openNewEvent(context) },
             onBack = { isCalendarDetailOpen = false }
+        )
+    }
+
+    // Business card sub-page overlay
+    if (isBusinessCardOpen) {
+        my.hana.meena.ui.components.BusinessCardPage(
+            name = settings.cardName,
+            title = settings.cardTitle,
+            company = settings.cardCompany,
+            email = settings.cardEmail,
+            phone = settings.cardPhone,
+            website = settings.cardWebsite,
+            customHtml = settings.cardHtml,
+            onBack = { isBusinessCardOpen = false }
         )
     }
 }
