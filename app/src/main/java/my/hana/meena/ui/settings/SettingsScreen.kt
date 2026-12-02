@@ -3241,12 +3241,15 @@ private fun NewsFeedManager(
     val shownFeeds = NewsRssRepository.effectiveFeeds(currentFeeds)
     val usingDefaults = currentFeeds.isEmpty()
     val presetFeeds = listOf(
-        "amanz" to NewsRssRepository.AMANZ_FEED_URL,
-        "bernama" to "https://news.google.com/rss/search?q=bernama&hl=en-MY&gl=MY&ceid=MY:en",
-        "the star" to "https://www.thestar.com.my/rss/news/nation",
-        "malaysiakini" to "https://www.malaysiakini.com/rss/en/news.rss",
         "techcrunch" to "https://techcrunch.com/feed/",
-        "hacker news" to "https://news.ycombinator.com/rss"
+        "hacker news" to "https://news.ycombinator.com/rss",
+        "bbc news" to "https://feeds.bbci.co.uk/news/rss.xml",
+        "the verge" to "https://www.theverge.com/rss/index.xml",
+        "reuters" to "https://www.rss.reuters.com/news/world",
+        "al jazeera" to "https://www.aljazeera.com/xml/rss/all.xml",
+        "amanz" to NewsRssRepository.AMANZ_FEED_URL,
+        "the star" to "https://www.thestar.com.my/rss/news/nation",
+        "malaysiakini" to "https://www.malaysiakini.com/rss/en/news.rss"
     )
     val httpsOnly = stringResource(R.string.news_feeds_https_only)
     val alreadyThere = stringResource(R.string.news_feeds_already_added)

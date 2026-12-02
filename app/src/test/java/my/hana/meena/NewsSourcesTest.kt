@@ -27,11 +27,17 @@ class NewsSourcesTest {
     fun amanz_usesItsOwnFeed_withGoogleNewsOnlyAsAFallback() {
         assertEquals(MeenaUserSettings.AMANZ_FEED, NewsRssRepository.AMANZ_FEED_URL)
         assertEquals("https://cms.amanz.my/feed/", NewsRssRepository.AMANZ_FEED_URL)
-        assertTrue(NewsRssRepository.AMANZ_FEED_URL in NewsRssRepository.DEFAULT_FEEDS)
         assertEquals("Amanz", NewsRssRepository.sourceNameFor(NewsRssRepository.AMANZ_FEED_URL))
         assertEquals(MeenaUserSettings.AMANZ_GOOGLE_NEWS_FEED, NewsRssRepository.fallbackFor("https://cms.amanz.my/feed"))
         assertEquals(MeenaUserSettings.AMANZ_GOOGLE_NEWS_FEED, NewsRssRepository.fallbackFor("https://amanz.my/feed/"))
         assertNull(NewsRssRepository.fallbackFor("https://suamisihat.com.my/feed/"))
+    }
+
+    @Test
+    fun defaultFeeds_areInternational() {
+        // Defaults should work for anyone worldwide.
+        assertTrue(NewsRssRepository.DEFAULT_FEEDS.any { it.contains("techcrunch") })
+        assertTrue(NewsRssRepository.DEFAULT_FEEDS.any { it.contains("ycombinator") })
     }
 
     @Test

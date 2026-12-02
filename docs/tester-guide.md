@@ -1,107 +1,107 @@
-# Meena tester guide (v0.2.1)
+# meena tester guide (v0.5.0)
 
-Thanks for helping test Meena. It's a home screen for Android: five pages you swipe through sideways (today, inbox, news, money and apps), with big type and no clutter.
+hey, thanks for helping out with meena! it's a home screen for android — five pages you swipe through (today, inbox, news, money and apps), with big type and no clutter.
 
-This guide covers how to join, what to try and how to tell us what you find.
+this guide covers how to join, what to try and how to share what you find.
 
-## 1. Join the test
+## 1. join the test
 
-1. Send your Google account email (the one your phone's Play Store uses) to harussani@outlook.my.
-2. You'll get an opt-in link. Open it on your phone, read the short note about being a tester, and opt in.
-3. Install Meena from the Play Store link on that page.
+1. send your google account email (the one your phone's play store uses) to harussani@outlook.my.
+2. you'll get an opt-in link. open it on your phone, read the short note about being a tester, and tap opt in.
+3. install meena from the play store link on that page.
 
-Source: https://support.google.com/googleplay/android-developer/answer/9845334
+source: https://support.google.com/googleplay/android-developer/answer/9845334
 
-> **Please stay opted in for 14 days.** Google only lets a personal developer release an app after at least 12 testers have stayed in the test for 14 days in a row. If you leave early, the count starts over. You can uninstall Meena if you need to, but please don't leave the test.
-> Source: https://support.google.com/googleplay/android-developer/answer/14151465
+> **please stay for 14 days.** google only lets a personal developer release an app after at least 12 testers have been in the test for 14 days straight. if you leave early, the count resets. you can uninstall meena if you need to — just don't leave the test itself.
+> source: https://support.google.com/googleplay/android-developer/answer/14151465
 
-## 2. Make Meena your home screen
+## 2. make meena your home screen
 
-Meena only works properly as your home app.
+meena works best as your home app.
 
-- **Most phones:** open Settings, search for **home app** (or go to **Apps > Default apps > Home app**), then pick **Meena**.
-- **Or:** press the home button once after installing. If your phone asks which app to use, pick **Meena** and choose **Always**.
+- **most phones:** open settings, search for **home app** (or go to **apps, default apps, home app**), then pick **meena**.
+- **or:** press the home button after installing. if your phone asks which app to use, pick **meena** and choose **always**.
 
-To go back to your old home screen at any time, pick it in the same setting. If you uninstall Meena, your phone goes back to its own home screen.
+to go back to your old home screen, just pick it in the same setting. if you uninstall meena, your phone goes back to its own home screen automatically.
 
-## 3. First run
+## 3. first run
 
-Meena asks for a few things. Each one is optional, and anything you say no to just shows "needs setup".
+meena asks for a few things up front. every one is optional — say no to anything and it just shows "needs setup" instead.
 
-| What it asks | What it's for |
+| what it asks | what it's for |
 |---|---|
-| Location | Weather, prayer times and the nearby map. Weather gets your location rounded to about 1 km. |
-| Calendar | "Your week" on today. |
-| Notification access | Alerts and chats on inbox, and spending from bank alerts. The text stays on your phone. |
-| Nearby devices | Connected Bluetooth devices and their battery. |
-| Health Connect | Steps, distance, calories, heart rate and sleep. |
-| Camera | Only when you open the scanner. Pictures are read on your phone and never saved or sent. |
-| Usage access | Only if you turn on screen time. Android shows it on its own settings page; turn on Meena there. |
+| location | weather, prayer times and the nearby map. only your rough area is used. |
+| calendar | shows your upcoming events on today. |
+| notification access | alerts and chats on inbox, plus spending from bank notifications. stays on your phone. |
+| nearby devices | shows connected bluetooth devices and their battery. |
+| health connect | steps, distance, calories, heart rate and sleep. |
+| camera | only when you open the scanner. nothing is saved or sent. |
+| usage access | only if you turn on screen time. android shows its own settings page for this. |
 
-The full privacy policy is at https://manaphassan.github.io/Meena-Launcher/privacy-policy/
+the full privacy policy is at https://manaphassan.github.io/Meena-Launcher/privacy-policy/
 
-## 4. What to try
+## 4. what to try
 
-Spend a few minutes on each page in the first days, then just use your phone as normal.
+spend a few minutes on each page in the first days, then just use your phone as normal.
 
-**Today**
-- Does the weather match your area? Tap it for the detail page. Does the sky there match outside (rain, cloud, a clear sky)? Touch it, and tap the temperature to switch units.
-- Add favourites: on the apps page, long-press an app and choose **add to favourites**. Try the tile that holds four small apps, and **pin a shortcut** from a tile's long-press menu (for example a chat). Then try **small tiles** and **colourful tiles** in settings, personalize.
-- Long-press a single app or shortcut tile and choose **make it wide**. Turn on **live tiles** (settings, personalize). Do tiles turn over now and then to show unread counts, who a chat is from, your next event and your next alarm?
-- Are the prayer times right for your zone?
-- Turn on the **scanner** (settings, pages) and scan a few QR codes and barcodes, including a small one. Does it read them? Try tap to focus, pinch to zoom and the light.
-- Open the nearby map. Do the 3 km and 5 km rings, the compass and the qibla line look right?
-- Write a note, edit it and set a reminder. Start lines with `-`, `*` and `x`, then tap a task to tick it.
-- In WhatsApp, open a chat, then menu, more, **add shortcut**. Does Meena ask, and does the chat appear as a favourite tile that opens it?
-- Turn on **screen time** (settings, pages) and allow usage access. Do the totals look close to Android's Digital Wellbeing?
-- Turn on **app widgets** (settings, pages) and add a widget from another app, such as a calendar or music player. Does it show, update and respond to taps? Drag the line under it to change its height. Try removing it.
-- Watch the battery line while charging and unplugged. Do the times seem sensible?
-- Connect Bluetooth earphones. Do they show up, with their battery?
+**today**
+- does the weather match your area? tap it for details. does the sky animation match what's outside? touch it, and tap the temperature to switch units.
+- add favourites: on the apps page, long-press an app and choose **add to favourites**. try the tile that holds four small apps, and **pin a shortcut** from a tile's long-press menu (say, a chat). then try **small tiles** and **colourful tiles** in settings, personalize.
+- long-press a tile and choose **make it wide**. turn on **live tiles** (settings, personalize). do tiles flip now and then to show unread counts, who a chat is from, your next event and next alarm?
+- are prayer times right for your zone?
+- turn on the **scanner** (settings, pages) and scan a few qr codes and barcodes, including a small one. try tap to focus, pinch to zoom and the light.
+- open the nearby map. do the rings, compass and qibla line look right?
+- write a note, edit it and set a reminder. start lines with `-`, `*` and `x`, then tap a task to tick it.
+- in whatsapp, open a chat, then menu, more, **add shortcut**. does meena ask, and does the chat show up as a favourite tile?
+- turn on **screen time** (settings, pages) and allow usage access. do the totals look close to what android's digital wellbeing shows?
+- turn on **app widgets** (settings, pages) and add a widget from another app. does it show, update and respond to taps? drag the line under it to change its height. try removing it.
+- watch the battery line while charging and unplugged. do the times seem about right?
+- connect bluetooth earphones. do they show up with their battery?
 
-**Inbox**
-- Do new alerts and chats appear? Can you open and clear them?
-- Tap an app's alerts to see them all. Reply to a chat from the inbox: does the other person get it?
-- Do pictures in notifications show? Play some music: do play, pause and skip work? Tap the song name: does the now playing page open, and can you jump along the line under it?
+**inbox**
+- do new alerts and chats appear? can you open and clear them?
+- tap an app's alerts to see them all. reply to a chat from the inbox — does the other person get it?
+- do pictures in notifications show? play some music: do play, pause and skip work? tap the song name: does the now playing page open, and can you scrub along the progress bar?
 
-**News**
-- Add a feed you read. Do the pictures load? Is the reader view easy to read?
+**news**
+- add a feed you read. do the pictures load? is the reader view easy to read?
 
-**Money**
-- Do the markets chart and prices load? They are daily prices, so they won't move minute by minute.
-- Add a coin or a currency: settings, pages, markets (or exchange rates), **add ticker**. Does the search find it, and does it show up with a price?
-- Do the kijang emas prices match what your bank shows?
-- If you hold Bursa shares, try the sheet template: see "Bursa stocks" in the README (https://github.com/manaphassan/Meena-Launcher#bursa-stocks). Do your prices come through?
-- Do the exchange rates load? If you use Google Sheets, try linking a sheet.
-- If your bank sends alerts, does spending get picked up correctly? Does it ever pick up something that isn't spending?
+**money**
+- do the markets chart and prices load? they're daily prices, so they won't move minute by minute.
+- add a coin or currency: settings, pages, markets (or exchange rates), **add ticker**. does search find it, and does it show up with a price?
+- do exchange rates load? if you use google sheets, try linking a sheet.
+- if your bank sends alerts, does spending get picked up correctly? does it ever catch something that isn't spending?
 
-**Apps**
-- Search for an app. Use the letter index on the right.
-- Switch between **a to z**, **by category**, **last used** and **a to z filter**.
-- Install and uninstall an app. Does the list update, and do your favourite tiles stay?
+**apps**
+- search for an app. use the letter index on the right.
+- switch between **a to z**, **by category**, **last used** and **a to z filter**.
+- install and uninstall an app. does the list update, and do your favourite tiles stay?
 
-**Everywhere**
-- Pick a wallpaper (settings, personalize, wallpaper). Is text still easy to read? Try a few dim levels.
-- Move today's widgets around (settings, pages, reorder widgets).
-- Swipe down from the top of a page. Does the quick panel open?
-- Open a row in settings. Does its title fly up into the page's big title, and back when you leave? Tapping the song name in the inbox does the same.
-- Turn on **shake to hide** (settings, personalize). Do two firm shakes blur chats, email, notes and money, and does the next shake bring them back?
-- Try **double tap to lock** (settings, about). Does a double tap on an empty spot lock the phone? Does a double tap on a tile or link ever lock it by mistake?
-- Anything slow, stuck, cut off, hard to read or hard to tap?
-- Anything that shows made-up looking numbers? Meena should only ever show real information, or say what it needs.
-- Any words that feel confusing?
+**everywhere**
+- pick a wallpaper (settings, personalize, wallpaper). is text still easy to read? try a few dim levels.
+- move today's widgets around (settings, pages, reorder widgets).
+- swipe down from the top of a page. does the quick panel open?
+- open a row in settings. does its title fly up into the page's big title, and back when you leave?
+- turn on **shake to hide** (settings, personalize). do two firm shakes blur private stuff, and does the next shake bring it back?
+- try **double tap to lock** (settings, about). does a double tap on an empty spot lock the phone? does it ever lock by mistake when you tap a tile or link?
+- anything slow, stuck, cut off, hard to read or hard to tap?
+- anything that shows made-up looking numbers? meena should only show real info, or say what it needs.
+- any words that feel confusing?
 
-## 5. Tell us what you find
+## 5. tell us what you find
 
-- **In the Play Store:** open Meena's page and send private feedback from there (testers can do this during the test), or
-- **By email:** harussani@outlook.my
+we'd love to hear from you, good or bad:
 
-Helpful things to include:
-- What you did, what you expected and what happened instead.
-- Your phone model and Android version (Settings > About phone).
-- A screenshot, if it helps. Please crop out anything personal: messages, names, balances or your location.
+- **in the play store:** open meena's page and send private feedback (testers can do this during the test), or
+- **by email:** harussani@outlook.my
 
-If Meena crashes or freezes, a rough time it happened helps a lot.
+things that help us fix stuff faster:
+- what you did, what you expected and what happened instead.
+- your phone model and android version (settings, about phone).
+- a screenshot if it helps. please crop out anything personal — messages, names, balances or your location.
 
-## 6. Leaving the test
+if meena crashes or freezes, a rough time it happened helps a lot.
 
-When the 14 days are over, you're welcome to keep using Meena. If you'd rather stop, set your old home app back (section 2) and uninstall it. Thank you!
+## 6. leaving the test
+
+once the 14 days are over, you're welcome to keep using meena. if you'd rather stop, set your old home app back (section 2) and uninstall. thanks for being part of this!

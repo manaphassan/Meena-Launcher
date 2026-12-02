@@ -83,9 +83,11 @@ object NewsRssRepository : WidgetSpec<List<NewsArticle>> {
     fun fallbackFor(feedUrl: String): String? =
         if (hostOf(feedUrl)?.removePrefix("www.")?.endsWith("amanz.my") == true) AMANZ_FALLBACK_URL else null
     private const val SUAMISIHAT_FEED_URL = "https://suamisihat.com.my/feed/"
+    private const val TECHCRUNCH_FEED_URL = "https://techcrunch.com/feed/"
+    private const val HACKER_NEWS_FEED_URL = "https://news.ycombinator.com/rss"
 
     /** Used while the user has not picked any feeds. */
-    val DEFAULT_FEEDS = listOf(AMANZ_FEED_URL, SUAMISIHAT_FEED_URL)
+    val DEFAULT_FEEDS = listOf(TECHCRUNCH_FEED_URL, HACKER_NEWS_FEED_URL)
 
     /** The feeds actually fetched for a saved list: the user's own, or the built-in ones when empty. */
     fun effectiveFeeds(saved: List<String>): List<String> = saved.ifEmpty { DEFAULT_FEEDS }
@@ -227,6 +229,12 @@ object NewsRssRepository : WidgetSpec<List<NewsArticle>> {
         feedUrl.contains("malaysiakini", ignoreCase = true) -> "Malaysiakini"
         feedUrl.contains("techcrunch", ignoreCase = true) -> "TechCrunch"
         feedUrl.contains("ycombinator", ignoreCase = true) -> "Hacker News"
+        feedUrl.contains("bbc.co", ignoreCase = true) || feedUrl.contains("bbc.com", ignoreCase = true) -> "BBC"
+        feedUrl.contains("reuters", ignoreCase = true) -> "Reuters"
+        feedUrl.contains("theverge", ignoreCase = true) -> "The Verge"
+        feedUrl.contains("arstechnica", ignoreCase = true) -> "Ars Technica"
+        feedUrl.contains("theguardian", ignoreCase = true) -> "The Guardian"
+        feedUrl.contains("aljazeera", ignoreCase = true) -> "Al Jazeera"
         else -> hostOf(feedUrl)?.removePrefix("www.")?.substringBefore(".") ?: "News"
     }
 
