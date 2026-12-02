@@ -107,12 +107,72 @@ fun BusinessCardPage(
     }
     val qrBitmap = remember(vcard) { generateQrBitmap(vcard) }
     val hasAnyField = name.isNotBlank() || title.isNotBlank() || email.isNotBlank()
+    val useCustomHtml = customHtml.isNotBlank() && hasAnyField
+
+    // For custom HTML: generate QR as base64 data URI
+    val qrBase64 = remember(vcard) {
+        generateQrBitmap(vcard, 300)?.let { bmp ->
+            val stream = java.io.ByteArrayOutputStream()
+            val androidBmp = android.graphics.Bitmap.createBitmap(
+                bmp.width, bmp.height, android.graphics.Bitmap.Config.ARGB_8888
+            )
+            val canvas = android.graphics.Canvas(androidBmp)
+            canvas.drawColor(android.graphics.Color.WHITE)
+            // Copy pixels from ImageBitmap to Android Bitmap
+            val buffer = IntArray(bmp.width * bmp.height)
+            bmp.readPixels(buffer)
+            androidBmp.setPixels(buffer, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+            androidBmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream)
+            "data:image/png;base64," + android.util.Base64.encodeToString(stream.toByteArray(), android.util.Base64.NO_WRAP)
+        } ?: ""
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MeenaBlack)
     ) {
+        if (useCustomHtml) {
+            // Custom HTML card rendered in a WebView
+            val renderedHtml = remember(customHtml, name, title, company, email, phone, website, qrBase64) {
+                customHtml
+                    .replace("{{name}}", name)
+                    .replace("{{title}}", title)
+                    .replace("{{company}}", company)
+                    .replace("{{email}}", email)
+                    .replace("{{phone}}", phone)
+                    .replace("{{website}}", website)
+                    .replace("{{qr}}", qrBase64)
+                    .replace("{{vcard}}", vcard.replace("\n", "\\n"))
+            }
+            Column(modifier = Modifier.fillMaxSize()) {
+                androidx.compose.ui.viewinterop.AndroidView(
+                    factory = { ctx ->
+                        android.webkit.WebView(ctx).apply {
+                            settings.javaScriptEnabled = false
+                            settings.loadWithOverviewMode = true
+                            settings.useWideViewPort = true
+                            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                            loadDataWithBaseURL(null, renderedHtml, "text/html", "UTF-8", null)
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                )
+                // Back button below the WebView
+                Text(
+                    text = stringResource(R.string.action_back),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .metroClickable(onClick = onBack)
+                        .padding(MeenaSpacing.l)
+                )
+            }
+        } else {
+        // Default Metro layout
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -239,6 +299,7 @@ fun BusinessCardPage(
 
             item { Spacer(modifier = Modifier.height(80.dp)) }
         }
+        } // end else (default Metro layout)
     }
 
     androidx.activity.compose.BackHandler(onBack = onBack)

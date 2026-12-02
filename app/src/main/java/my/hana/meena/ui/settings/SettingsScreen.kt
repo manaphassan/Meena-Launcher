@@ -1635,6 +1635,40 @@ private fun SubPageContainer(
                     }
                 }
             }
+            item {
+                Text(
+                    text = stringResource(R.string.settings_card_html),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MeenaTextWhite,
+                    modifier = Modifier.padding(top = my.hana.meena.theme.MeenaSpacing.m)
+                )
+                Text(
+                    text = stringResource(R.string.settings_card_html_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MeenaTextMuted
+                )
+                Spacer(modifier = Modifier.height(my.hana.meena.theme.MeenaSpacing.s))
+                OutlinedTextField(
+                    value = settingsState.cardHtml,
+                    onValueChange = { onUpdate { s -> s.copy(cardHtml = it) } },
+                    label = { Text("html", style = MaterialTheme.typography.labelSmall) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
+                    maxLines = 10,
+                    shape = RoundedCornerShape(0.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = MeenaSurface,
+                        unfocusedContainerColor = MeenaSurface,
+                        focusedTextColor = MeenaTextWhite,
+                        unfocusedTextColor = MeenaTextWhite
+                    )
+                )
+                Text(
+                    text = "variables: {{name}} {{title}} {{company}} {{email}} {{phone}} {{website}} {{qr}}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MeenaTextMuted,
+                    modifier = Modifier.padding(top = my.hana.meena.theme.MeenaSpacing.s)
+                )
+            }
         }
 
         subPageId == "look:wallpaper" -> {
