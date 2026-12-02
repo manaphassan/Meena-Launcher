@@ -374,7 +374,7 @@ object HealthRepository : WidgetSpec<HealthData> {
                 return@withContext AirQualityIndexInfo(stationName = locationName, aqiStatus = "offline")
             }
 
-            val body = response.body?.string() ?: return@withContext AirQualityIndexInfo(stationName = locationName)
+            val body = response.body.string()
             val json = JSONObject(body)
             val current = json.optJSONObject("current") ?: return@withContext AirQualityIndexInfo(stationName = locationName)
 

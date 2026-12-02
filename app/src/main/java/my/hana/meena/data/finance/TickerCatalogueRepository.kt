@@ -66,7 +66,7 @@ object TickerCatalogueRepository {
         }
         try {
             httpClient.newCall(Request.Builder().url(Markets.CATALOGUE_URL).build()).execute().use { response ->
-                val body = if (response.isSuccessful) response.body?.string().orEmpty() else ""
+                val body = if (response.isSuccessful) response.body.string() else ""
                 val fresh = Markets.parseCatalogue(body)
                 if (fresh.isNotEmpty()) {
                     _state.value = State.Ready(fresh)

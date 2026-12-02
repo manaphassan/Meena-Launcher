@@ -125,6 +125,9 @@ object ScreenTimeRepository {
     fun hasAccess(context: Context): Boolean {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
         val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // replacement unsafeCheckOpNoThrow(String, String) requires API 29+ but lint
+            // does not see the version gate; suppress until minSdk is raised
+            @Suppress("DEPRECATION")
             appOps.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName)
         } else {
             @Suppress("DEPRECATION")

@@ -58,19 +58,19 @@ object Markets {
 
     const val CATALOGUE_URL = "https://api.frankfurter.dev/v2/currencies"
 
-    fun url(fromDate: String, codes: List<String> = DEFAULT_TICKERS): String =
-        "https://api.frankfurter.dev/v2/rates?from=$fromDate&base=myr&quotes=" +
+    fun url(fromDate: String, codes: List<String> = DEFAULT_TICKERS, baseCurrency: String = "myr"): String =
+        "https://api.frankfurter.dev/v2/rates?from=$fromDate&base=${baseCurrency.lowercase(Locale.ROOT)}&quotes=" +
             codes.joinToString(",") { it.lowercase(Locale.ROOT) }
 
-    /** Frankfurter's list ([{"iso_code","name","type"}]) without ringgit itself, sorted by code. */
-    fun parseCatalogue(body: String): List<Ticker> {
+    /** Frankfurter's list ([{"iso_code","name","type"}]) without the user's own currency, sorted by code. */
+    fun parseCatalogue(body: String, baseCurrency: String = "MYR"): List<Ticker> {
         val rows = runCatching { json.parseToJsonElement(body).jsonArray }.getOrNull() ?: return emptyList()
         return rows.mapNotNull { row ->
             val obj = row as? JsonObject ?: return@mapNotNull null
             val code = obj["iso_code"]?.jsonPrimitive?.contentOrNull?.uppercase(Locale.ROOT) ?: return@mapNotNull null
             val name = obj["name"]?.jsonPrimitive?.contentOrNull ?: code
             val type = obj["type"]?.jsonPrimitive?.contentOrNull ?: "currency"
-            if (code == "MYR") null else Ticker(code, name, type)
+            if (code == baseCurrency) null else Ticker(code, name, type)
         }.distinctBy { it.code }.sortedBy { it.code }
     }
 

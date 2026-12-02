@@ -283,6 +283,8 @@ object NotificationRepository {
     }
 
     /** Tries to pull an image from the notification extras, scaled down for a thumbnail. */
+    // typed getParcelable/getParcelableArray alternatives require API 33+
+    @Suppress("DEPRECATION")
     private fun extractPicture(extras: android.os.Bundle, context: Context): ImageBitmap? {
         return runCatching {
             // 1. EXTRA_PICTURE (BigPictureStyle — Instagram, gallery shares, etc.)
@@ -305,7 +307,7 @@ object NotificationRepository {
                 val messages = Notification.MessagingStyle.Message.getMessagesFromBundleArray(
                     extras.getParcelableArray(Notification.EXTRA_MESSAGES)
                 )
-                val imageMsg = messages?.lastOrNull { it.dataUri != null && it.dataMimeType?.startsWith("image/") == true }
+                val imageMsg = messages.lastOrNull { it.dataUri != null && it.dataMimeType?.startsWith("image/") == true }
                 if (imageMsg != null) {
                     val stream = context.contentResolver.openInputStream(imageMsg.dataUri!!)
                     val bmp = android.graphics.BitmapFactory.decodeStream(stream)

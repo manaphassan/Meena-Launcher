@@ -105,7 +105,7 @@ object MarketsRepository : WidgetSpec<MarketsData> {
                     handleFailure("couldn't load prices (${response.code}). tap to try again.")
                     return@withLock
                 }
-                val body = response.body?.string().orEmpty()
+                val body = response.body.string()
                 val quotes = Markets.toQuotes(Markets.parse(body), wanted)
                 if (quotes.isEmpty()) {
                     handleFailure("no prices came back. tap to try again.")

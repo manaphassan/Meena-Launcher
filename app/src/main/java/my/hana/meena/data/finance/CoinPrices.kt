@@ -27,9 +27,9 @@ object CoinPrices {
     /** Luno calls bitcoin XBT; Frankfurter calls it BTC. */
     private val ALIASES = mapOf("XBT" to "BTC")
 
-    /** Latest prices, base ringgit, e.g. https://api.frankfurter.dev/v2/rates?base=myr&quotes=xrp,btc */
-    fun latestUrl(codes: Collection<String>): String =
-        "https://api.frankfurter.dev/v2/rates?base=myr&quotes=" +
+    /** Latest prices, e.g. https://api.frankfurter.dev/v2/rates?base=myr&quotes=xrp,btc */
+    fun latestUrl(codes: Collection<String>, baseCurrency: String = "myr"): String =
+        "https://api.frankfurter.dev/v2/rates?base=${baseCurrency.lowercase(Locale.ROOT)}&quotes=" +
             codes.sorted().joinToString(",") { it.lowercase(Locale.ROOT) }
 
     fun priceableCodes(catalogue: List<Ticker>): Set<String> =

@@ -2768,12 +2768,13 @@ private fun FinanceAccountSettings(
                                 text = if (holding.hasCost) stringResource(
                                     R.string.finance_holding_detail,
                                     units,
+                                    settingsState.currencySymbol,
                                     "%.2f".format(holding.averageCost),
                                     "%.2f".format(holding.currentPrice)
                                 ) else stringResource(
                                     R.string.finance_holding_detail_short,
                                     units,
-                                    if (holding.hasPrice) stringResource(R.string.finance_amount, "%.2f".format(holding.currentPrice))
+                                    if (holding.hasPrice) stringResource(R.string.finance_amount, settingsState.currencySymbol, "%.2f".format(holding.currentPrice))
                                     else stringResource(R.string.finance_no_price)
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
@@ -2903,7 +2904,7 @@ private fun FinanceAccountSettings(
                             shares = shares,
                             averageCost = cost,
                             currentPrice = price,
-                            currency = "MYR",
+                            currency = settingsState.currencyCode,
                             groupName = newGroup.trim().ifBlank { "portfolio" }
                         )
                     )

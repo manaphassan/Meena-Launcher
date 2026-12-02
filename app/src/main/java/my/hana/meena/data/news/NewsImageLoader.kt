@@ -88,7 +88,7 @@ object NewsImageLoader {
                     val bytes = try {
                         response.use { r ->
                             val body = r.body
-                            if (!r.isSuccessful || body == null || body.contentLength() > MAX_DOWNLOAD_BYTES) null
+                            if (!r.isSuccessful || body.contentLength() > MAX_DOWNLOAD_BYTES) null
                             else readCapped(body.byteStream())
                         }
                     } catch (_: IOException) {

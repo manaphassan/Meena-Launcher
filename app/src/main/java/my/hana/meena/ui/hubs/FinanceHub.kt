@@ -180,6 +180,7 @@ fun FinanceHub(
                         MarketsSection(
                             state = marketsState,
                             tickers = settings.marketTickers,
+                            currencySymbol = settings.currencySymbol,
                             maxItems = settings.widgetLines,
                             onRefresh = { MarketsRepository.refresh(context, force = true) },
                             onOpenSettings = onOpenSettings
@@ -190,6 +191,7 @@ fun FinanceHub(
                         PortfolioSection(
                             state = financeState,
                             showAmounts = localShowAmounts,
+                            currencySymbol = settings.currencySymbol,
                             onToggleShowAmounts = { localShowAmounts = !localShowAmounts },
                             onDeleteHolding = { holding -> holdingToDelete = holding },
                             onOpenSettings = onOpenSettings,
@@ -207,6 +209,7 @@ fun FinanceHub(
                     "widget-exchange-rates" -> {
                         ExchangeRatesSection(
                             state = exchangeRateState,
+                            currencySymbol = settings.currencySymbol,
                             maxRows = settings.widgetLines,
                             onRefresh = { ExchangeRateRepository.refresh(context, force = true) },
                             onOpenSettings = onOpenSettings
@@ -216,6 +219,7 @@ fun FinanceHub(
                     "widget-spending-summary" -> androidx.compose.foundation.layout.Box(Modifier.sensitive()) {
                         SpendingSection(
                             state = spendingState,
+                            currencySymbol = settings.currencySymbol,
                             transactions = liveTransactions,
                             totalSpentToday = totalSpentToday,
                             monthSummary = monthSummary,
@@ -235,6 +239,7 @@ fun FinanceHub(
     // Spending detail sub-page overlay
     if (isSpendingDetailOpen) {
         SpendingDetailPage(
+            currencySymbol = settings.currencySymbol,
             monthSummary = monthSummary,
             recentMonths = recentMonths,
             transactions = liveTransactions,
@@ -264,6 +269,7 @@ fun FinanceHub(
 private fun PortfolioSection(
     state: WidgetState<my.hana.meena.data.finance.FinanceData>,
     showAmounts: Boolean,
+    currencySymbol: String,
     onToggleShowAmounts: () -> Unit,
     onDeleteHolding: (FinanceHolding) -> Unit,
     onOpenSettings: () -> Unit,
@@ -325,10 +331,10 @@ private fun PortfolioSection(
                     ) {
                         Text(
                             text = when {
-                                !showAmounts -> stringResource(R.string.finance_amount_hidden)
+                                !showAmounts -> stringResource(R.string.finance_amount_hidden, currencySymbol)
                                 // No price yet (sheet not loaded): say so instead of showing rm 0.00.
-                                !totals.anyPriced && data.holdings.isNotEmpty() -> stringResource(R.string.finance_amount, stringResource(R.string.finance_no_price))
-                                else -> stringResource(R.string.finance_amount, "%,.2f".format(totals.value))
+                                !totals.anyPriced && data.holdings.isNotEmpty() -> stringResource(R.string.finance_amount, currencySymbol, stringResource(R.string.finance_no_price))
+                                else -> stringResource(R.string.finance_amount, currencySymbol, "%,.2f".format(totals.value))
                             },
                             style = MaterialTheme.typography.headlineLarge,
                             color = MeenaTextWhite,
@@ -336,7 +342,7 @@ private fun PortfolioSection(
                         )
                         if (totalChange != null && changePct != null) {
                             val changeText = if (showAmounts) {
-                                stringResource(R.string.finance_change, signedRm(totalChange), signedPercent(changePct))
+                                stringResource(R.string.finance_change, signedAmount(totalChange, currencySymbol), signedPercent(changePct))
                             } else {
                                 stringResource(R.string.finance_change, stringResource(R.string.finance_hidden_short), signedPercent(changePct))
                             }
@@ -394,9 +400,9 @@ private fun PortfolioSection(
                                 GroupLabel(
                                     text = groupName,
                                     value = when {
-                                        !showAmounts -> stringResource(R.string.finance_amount_hidden)
+                                        !showAmounts -> stringResource(R.string.finance_amount_hidden, currencySymbol)
                                         !subtotal.anyPriced -> null
-                                        else -> stringResource(R.string.finance_amount, "%,.2f".format(subtotal.value))
+                                        else -> stringResource(R.string.finance_amount, currencySymbol, "%,.2f".format(subtotal.value))
                                     },
                                     first = index == 0
                                 )
@@ -405,6 +411,7 @@ private fun PortfolioSection(
                                 HoldingRow(
                                     holding = holding,
                                     showAmounts = showAmounts,
+                                    currencySymbol = currencySymbol,
                                     onClick = {
                                         // Coins have no quote page to open; a tap loads fresh prices.
                                         if (holding.id in data.coins?.holdingIds.orEmpty()) {
@@ -525,6 +532,7 @@ private fun PortfolioSection(
 @Composable
 private fun ExchangeRatesSection(
     state: WidgetState<my.hana.meena.data.finance.ExchangeRatesData>,
+    currencySymbol: String,
     maxRows: Int,
     onRefresh: () -> Unit,
     onOpenSettings: () -> Unit
@@ -591,7 +599,7 @@ private fun ExchangeRatesSection(
                     val unit = Markets.unitFor(item.rateToBase)
                     RateTableRow(
                         currency = stringResource(R.string.rates_unit, java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(unit), item.currency.lowercase()),
-                        price = stringResource(R.string.finance_amount, "%,.2f".format(java.util.Locale.US, item.rateToBase * unit)),
+                        price = stringResource(R.string.finance_amount, currencySymbol, "%,.2f".format(java.util.Locale.US, item.rateToBase * unit)),
                         change = item.changePercent?.let { signedPercent(it, decimals = 2) } ?: stringResource(R.string.finance_no_price),
                         changeValue = item.changePercent,
                         isHeader = false,
@@ -641,6 +649,7 @@ private fun ExchangeRatesSection(
 @Composable
 private fun SpendingSection(
     state: WidgetState<List<my.hana.meena.data.system.SpendingTransaction>>,
+    currencySymbol: String,
     transactions: List<my.hana.meena.data.system.SpendingTransaction>,
     totalSpentToday: Double,
     monthSummary: my.hana.meena.data.system.SpendingMonth,
@@ -659,7 +668,7 @@ private fun SpendingSection(
             SectionTitle(stringResource(R.string.widget_name_spending), Modifier.weight(1f).alignByBaseline())
             if (totalSpentToday > 0 && state is WidgetState.Ready) {
                 Text(
-                    text = stringResource(R.string.spending_today, "%.2f".format(totalSpentToday)),
+                    text = stringResource(R.string.spending_today, currencySymbol, "%.2f".format(totalSpentToday)),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MeenaTextWhite,
                     modifier = Modifier.alignByBaseline()
@@ -713,7 +722,7 @@ private fun SpendingSection(
                 if (monthSummary.total > 0) {
                     Column(verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)) {
                         Text(
-                            text = stringResource(R.string.spending_month_total, "%.2f".format(monthSummary.total)),
+                            text = stringResource(R.string.spending_month_total, currencySymbol, "%.2f".format(monthSummary.total)),
                             style = MaterialTheme.typography.headlineMedium,
                             color = MeenaTextWhite
                         )
@@ -864,7 +873,7 @@ private fun SpendingSection(
                                 )
                             }
                             Text(
-                                text = stringResource(R.string.spending_amount, "%.2f".format(tx.amount)),
+                                text = stringResource(R.string.spending_amount, currencySymbol, "%.2f".format(tx.amount)),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.error
                             )
@@ -889,6 +898,7 @@ private fun SpendingSection(
 private fun MarketsSection(
     state: WidgetState<MarketsData>,
     tickers: List<String>,
+    currencySymbol: String,
     maxItems: Int,
     onRefresh: () -> Unit,
     onOpenSettings: () -> Unit
@@ -970,8 +980,8 @@ private fun MarketsSection(
                         Text(
                             text = when {
                                 quote == null -> stringResource(R.string.finance_no_price)
-                                perOunce -> stringResource(R.string.markets_price_ounce, Markets.formatPrice(quote.price))
-                                else -> stringResource(R.string.finance_amount, Markets.formatPrice(quote.price))
+                                perOunce -> stringResource(R.string.markets_price_ounce, currencySymbol, Markets.formatPrice(quote.price))
+                                else -> stringResource(R.string.finance_amount, currencySymbol, Markets.formatPrice(quote.price))
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (quote == null) MeenaTextMuted else MeenaTextWhite
@@ -1084,6 +1094,7 @@ private fun RateTableRow(
  */
 @Composable
 private fun SpendingDetailPage(
+    currencySymbol: String,
     monthSummary: my.hana.meena.data.system.SpendingMonth,
     recentMonths: List<my.hana.meena.data.system.SpendingMonth>,
     transactions: List<my.hana.meena.data.system.SpendingTransaction>,
@@ -1130,7 +1141,7 @@ private fun SpendingDetailPage(
                 ) {
                     Column {
                         Text(
-                            text = "rm %.2f".format(monthSummary.total),
+                            text = stringResource(R.string.finance_amount, currencySymbol, "%.2f".format(monthSummary.total)),
                             style = MaterialTheme.typography.displaySmall,
                             color = my.hana.meena.theme.MeenaOnAccent
                         )
@@ -1161,12 +1172,12 @@ private fun SpendingDetailPage(
                 ) {
                     MetricTile(
                         label = stringResource(R.string.spending_avg_daily),
-                        value = "rm %.2f".format(avgDaily),
+                        value = stringResource(R.string.finance_amount, currencySymbol, "%.2f".format(avgDaily)),
                         modifier = Modifier.weight(1f)
                     )
                     MetricTile(
                         label = stringResource(R.string.spending_forecast),
-                        value = "rm %.0f".format(forecast),
+                        value = stringResource(R.string.finance_amount, currencySymbol, "%.0f".format(forecast)),
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -1260,7 +1271,7 @@ private fun SpendingDetailPage(
                                         modifier = Modifier.weight(1f)
                                     )
                                     Text(
-                                        text = "rm %.0f".format(amount),
+                                        text = stringResource(R.string.finance_amount, currencySymbol, "%.0f".format(amount)),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MeenaTextSecondary
                                     )
@@ -1384,7 +1395,7 @@ private fun SpendingDetailPage(
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                text = "rm %.2f".format(amount),
+                                text = stringResource(R.string.finance_amount, currencySymbol, "%.2f".format(amount)),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MeenaTextSecondary
                             )
@@ -1426,7 +1437,7 @@ private fun SpendingDetailPage(
                                 )
                             }
                             Text(
-                                text = "-rm %.2f".format(tx.amount),
+                                text = stringResource(R.string.spending_amount, currencySymbol, "%.2f".format(tx.amount)),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.error
                             )
@@ -1563,6 +1574,7 @@ private fun GroupLabel(text: String, value: String? = null, first: Boolean = tru
 private fun HoldingRow(
     holding: FinanceHolding,
     showAmounts: Boolean,
+    currencySymbol: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -1591,9 +1603,9 @@ private fun HoldingRow(
             val units = java.math.BigDecimal.valueOf(holding.shares).stripTrailingZeros().toPlainString()
             Text(
                 text = when {
-                    !showAmounts && holding.hasCost -> stringResource(R.string.finance_units_hidden)
+                    !showAmounts && holding.hasCost -> stringResource(R.string.finance_units_hidden, currencySymbol)
                     !showAmounts -> stringResource(R.string.finance_units, stringResource(R.string.finance_units_hidden_count))
-                    holding.hasCost -> stringResource(R.string.finance_units_avg, units, "%.2f".format(holding.averageCost))
+                    holding.hasCost -> stringResource(R.string.finance_units_avg, units, currencySymbol, "%.2f".format(holding.averageCost))
                     else -> stringResource(R.string.finance_units, units)
                 },
                 style = MaterialTheme.typography.labelSmall,
@@ -1603,9 +1615,9 @@ private fun HoldingRow(
         Column(modifier = Modifier.alignByBaseline(), horizontalAlignment = Alignment.End) {
             Text(
                 text = when {
-                    !showAmounts -> stringResource(R.string.finance_amount_hidden)
+                    !showAmounts -> stringResource(R.string.finance_amount_hidden, currencySymbol)
                     !holding.hasPrice -> stringResource(R.string.finance_no_price)
-                    else -> stringResource(R.string.finance_amount, "%,.2f".format(holding.currentValue))
+                    else -> stringResource(R.string.finance_amount, currencySymbol, "%,.2f".format(holding.currentValue))
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (holding.hasPrice || !showAmounts) MeenaTextWhite else MeenaTextMuted
@@ -1615,7 +1627,7 @@ private fun HoldingRow(
                 Text(
                     text = stringResource(
                         R.string.finance_change,
-                        if (showAmounts) signedRm(holding.profitLoss) else stringResource(R.string.finance_hidden_short),
+                        if (showAmounts) signedAmount(holding.profitLoss, currencySymbol) else stringResource(R.string.finance_hidden_short),
                         signedPercent(holding.profitLossPercent)
                     ),
                     style = MaterialTheme.typography.labelSmall,
@@ -1637,10 +1649,10 @@ private fun marketName(code: String, catalogue: my.hana.meena.data.finance.Ticke
         ?.tickers?.firstOrNull { it.code == code }?.let { Markets.displayName(it) } ?: code).lowercase()
 }
 
-/** "+rm 1.20" or "-rm 1.20". */
+/** "+rm 1.20" or "-rm 1.20", using the user's currency symbol. */
 @androidx.compose.runtime.Composable
-private fun signedRm(value: Double): String =
-    stringResource(R.string.finance_signed_amount, if (value < 0) "-" else "+", "%.2f".format(kotlin.math.abs(value)))
+private fun signedAmount(value: Double, symbol: String): String =
+    stringResource(R.string.finance_signed_amount, if (value < 0) "-" else "+", symbol, "%.2f".format(kotlin.math.abs(value)))
 
 /**
  * Shown only when coin prices didn't load or some coin has no daily price; the normal case is part

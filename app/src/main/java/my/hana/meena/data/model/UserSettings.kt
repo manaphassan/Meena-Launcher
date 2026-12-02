@@ -98,6 +98,10 @@ data class MeenaUserSettings(
     val shakeToHide: Boolean = true,
     /** Double tap an empty spot on a home page to lock the phone. Needs Android's device admin okay. */
     val doubleTapToLock: Boolean = false,
+    /** ISO currency code for API calls (USD, EUR, MYR, etc). */
+    val currencyCode: String = "MYR",
+    /** Display symbol shown next to amounts (rm, $, \u20ac, \u00a3, etc). */
+    val currencySymbol: String = "rm",
     /** Metals and coins on the markets widget, as Frankfurter codes (XAU, BTC), in the person's order. */
     val marketTickers: List<String> = my.hana.meena.data.finance.Markets.DEFAULT_TICKERS,
     /** Currencies in the exchange rates table, as ISO codes, in the person's order. */

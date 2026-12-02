@@ -184,7 +184,15 @@ private fun ScannerCamera(onNavigateBack: () -> Unit) {
                         }
 
                         val imageAnalysis = ImageAnalysis.Builder()
-                            .setTargetResolution(android.util.Size(1920, 1080))
+                            .setResolutionSelector(
+                                androidx.camera.core.resolutionselector.ResolutionSelector.Builder()
+                                    .setResolutionStrategy(
+                                        androidx.camera.core.resolutionselector.ResolutionStrategy(
+                                            android.util.Size(1920, 1080),
+                                            androidx.camera.core.resolutionselector.ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER
+                                        )
+                                    ).build()
+                            )
                             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                             .build()
 

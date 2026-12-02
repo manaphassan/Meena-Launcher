@@ -330,7 +330,7 @@ object FinanceRepository : WidgetSpec<FinanceData> {
         coinPricing = try {
             val request = Request.Builder().url(CoinPrices.latestUrl(coins.values.toSet())).build()
             httpClient.newCall(request).execute().use { response ->
-                val body = if (response.isSuccessful) response.body?.string().orEmpty() else ""
+                val body = if (response.isSuccessful) response.body.string() else ""
                 val latest = CoinPrices.latest(Markets.parse(body))
                 val result = CoinPrices.summarise(coins, latest)
                 if (result.failed) {
@@ -379,7 +379,7 @@ object FinanceRepository : WidgetSpec<FinanceData> {
                 return
             }
 
-            val csvContent = response.body?.string() ?: ""
+            val csvContent = response.body.string()
             parseCsvSheet(csvContent)
             sheetSyncedAt = System.currentTimeMillis()
 

@@ -176,7 +176,7 @@ object WeatherRepository {
             val response = httpClient.newCall(request).execute()
             if (!response.isSuccessful) return@withContext null
 
-            val bodyString = response.body?.string() ?: return@withContext null
+            val bodyString = response.body.string()
             val root = JSONObject(bodyString)
 
             val currentObj = root.getJSONObject("current")

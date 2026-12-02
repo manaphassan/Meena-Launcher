@@ -100,12 +100,12 @@ object JakimSolatRepository : WidgetSpec<JakimSchedule> {
                 }
             }
 
-            if (!response.isSuccessful || response.body == null) {
+            if (!response.isSuccessful) {
                 _state.value = WidgetState.Error("HTTP Error: ${response.code}")
                 return _state.value
             }
 
-            val jsonString = response.body!!.string()
+            val jsonString = response.body.string()
             val jsonObject = org.json.JSONObject(jsonString)
             
             if (jsonObject.getString("status") != "OK!") {
@@ -232,9 +232,9 @@ object JakimSolatRepository : WidgetSpec<JakimSchedule> {
                         .build()
 
                     val response = client.newCall(request).execute()
-                    if (!response.isSuccessful || response.body == null) return@withContext emptyList()
+                    if (!response.isSuccessful) return@withContext emptyList()
 
-                    val jsonString = response.body!!.string()
+                    val jsonString = response.body.string()
                     val jsonObject = org.json.JSONObject(jsonString)
                     if (jsonObject.getString("status") != "OK!") return@withContext emptyList()
 

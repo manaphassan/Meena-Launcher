@@ -259,7 +259,7 @@ object NewsRssRepository : WidgetSpec<List<NewsArticle>> {
 
             val response = client.newCall(request).execute()
             if (response.isSuccessful) {
-                response.body?.byteStream()?.use { input ->
+                response.body.byteStream().use { input ->
                     items.addAll(parseRssXml(input, sourceName, sourceBadgeColor).map { it.copy(feedUrl = urlStr) })
                 }
                 // A page that isn't a feed (a bot check, a home page) parses to nothing; say so.

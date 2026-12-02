@@ -102,6 +102,9 @@ object DeviceLocationHelper {
         return _locationFlow.value
     }
 
+    // requestSingleUpdate is deprecated but getCurrentLocation requires API 30+;
+    // the API 30+ path already uses getCurrentLocation above, so this only runs on older devices.
+    @Suppress("DEPRECATION")
     fun refreshLocation(context: Context) {
         if (!hasLocationPermission(context)) {
             Log.d(TAG, "Location access not granted yet")

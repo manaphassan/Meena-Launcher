@@ -98,6 +98,7 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
 
     // Allowed banking and payment apps (strictly allowlisted)
     val BANK_ALLOWLIST = mapOf(
+        // Malaysia
         "com.maybank2u.life" to Triple("Maybank MAE", "M", "DuitNow / QR"),
         "com.v2u" to Triple("Maybank2u", "M", "Maybank Debit"),
         "my.com.tngdigital.ewallet" to Triple("TNG eWallet", "T", "TNG eWallet"),
@@ -110,8 +111,29 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
         "com.ambank.ambankmobile" to Triple("AmOnline", "A", "AmOnline"),
         "com.ocbc.mobile" to Triple("OCBC Malaysia", "O", "OCBC Pay"),
         "com.uob.mighty.my" to Triple("UOB TMRW", "U", "UOB TMRW"),
+        // International payment apps
         "com.grabtaxi.passenger" to Triple("GrabPay", "G", "GrabPay"),
-        "com.google.android.apps.walletnfcrel" to Triple("Google Wallet", "W", "Google Pay")
+        "com.google.android.apps.walletnfcrel" to Triple("Google Wallet", "W", "Google Pay"),
+        "com.paypal.android.p2pmobile" to Triple("PayPal", "PP", "PayPal"),
+        "com.squareup.cash" to Triple("Cash App", "CA", "Cash App"),
+        "com.venmo" to Triple("Venmo", "V", "Venmo"),
+        "com.wise.android" to Triple("Wise", "WI", "Wise"),
+        "com.revolut.revolut" to Triple("Revolut", "RV", "Revolut"),
+        // International banks
+        "com.chase.sig.android" to Triple("Chase", "CH", "Chase"),
+        "com.wf.wellsfargomobile" to Triple("Wells Fargo", "WF", "Wells Fargo"),
+        "com.infonow.bofa" to Triple("Bank of America", "BA", "Bank of America"),
+        "com.citi.citimobile" to Triple("Citi", "CI", "Citi"),
+        "com.barclays.android.barclaysmobilebanking" to Triple("Barclays", "BK", "Barclays"),
+        "com.grppl.android.shell.BOS" to Triple("Bank of Scotland", "BS", "Bank of Scotland"),
+        "com.grppl.android.shell.halifax" to Triple("Halifax", "HF", "Halifax"),
+        "com.starlingbank.android" to Triple("Starling", "ST", "Starling"),
+        "com.monzo.android" to Triple("Monzo", "MZ", "Monzo"),
+        "au.com.commbank.netbank" to Triple("CommBank", "CB", "CommBank"),
+        "au.com.nab.mobile" to Triple("NAB", "NB", "NAB"),
+        "com.anz.android.gomoney" to Triple("ANZ", "AZ", "ANZ"),
+        "sg.com.dbs.dbsmbanking" to Triple("DBS", "DB", "DBS"),
+        "com.ocbc.mobile.sg" to Triple("OCBC SG", "OS", "OCBC")
     )
 
     var isOptedIn: Boolean = false
@@ -247,9 +269,10 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
             packageName.equals(pkg, ignoreCase = true)
         }?.value ?: return false
 
-        val regex = Regex("""(?:RM|MYR|\$)\s*([0-9]+(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
+        // Match common currency symbols and codes worldwide
+        val regex = Regex("""(?:RM|MYR|USD|EUR|GBP|SGD|AUD|CAD|JPY|INR|IDR|THB|PHP|KRW|CNY|HKD|TWD|NZD|CHF|SEK|NOK|DKK|AED|SAR|QAR|BRL|ZAR|TRY|PLN|CZK|HUF|RON|BGN|\$|\u00a3|\u20ac|\u00a5|\u20b9|\u20a9|\u20ba|\u20b1)\s*([0-9,]+(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
         val match = regex.find("$title $text") ?: return false
-        val amount = match.groupValues[1].toDoubleOrNull() ?: return false
+        val amount = match.groupValues[1].replace(",", "").toDoubleOrNull() ?: return false
 
         val (bank, bankCode, channel) = matchedBank
 

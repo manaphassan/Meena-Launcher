@@ -113,7 +113,7 @@ object KijangEmasRepository : WidgetSpec<KijangEmasData> {
             // An empty month answers 404 "no records found", which just means no prices yet.
             if (response.code == 404) return emptyList()
             if (!response.isSuccessful) throw IllegalStateException("http ${response.code}")
-            return KijangEmas.parseDays(response.body?.string().orEmpty())
+            return KijangEmas.parseDays(response.body.string())
         }
     }
 

@@ -487,7 +487,7 @@
     <string name="finance_holdings_title">your holdings</string>
     <string name="finance_holdings_intro">add what you own. everything\'s encrypted and stays on your phone.</string>
     <string name="finance_hide_amounts_hint">hide totals and units on your home pages</string>
-    <string name="finance_holding_detail">%1$s units · cost rm %2$s · now rm %3$s</string>
+    <string name="finance_holding_detail">%1$s units · cost %2$s %3$s · now %2$s %4$s</string>
     <string name="finance_holding_detail_short">%1$s units · now %2$s</string>
     <string name="finance_delete_desc">delete</string>
     <string name="finance_holdings_empty">nothing here yet. add your first one below.</string>
@@ -495,8 +495,8 @@
     <string name="finance_add_button">add</string>
     <string name="finance_symbol_label">symbol, like ffb, xrp or hlal</string>
     <string name="finance_units_label">units</string>
-    <string name="finance_cost_label">average cost (rm), optional</string>
-    <string name="finance_price_label">price now (rm), for bursa shares</string>
+    <string name="finance_cost_label">average cost, optional</string>
+    <string name="finance_price_label">price now, for unlisted shares</string>
     <string name="finance_account_label">account, like mplus</string>
     <string name="health_status_ready">health is connected</string>
     <string name="health_status_update">the health app needs an update</string>
@@ -667,15 +667,15 @@
     <!-- money, apps, inbox, weather -->
     <string name="finance_portfolio_setup">add what you own. tap to set up.</string>
     <string name="finance_portfolio_loading">checking your prices</string>
-    <string name="finance_amount">rm %1$s</string>
-    <string name="finance_amount_hidden">rm ·····</string>
+    <string name="finance_amount">%1$s %2$s</string>
+    <string name="finance_amount_hidden">%1$s ·····</string>
     <string name="finance_hidden_short">··.··</string>
     <string name="finance_change">%1$s (%2$s)</string>
-    <string name="finance_signed_amount">%1$srm %2$s</string>
+    <string name="finance_signed_amount">%1$s%2$s %3$s</string>
     <string name="finance_signed_percent">%1$s%%</string>
-    <string name="finance_units_avg">%1$s units · avg rm %2$s</string>
+    <string name="finance_units_avg">%1$s units · avg %2$s %3$s</string>
     <string name="finance_units">%1$s units</string>
-    <string name="finance_units_hidden">··· units · avg rm ··.··</string>
+    <string name="finance_units_hidden">··· units · avg %1$s ··.··</string>
     <string name="finance_units_hidden_count">···</string>
     <string name="finance_watchlist_title">watchlist</string>
     <string name="finance_portfolio_empty">nothing here yet</string>
@@ -684,9 +684,9 @@
     <string name="rates_loading">loading rates</string>
     <string name="rates_empty">no rates right now</string>
     <string name="rates_col_currency">currency</string>
-    <string name="rates_col_ringgit">in ringgit</string>
+    <string name="rates_col_ringgit">price</string>
     <string name="rates_col_change">change</string>
-    <!-- "100 jpy": how many units the ringgit price is for -->
+    <!-- "100 jpy": how many units the price is for -->
     <string name="rates_unit">%1$s %2$s</string>
     <string name="finance_no_price">-</string>
     <string name="finance_show_fewer">show fewer</string>
@@ -718,14 +718,14 @@
     <string name="markets_bitcoin">bitcoin</string>
     <string name="markets_ether">ether</string>
     <string name="markets_silver">silver</string>
-    <string name="markets_price_ounce">rm %1$s an oz</string>
+    <string name="markets_price_ounce">%1$s %2$s an oz</string>
     <string name="markets_chart_description">%1$s over the past year</string>
     <string name="markets_source">%1$s · daily prices</string>
     <string name="markets_source_saved">%1$s · daily prices · saved copy</string>
     <string name="markets_note">a rough guide, not for buying or selling</string>
 
-    <string name="spending_today">rm %1$s today</string>
-    <string name="spending_month_total">rm %1$s this month</string>
+    <string name="spending_today">%1$s %2$s today</string>
+    <string name="spending_month_total">%1$s %2$s this month</string>
     <string name="spending_this_month">this month</string>
     <string name="spending_up_vs_last">%1$s%% more than last month</string>
     <string name="spending_down_vs_last">%1$s%% less than last month</string>
@@ -743,7 +743,7 @@
     <string name="spending_opt_in">tap to track payments from the banking apps meena knows.</string>
     <string name="spending_quiet">all quiet today</string>
     <string name="spending_quiet_hint">payments from your banking apps show up here.</string>
-    <string name="spending_amount">-rm %1$s</string>
+    <string name="spending_amount">-%1$s %2$s</string>
     <string name="apps_no_match">no apps match \"%1$s\"</string>
     <string name="apps_none">no apps yet</string>
     <string name="apps_favourite_remove">remove from favourites</string>
