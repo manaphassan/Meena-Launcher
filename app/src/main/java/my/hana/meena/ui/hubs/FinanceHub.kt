@@ -1189,7 +1189,7 @@ private fun SpendingDetailPage(
                 }
             }
 
-            // Category tiles as a row of accent-tinted squares
+            // Category donut chart + legend
             if (monthSummary.byCategory.isNotEmpty() && monthSummary.total > 0) {
                 item {
                     Text(
@@ -1201,47 +1201,77 @@ private fun SpendingDetailPage(
                 }
                 item {
                     val sorted = monthSummary.byCategory.entries.sortedByDescending { it.value }
-                    val maxCat = sorted.first().value
-                    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                        sorted.chunked(2).forEach { row ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(gap)
-                            ) {
-                                row.forEach { (cat, amount) ->
-                                    val fraction = (amount / maxCat).toFloat().coerceIn(0.1f, 1f)
+                    val chartColors = listOf(
+                        accent,
+                        accent.copy(alpha = 0.7f),
+                        accent.copy(alpha = 0.5f),
+                        accent.copy(alpha = 0.35f),
+                        accent.copy(alpha = 0.22f),
+                        accent.copy(alpha = 0.12f)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.l),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Donut chart
+                        androidx.compose.foundation.Canvas(
+                            modifier = Modifier.height(120.dp).fillMaxWidth(0.35f)
+                        ) {
+                            val strokeW = 24.dp.toPx()
+                            val r = (this.size.minDimension - strokeW) / 2f
+                            val cx = this.size.width / 2f
+                            val cy = this.size.height / 2f
+                            var startAngle = -90f
+                            sorted.forEachIndexed { idx, (_, amount) ->
+                                val sweep = (amount / monthSummary.total).toFloat() * 360f
+                                drawArc(
+                                    color = chartColors.getOrElse(idx) { chartColors.last() },
+                                    startAngle = startAngle,
+                                    sweepAngle = sweep,
+                                    useCenter = false,
+                                    topLeft = androidx.compose.ui.geometry.Offset(cx - r, cy - r),
+                                    size = androidx.compose.ui.geometry.Size(r * 2, r * 2),
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(strokeW)
+                                )
+                                startAngle += sweep
+                            }
+                        }
+                        // Legend
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)
+                        ) {
+                            sorted.forEachIndexed { idx, (cat, amount) ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)
+                                ) {
                                     Box(
                                         modifier = Modifier
-                                            .weight(1f)
-                                            .height(72.dp)
-                                            .background(accent.copy(alpha = 0.15f + fraction * 0.55f))
-                                            .padding(my.hana.meena.theme.MeenaSpacing.m)
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.fillMaxSize(),
-                                            verticalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text(
-                                                text = "rm %.0f".format(amount),
-                                                style = MaterialTheme.typography.titleMedium,
-                                                color = MeenaTextWhite
-                                            )
-                                            Text(
-                                                text = cat,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MeenaTextSecondary
-                                            )
-                                        }
-                                    }
+                                            .height(12.dp)
+                                            .width(12.dp)
+                                            .background(chartColors.getOrElse(idx) { chartColors.last() })
+                                    )
+                                    Text(
+                                        text = cat,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MeenaTextWhite,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = "rm %.0f".format(amount),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MeenaTextSecondary
+                                    )
                                 }
-                                if (row.size < 2) Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }
                 }
             }
 
-            // 6-month trend as accent bars
+            // 6-month trend as canvas line chart with filled area
             val nonZeroMonths = recentMonths.filter { it.total > 0 }
             if (nonZeroMonths.size >= 2) {
                 item {
@@ -1253,49 +1283,75 @@ private fun SpendingDetailPage(
                     )
                 }
                 item {
-                    val maxMonth = nonZeroMonths.maxOf { it.total }
-                    val thisKey = my.hana.meena.data.system.SpendingRepository.thisMonthKey()
-                    Row(
-                        modifier = Modifier.fillMaxWidth().height(96.dp),
-                        horizontalArrangement = Arrangement.spacedBy(gap),
-                        verticalAlignment = Alignment.Bottom
+                    val maxMonth = recentMonths.maxOf { it.total }.coerceAtLeast(1.0)
+                    val months = recentMonths.reversed()
+                    // Line chart with filled area underneath
+                    androidx.compose.foundation.Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(120.dp)
                     ) {
-                        recentMonths.reversed().forEach { month ->
-                            val fraction = if (maxMonth > 0) (month.total / maxMonth).toFloat() else 0f
-                            val isCurrent = month.monthKey == thisKey
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
+                        val w = size.width
+                        val h = size.height
+                        val padding = 8.dp.toPx()
+                        val chartW = w - padding * 2
+                        val chartH = h - padding * 2
+                        val step = if (months.size > 1) chartW / (months.size - 1) else chartW
+
+                        // Build points
+                        val points = months.mapIndexed { idx, month ->
+                            val x = padding + idx * step
+                            val y = padding + chartH * (1f - (month.total / maxMonth).toFloat())
+                            androidx.compose.ui.geometry.Offset(x, y)
+                        }
+
+                        // Filled area under the line
+                        if (points.size >= 2) {
+                            val fillPath = androidx.compose.ui.graphics.Path().apply {
+                                moveTo(points.first().x, padding + chartH)
+                                points.forEach { lineTo(it.x, it.y) }
+                                lineTo(points.last().x, padding + chartH)
+                                close()
+                            }
+                            drawPath(fillPath, accent.copy(alpha = 0.15f))
+
+                            // Line
+                            for (i in 0 until points.size - 1) {
+                                drawLine(
+                                    accent,
+                                    points[i],
+                                    points[i + 1],
+                                    strokeWidth = 2.dp.toPx(),
+                                    cap = androidx.compose.ui.graphics.StrokeCap.Round
+                                )
+                            }
+
+                            // Dots at each point
+                            points.forEach { pt ->
+                                drawCircle(accent, 4.dp.toPx(), pt)
+                            }
+                        }
+                    }
+                    // Month labels below the chart
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        months.forEach { month ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = month.monthKey.takeLast(2),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MeenaTextMuted
+                                )
                                 if (month.total > 0) {
                                     Text(
                                         text = "%.0f".format(month.total),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MeenaTextMuted,
-                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                        color = MeenaTextSecondary
                                     )
                                 }
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .fillMaxHeight(fraction.coerceIn(0.04f, 1f))
-                                        .background(if (isCurrent) accent else accent.copy(alpha = 0.35f))
-                                )
                             }
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = gap),
-                        horizontalArrangement = Arrangement.spacedBy(gap)
-                    ) {
-                        recentMonths.reversed().forEach { month ->
-                            Text(
-                                text = month.monthKey.takeLast(2),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MeenaTextMuted,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                modifier = Modifier.weight(1f)
-                            )
                         }
                     }
                 }
