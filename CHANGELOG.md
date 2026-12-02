@@ -3,6 +3,32 @@
 All notable changes to Meena. Dates are when the work landed on `main`.
 Versions follow `versionName` in `app/build.gradle.kts`.
 
+## 0.5.0 (2 December 2026)
+
+Installs over 0.4.0: same signing key, version code 10.
+
+### New
+- **Spending charts:** category donut chart and 6-month trend line chart, drawn with Compose Canvas. No chart library needed.
+- **Spending inline chart:** mini 6-month bar trend on the money page between the monthly total and category breakdown.
+- **Rain warning:** the briefing says "rain expected today. bring an umbrella" when the forecast has rain, storm or drizzle.
+- **Spending toast:** when a bank notification is tracked, shows "rm 25.40 at grab food tracked" so you know it works.
+- **Flashlight quick action:** wired to the camera torch. 8 quick action options: phone, messages, email, camera, calculator, scanner, flashlight, settings.
+- **Widget reorder on today:** long-press any widget header to show up / down / done buttons. Tap to swap with a neighbour.
+- **Charcoal theme:** sophisticated dark grey between pure black and midnight navy.
+- **Onboarding wizard:** 3-step first-run: pick theme, pick accent, start.
+- **Business card with vCard QR:** fill in your details in settings, meena generates a QR code anyone can scan to save your contact. Custom HTML template support.
+- **Quick action customisation:** pick up to 5 buttons from 8 options in settings.
+- **About page redesigned:** hero section, feature list, privacy promise, github link, open source details.
+
+### Changed
+- Settings group labels upgraded from labelSmall to headlineSmall for proper Metro hierarchy.
+- Notification counts use derivedStateOf to reduce unnecessary recompositions.
+- Data safety form updated for contacts, spending persistence, business card fields.
+
+### Privacy and build
+- No new libraries. Flashlight uses the existing camera2 torch API.
+- 320 unit tests, 0 failed.
+
 ## 0.4.0 (2 December 2026)
 
 Installs over 0.3.0: same signing key, version code 9.

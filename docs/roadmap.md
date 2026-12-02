@@ -4,7 +4,7 @@ Status on 2 December 2026. Plan of record: [`meena-ui-fix-plan.md`](meena-ui-fix
 
 ## Where we are
 
-**Version 0.4.0** (2 December 2026). Built and tested on a TECNO KL8 (Android 14).
+**Version 0.5.0** (2 December 2026). Built and tested on a TECNO KL8 (Android 14).
 **Blocked on:** a personal Google Play developer account (owner; on hold for now, 16 Nov 2026).
 
 **New in 0.4.0:**
@@ -18,9 +18,9 @@ Status on 2 December 2026. Plan of record: [`meena-ui-fix-plan.md`](meena-ui-fix
 - **Wikipedia widget removed** (decision D15).
 - **Wide tile fallback:** tiles that can't fit at requested size degrade to 1 by 1 instead of vanishing.
 
-| Check | Result (2 Dec 2026, 0.4.0) |
+| Check | Result (2 Dec 2026, 0.5.0) |
 |---|---|
-| Unit tests | 313 live, 313 demo, 0 failed |
+| Unit tests | 320 live, 320 demo, 0 failed |
 | UI tests | 24 on the TECNO KL8, 0 failed |
 | Lint | 0 errors, 25 warnings |
 | Release build | Signed with the upload key |

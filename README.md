@@ -4,150 +4,141 @@
 
 <h1 align="center">Meena</h1>
 
-<p align="center">A home screen for Android. Clean, light, open, fast.</p>
+<p align="center">your daily companion launcher. inspired by windows phone.</p>
 
 <p align="center">
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.3-purple.svg?style=flat-square&logo=kotlin" alt="Kotlin 2.3"></a>
   <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/Jetpack_Compose-2026.03-green.svg?style=flat-square&logo=jetpackcompose" alt="Jetpack Compose 2026.03"></a>
-  <a href="https://developer.android.com"><img src="https://img.shields.io/badge/Android-7.0%20(API%2024)%20to%2016%20(API%2036)-blue.svg?style=flat-square&logo=android" alt="Android 7.0 to 16"></a>
-  <img src="https://img.shields.io/badge/version-0.2.5-black.svg?style=flat-square" alt="Version 0.2.5">
+  <a href="https://developer.android.com"><img src="https://img.shields.io/badge/Android-7.0%20to%2016-blue.svg?style=flat-square&logo=android" alt="Android 7.0 to 16"></a>
+  <img src="https://img.shields.io/badge/version-0.5.0-black.svg?style=flat-square" alt="Version 0.5.0">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-black.svg?style=flat-square" alt="Apache 2.0"></a>
 </p>
 
-![Meena feature graphic](store/graphics/feature-graphic-1024x500.png)
-
 <p align="center">
-  <img src="store/screenshots/01-today.png" width="30%" alt="Today page with clock, weather, favourite tiles and forecast">
-  <img src="store/screenshots/03-nearby-map.png" width="30%" alt="Nearby map with 3 km and 5 km rings, compass and qibla line">
-  <img src="store/screenshots/06-apps.png" width="30%" alt="Apps page sorted by category">
+  <a href="https://github.com/manaphassan/Meena-Launcher/releases/latest"><strong>download the apk</strong></a> · <a href="https://manaphassan.github.io/Meena-Launcher/">website</a> · <a href="https://manaphassan.github.io/Meena-Launcher/privacy-policy/">privacy policy</a>
 </p>
 
-Meena is an Android launcher built on its own design language, **Meena UI**: clean, light, open, fast. Big type, plenty of space, flat colour and square corners. No cards, no boxes, no made-up numbers. It is written in Kotlin with Jetpack Compose.
+---
 
-**Status:** 0.2.5 ([download from Releases](https://github.com/manaphassan/Meena-Launcher/releases/latest)). Getting ready for a Google Play closed test; it is not on the Play Store yet. What's next: [roadmap](docs/roadmap.md). What changed: [changelog](CHANGELOG.md).
+## what is meena
 
-- Website: https://manaphassan.github.io/Meena-Launcher/
-- Privacy policy: https://manaphassan.github.io/Meena-Launcher/privacy-policy/
-- Tester guide: https://manaphassan.github.io/Meena-Launcher/tester-guide/ (source: [docs/tester-guide.md](docs/tester-guide.md))
+meena is a free android launcher that turns your phone into a daily companion. no ads, no accounts, no tracking. everything stays on your phone.
+
+**live tiles** show real information: unread counts, the next meeting, what's playing, who messaged you. tiles flip and peek like windows phone, in sizes from small to large.
+
+**a briefing** reads your calendar, weather, steps and spending, then writes you a short story: *"morning. 3 events today. 28 degrees, partly cloudy. standup in 28m."*
+
+**spending tracker** auto-categorises bank notifications (food, transport, shopping) with a donut chart, 6-month trend line, and monthly forecasts. all encrypted on your phone.
+
+**five themes**: dark (pure black), charcoal (dark grey), midnight (deep navy), light, paper (for e-ink). ten accent colours from the original windows phone palette. transparent tiles that show your wallpaper through.
 
 ---
 
-## Five pages
+## features
 
-Swipe sideways through five pages.
-
-| Page | What's on it |
+| page | what's on it |
 |---|---|
-| **today** | Clock, date and hijri date, with place, low and high, wind and next alarm. Weather with an animated icon and forecast. Up to eight favourite tiles, regular or small (four to a row, icon only), in your accent or each app's own colour; a tile can also be an app shortcut, such as a chat with one person (pick one in Meena, or use "add shortcut" in an app like WhatsApp), and one tile can hold four small apps. Your week from the calendar. JAKIM prayer times, with the zone picked from your location. A QR code and barcode scanner that keeps the scans you save. Notes, with tasks you can tick off. Screen time since midnight, with the apps you used most. Widgets from your other apps. A nearby map with 3 km and 5 km rings, compass, qibla line and sun path. Battery with charge speed, time to full and time left. Connected Bluetooth devices with battery. Health Connect steps, distance, calories, heart rate and sleep. |
-| **inbox** | What's playing, with play, pause and skip; tap it for a full now playing page with the album art, a big title and a line to seek along. Chats, email and alerts from your notifications, grouped by app; tap an app to see all its alerts. Reply from the inbox when the app allows it, and see pictures people send. Read on the phone. |
-| **news** | RSS and Atom feeds you choose, with pictures and a reader view. |
-| **money** | **Markets:** a year of gold, silver, bitcoin and ether on one chart (daily prices from Frankfurter); search and add other coins and metals. **Kijang Emas** coin prices from Bank Negara Malaysia. **Exchange rates** in a table with the day's change; add any currency. **Portfolio and watchlist** from your own Google Sheet (`GOOGLEFINANCE`). **Spending** picked up from bank alerts. |
-| **apps** | Every app with search and a letter index. Sort a to z, by category or by last used, or use the a to z filter to see one letter at a time. Icon packs. |
+| **today** | clock, weather, briefing, favourite tiles (unlimited, mixed sizes), prayer times, calendar with sub-page, health, notes, games, people mosaic, screen time, quick actions |
+| **inbox** | now playing with controls, chats, email, alerts from notifications, swipe to dismiss, inline reply |
+| **news** | rss feeds you pick, with pictures and a reader view |
+| **money** | markets chart, exchange rates, portfolio from google sheets, spending tracker with donut chart and trend line |
+| **apps** | search, letter index, sort by name or category, notification badges, icon packs |
 
-Every widget can be shown or hidden, moved to another page, or set to start folded. Today's widgets can be put in any order, and each inbox widget shows up to 12 items.
+### highlights
 
-Settings has four tabs: **personalize** (quick switches, theme, wallpaper, text, icon pack, privacy and backup), **pages**, **connections** and **about**. Also there: **shake to hide** chats, email, alerts, notes and money (personalize), and **double tap to lock** an empty spot (about; off by default; uses Android's device admin with the lock-screen ability only). Swipe down from the top of a page to open the quick panel.
-
-### Bursa stocks
-
-There is no free stock price source Meena may use in a public app, so stock prices come from your own Google Sheet:
-
-1. In Google Sheets, import [`docs/finance-sheet.csv`](docs/finance-sheet.csv) (file, import, upload; tick "convert text to numbers, dates, and formulas"). Edit the rows to your stocks. Codes are Google Finance's, like `KLSE:FFB` or `KLSE:SENHENG`, not the stock number.
-2. Share it so anyone with the link can view.
-3. Paste the link in Meena: settings, connections, money. Add the stocks you own as holdings there (units; cost is optional).
-
----
-
-## Design rules
-
-- **Type and space, not boxes.** Hierarchy comes from size and spacing. No cards, borders or shadows.
-- **Square corners.** No rounded shapes, apart from icons that are circles themselves.
-- **Real or nothing.** Each widget shows real information, or says it needs setup, is loading, is out of date, or failed. It never shows sample numbers.
-- **Lowercase, short, plain.** All text is lowercase and in plain words.
-- **Press feedback** is a slight scale and tilt, not a ripple.
+- **per-contact tiles** — pin your wife's whatsapp chat; see only her messages and photo
+- **people mosaic** — contact photos shuffle every 5 seconds like the windows phone people tile
+- **business card** — fill in your details, meena generates a vcard qr code anyone can scan
+- **custom html card** — paste your own html to design the card your way
+- **widget reorder** — long-press any widget header on today to move it up or down
+- **quick actions** — pick 5 from 8 options (phone, messages, email, camera, calculator, scanner, flashlight, settings)
+- **briefing engine** — birthday detection, rain warning, focus time, evening summary
+- **onboarding wizard** — theme + accent picker on first launch
 
 ---
 
-## Privacy
+## privacy
 
-- No ads, no accounts, no analytics.
-- Notes, saved scans, portfolio, sheet link and keys are encrypted with an Android Keystore key. Backup is off.
-- The scanner reads codes on the phone with ZXing. Camera pictures are never saved or sent.
-- Weather gets your location rounded to about 1 km. The map libraries are bundled in the app.
-- Notification text, pictures, replies, balances and health data stay on the phone.
+- no ads, no accounts, no analytics
+- notes, spending and holdings encrypted with android keystore
+- weather uses approximate location (~1 km), never precise
+- notification text, health data and balances stay on the phone
+- backup is a json file you control
 
-The full list of online services and what each one receives is in the [privacy policy](docs/privacy-policy.md).
-
----
-
-## Tech
-
-- **Language:** Kotlin 2.3
-- **UI:** Jetpack Compose (BOM 2026.03.01) with custom Meena UI tokens
-- **Architecture:** single activity, `StateFlow`, coroutines
-- **Storage:** AndroidX DataStore, with Keystore encryption for secrets
-- **Network:** OkHttp, with a streaming XML parser for feeds
-- **Health:** Health Connect
-- **Scanner:** CameraX with ZXing (Apache 2.0), on the phone only
-- **SDK:** min 24 (Android 7.0), target 36 (Android 16). Release builds are for ARM phones (arm64-v8a, armeabi-v7a)
+full details: [privacy policy](docs/privacy-policy.md)
 
 ---
 
-## Build
+## design language: meena ui
 
-You need Android Studio, JDK 17 and Android SDK 36.
+- **type and space, not boxes.** hierarchy from size and spacing. no cards, borders or shadows.
+- **square corners.** no rounded shapes.
+- **real or nothing.** every widget shows real data, or says it needs setup.
+- **lowercase, short, plain.** all text in plain words.
+- **press feedback** is scale and tilt, not a ripple.
 
-| Flavour | What it is |
-|---|---|
-| `live` | The real app. This is what ships. |
-| `demo` | Installs next to `live` as `my.hana.meena.demo` for side-by-side testing. It has no sample data. |
+authentic windows phone motion: turnstile page transitions, panoramic parallax headers, continuum shared-element animations, live tile flip and peek.
+
+---
+
+## install
+
+download `app-live-release.apk` from [releases](https://github.com/manaphassan/Meena-Launcher/releases/latest) and open it on your phone (android 7.0+, arm). pick meena as your home app when asked.
+
+not on google play yet — coming january 2027.
+
+---
+
+## build from source
+
+android studio, jdk 17, android sdk 36.
 
 ```bash
-# debug build
-./gradlew assembleLiveDebug
-
-# unit tests and lint
-./gradlew testDebugUnitTest lint
-
-# install on a connected phone
-./gradlew installLiveDebug
-
-# release build, signed with the upload key in keystore.properties
-# (first time: node scripts/make-upload-key.js)
-./gradlew bundleLiveRelease
+./gradlew assembleLiveDebug          # debug build
+./gradlew testDebugUnitTest          # 320 unit tests
+./gradlew assembleLiveRelease        # release apk (needs keystore.properties)
 ```
 
-Store assets (icon, feature graphic, listing text) are in [`store/`](store/).
-
-### Install the release APK
-
-Download `meena-0.2.5.apk` from [Releases](https://github.com/manaphassan/Meena-Launcher/releases/latest) and open it on your phone (Android 7.0 or newer, ARM phones; allow installing from your browser when asked). Then pick Meena as your home app when it asks. It installs over 0.2.4 and every earlier 0.x build.
-
-The APK is signed with Meena's upload key. When Meena reaches Google Play, Play signs it with a different key, so you'll need to uninstall this APK before installing from Play.
-
----
-
-## Documents
-
-| Document | What it is |
+| flavour | what it is |
 |---|---|
-| [Roadmap and milestones](docs/roadmap.md) | Where Meena is, what's next, open decisions |
-| [Changelog](CHANGELOG.md) | What each version added |
-| [Development plan](docs/meena-ui-fix-plan.md) | Milestones, phases, decisions D1 to D17, integration notes |
-| [UI plan v2](docs/meena-ui-fix-plan-v2.md) and [UI score](docs/meena-ui-score.md) | The Meena UI rubric and the 9.7 / 10 sign-off |
-| [Privacy policy](docs/privacy-policy.md) | Every online service and what it receives |
-| [Play compliance](docs/play-store-compliance.md) and [rollout guide](docs/play-store-rollout-guide.md) | Data safety answers, permissions, release checklist |
-| [Tester guide](docs/tester-guide.md) and [task test plan](docs/task-test-plan.md) | For closed test testers, and the 5-person task test |
+| `live` | the real app |
+| `demo` | installs alongside as `my.hana.meena.demo` |
 
 ---
 
-## Support
+## tech
 
-- Questions and bug reports: harussani@outlook.my, or open an issue.
-- If Meena is useful to you, you can buy me a coffee at [paypal.me/manaphassan](https://paypal.me/manaphassan). Thank you!
+- **kotlin 2.3** with jetpack compose (bom 2026.03.01)
+- single activity, stateflow, coroutines
+- datastore + keystore encryption for secrets
+- okhttp + streaming xml for feeds
+- health connect for steps, sleep, heart rate
+- camerax + zxing for the qr scanner
+- canvas charts (donut, line) with no chart library
+- min sdk 24, target sdk 36, arm only
 
 ---
 
-## License
+## documents
 
-Apache License 2.0. See [LICENSE](LICENSE).
+| document | what |
+|---|---|
+| [changelog](CHANGELOG.md) | what each version added |
+| [roadmap](docs/roadmap.md) | where meena is, what's next |
+| [play store listing](docs/play-store-listing.md) | store description and screenshot captions |
+| [data safety](docs/play-store-compliance.md) | play console answers |
+| [privacy policy](docs/privacy-policy.md) | every service and what it receives |
+
+---
+
+## support
+
+questions and bugs: harussani@outlook.my, or [open an issue](https://github.com/manaphassan/Meena-Launcher/issues).
+
+if meena is useful to you: [paypal.me/manaphassan](https://paypal.me/manaphassan)
+
+---
+
+## licence
+
+apache licence 2.0. see [LICENSE](LICENSE).
