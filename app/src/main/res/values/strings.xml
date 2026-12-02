@@ -112,8 +112,8 @@
 
     <!-- Milestone 2: Finance -->
     <string name="dialog_reset_portfolio_title">start over</string>
-    <string name="dialog_reset_portfolio_question">delete your saved portfolio and sheet link, then start fresh?</string>
-    <string name="finance_unlock_failed_hint">this phone can\'t open your saved portfolio. tap to start over.</string>
+    <string name="dialog_reset_portfolio_question">delete your saved holdings and sheet link, then start fresh?</string>
+    <string name="finance_unlock_failed_hint">this phone can\'t open your saved holdings. tap to start over.</string>
     <string name="updated_just_now">updated just now</string>
     <string name="clock_low_high">%1$d° to %2$d°</string>
     <string name="clock_wind">wind %1$d km/h</string>
@@ -412,7 +412,7 @@
     <string name="now_playing_position">%1$s of %2$s</string>
     <string name="now_playing_show">show now playing</string>
     <string name="widget_name_news">news feed</string>
-    <string name="widget_name_portfolio">portfolio</string>
+    <string name="widget_name_portfolio">holdings</string>
     <string name="widget_name_rates">rates</string>
     <string name="widget_name_spending">spending</string>
     <string name="settings_status_pair">%1$s · %2$s</string>
@@ -895,9 +895,9 @@
     </plurals>
 
     <!-- App widgets from other apps -->
-    <string name="widget_name_app_widgets">app widgets</string>
-    <string name="app_widgets_empty">put widgets from your other apps here.</string>
-    <string name="app_widgets_add">add a widget</string>
+    <string name="widget_name_app_widgets">app extras</string>
+    <string name="app_widgets_empty">put extras from your other apps here.</string>
+    <string name="app_widgets_add">add an extra</string>
 
     <!-- Games widget -->
     <string name="widget_name_games">games</string>
@@ -917,21 +917,21 @@
     <string name="games_sort_name">name</string>
     <string name="games_show_network_title">network row</string>
     <string name="games_show_network_hint">connection type and ping test</string>
-    <string name="app_widgets_pick_title">pick a widget</string>
-    <string name="app_widgets_none">no app on this phone offers a widget</string>
-    <string name="app_widgets_failed">couldn’t add that widget. try again.</string>
-    <string name="app_widgets_gone">this widget’s app is gone</string>
-    <string name="app_widgets_remove_title">remove widget</string>
+    <string name="app_widgets_pick_title">pick an extra</string>
+    <string name="app_widgets_none">no app on this phone offers extras</string>
+    <string name="app_widgets_failed">couldn\'t add that. try again.</string>
+    <string name="app_widgets_gone">this extra\'s app is gone</string>
+    <string name="app_widgets_remove_title">remove extra</string>
     <string name="app_widgets_remove_question">take %1$s off today?</string>
     <string name="app_widgets_taller">make taller</string>
     <string name="app_widgets_shorter">make shorter</string>
-    <string name="app_widgets_resize_hint">drag the line under a widget up or down to change its height.</string>
+    <string name="app_widgets_resize_hint">drag the line under it up or down to change its height.</string>
 
     <!-- Another app asks to pin something -->
     <string name="pin_shortcut_title">add to favourites</string>
     <string name="pin_shortcut_question">pin %1$s to your favourite tiles?</string>
-    <string name="pin_widget_title">add widget</string>
-    <string name="pin_widget_question">put %1$s in app widgets on today?</string>
+    <string name="pin_widget_title">add extra</string>
+    <string name="pin_widget_question">put %1$s on today?</string>
     <string name="pin_failed">couldn’t add it. try again from the app.</string>
     <string name="pin_added">added to today</string>
 
