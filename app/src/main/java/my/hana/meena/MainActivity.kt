@@ -1019,6 +1019,7 @@ fun MeenaHomeScreen(
                             onOpenWeatherDetail = { isWeatherDetailOpen = true },
                             onOpenNearbyMap = { isNearbyMapOpen = true },
                             onOpenScanner = { isScannerOpen = true },
+                            onToggleFlashlight = { my.hana.meena.data.system.QuickPanelHardwareHelper.toggleTorch(context) },
                             onOpenApps = {
                                 coroutineScope.launch {
                                     val idx = activeHubs.indexOf("apps")

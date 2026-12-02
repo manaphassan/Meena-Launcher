@@ -3,7 +3,7 @@
 **Application:** Meena (`my.hana.meena`)  
 **Target SDK:** 36 (Android 16 / 15)  
 **Track:** Closed Test (Personal Developer Account)  
-**Document Date:** October 2026 (updated 12 November 2026: Gemini brief removed; 13 November 2026: map, news pictures, rain outlook, live tiles, icon packs, Bluetooth battery; 14 November 2026: Data safety rows checked against Play's help page, rain radar link gone, backup and transfer excluded; 15 November 2026: markets prices, double tap to lock through device admin; 18 November 2026: 0.2.0 scanner with camera and ZXing, music controls, quick replies, notification pictures, app shortcuts, wallpaper, screen time with usage access, widgets from other apps)  
+**Document Date:** October 2026 (updated 2 December 2026: contacts for people mosaic, spending persistence with encrypted storage, business card vCard QR, briefing engine, custom HTML card renderer, flashlight quick action)  
 
 ---
 
@@ -51,6 +51,9 @@ Checked against Play's [Data safety help](https://support.google.com/googleplay/
 | App usage (screen time) | Phone only; read from usage access about once a minute while today is on screen, never stored |
 | Installed apps, app-open counts | Phone only |
 | Bluetooth device names and battery | Phone only; widget off by default |
+| Contact photos (READ_CONTACTS) | Phone only; people mosaic widget, off by default. Names and photos stay on device. |
+| Business card fields (name, title, email, etc.) | Phone only; entered by user in settings, encoded as vCard QR on device |
+| Spending transactions (encrypted) | Phone only; parsed from bank notifications, Keystore-encrypted, exportable as JSON by user |
 | Personal identifiers, device IDs | Not collected at all |
 
 **Not user data (no row needed):** news pictures are fetched from the feed sites the user added. Links the user taps ("open on" for news, "open in maps") open in the user's own browser or app, and Meena sends those sites nothing.

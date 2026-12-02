@@ -119,6 +119,7 @@ fun TodayHub(
     onOpenWeatherDetail: () -> Unit = {},
     onOpenNearbyMap: () -> Unit = {},
     onOpenScanner: () -> Unit = {},
+    onToggleFlashlight: () -> Unit = {},
     onOpenApps: () -> Unit = {},
     onTogglePin: (String) -> Unit = {},
     onReorderPin: (Int, Int) -> Unit = { _, _ -> },
@@ -2272,6 +2273,7 @@ fun TodayHub(
                         "camera" to Triple(stringResource(R.string.quick_action_camera), my.hana.meena.ui.components.QuickActionKind.CAMERA, onOpenCamera),
                         "calculator" to Triple(stringResource(R.string.quick_action_calculator), my.hana.meena.ui.components.QuickActionKind.CALCULATOR, onOpenCalculator),
                         "scanner" to Triple(stringResource(R.string.quick_action_scanner), my.hana.meena.ui.components.QuickActionKind.SCANNER, onOpenScanner),
+                        "flashlight" to Triple(stringResource(R.string.quick_action_flashlight), my.hana.meena.ui.components.QuickActionKind.FLASHLIGHT, onToggleFlashlight),
                         "settings" to Triple(stringResource(R.string.quick_action_settings), my.hana.meena.ui.components.QuickActionKind.SETTINGS, onOpenSettings)
                     )
                     val quickActions = settings.quickActionIds.take(5).mapNotNull { allActions[it] }

@@ -1555,7 +1555,7 @@ private fun SubPageContainer(
         }
 
         subPageId == "look:quickactions" -> {
-            val allActionIds = listOf("phone", "messages", "email", "camera", "calculator", "scanner", "settings")
+            val allActionIds = listOf("phone", "messages", "email", "camera", "calculator", "scanner", "flashlight", "settings")
             val actionLabels = mapOf(
                 "phone" to R.string.quick_action_phone,
                 "messages" to R.string.quick_action_messages,
@@ -1563,6 +1563,7 @@ private fun SubPageContainer(
                 "camera" to R.string.quick_action_camera,
                 "calculator" to R.string.quick_action_calculator,
                 "scanner" to R.string.quick_action_scanner,
+                "flashlight" to R.string.quick_action_flashlight,
                 "settings" to R.string.quick_action_settings
             )
             item {
