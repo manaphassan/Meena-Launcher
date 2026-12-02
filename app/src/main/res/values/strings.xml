@@ -56,6 +56,17 @@
     <!-- First Run Setup -->
     <string name="welcome_title">welcome to meena</string>
     <string name="welcome_body">to show your local prayer times, weather, and upcoming calendar agenda, meena needs a couple of quick okays. all your data stays strictly on your phone.\n\nwould you like to allow these?</string>
+    <string name="onboarding_welcome">meena</string>
+    <string name="onboarding_welcome_sub">your daily companion. pick a look to start.</string>
+    <string name="onboarding_pick_theme">theme</string>
+    <string name="onboarding_pick_colour">colour</string>
+    <string name="onboarding_colour_sub">this tints your tiles, links and buttons.</string>
+    <string name="onboarding_ready">ready</string>
+    <string name="onboarding_ready_sub">swipe between pages. hold a tile to move it. everything stays on your phone.</string>
+    <string name="onboarding_start">start</string>
+    <string name="onboarding_next">next</string>
+    <string name="onboarding_back">back</string>
+    <string name="onboarding_skip">skip</string>
 
     <!-- Errors & Toasts -->
     <string name="error_app_not_installed">%1$s isn\'t installed</string>

@@ -97,6 +97,7 @@ import my.hana.meena.ui.hubs.InboxHub
 import my.hana.meena.ui.hubs.NewsHub
 import my.hana.meena.ui.hubs.TodayHub
 import my.hana.meena.ui.components.MetroDialog
+import my.hana.meena.ui.components.OnboardingWizard
 import my.hana.meena.ui.components.metroClickable
 import my.hana.meena.ui.settings.SettingsScreen
 import my.hana.meena.ui.components.turnstile
@@ -1340,17 +1341,20 @@ fun MeenaHomeScreen(
             )
         }
 
-        // First-Time Setup Permissions Popup Dialog (Authentic Metro UI)
+        // First-time onboarding wizard (Metro UI style)
         if (showFirstRunPermissionDialog) {
-            MetroDialog(
-                title = stringResource(R.string.welcome_title),
-                message = stringResource(R.string.welcome_body),
-                confirmText = stringResource(R.string.action_yes),
-                dismissText = stringResource(R.string.action_no),
-                onConfirm = {
+            OnboardingWizard(
+                currentSettings = userSettings,
+                onComplete = { theme, accent ->
                     showFirstRunPermissionDialog = false
                     coroutineScope.launch {
-                        settingsRepository.saveSettings(userSettings.copy(hasCompletedFirstRunSetup = true))
+                        settingsRepository.saveSettings(
+                            userSettings.copy(
+                                hasCompletedFirstRunSetup = true,
+                                baseTheme = theme,
+                                accentHex = accent
+                            )
+                        )
                     }
                     permissionLauncher.launch(
                         arrayOf(
@@ -1360,7 +1364,7 @@ fun MeenaHomeScreen(
                         )
                     )
                 },
-                onDismiss = {
+                onSkip = {
                     showFirstRunPermissionDialog = false
                     coroutineScope.launch {
                         settingsRepository.saveSettings(userSettings.copy(hasCompletedFirstRunSetup = true))
