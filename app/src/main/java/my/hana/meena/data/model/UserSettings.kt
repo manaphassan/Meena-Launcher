@@ -47,6 +47,8 @@ data class MeenaUserSettings(
     val cardWebsite: String = "",
     /** Optional custom HTML template for the card design. */
     val cardHtml: String = "",
+    /** Quick action button IDs shown at the bottom of today. */
+    val quickActionIds: List<String> = listOf("phone", "messages", "email", "camera", "calculator"),
     val iconPack: String = "", // icon pack app id; empty = system icons
     /** Favourite tiles flip to show counts, the next event or alarm. */
     val liveTiles: Boolean = true,

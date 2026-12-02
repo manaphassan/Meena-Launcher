@@ -2257,13 +2257,16 @@ fun TodayHub(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)
                 ) {
-                    val quickActions = listOf(
-                        Triple(stringResource(R.string.quick_action_phone), my.hana.meena.ui.components.QuickActionKind.PHONE, onOpenDialer),
-                        Triple(stringResource(R.string.quick_action_messages), my.hana.meena.ui.components.QuickActionKind.MESSAGES, onOpenMessages),
-                        Triple(stringResource(R.string.quick_action_email), my.hana.meena.ui.components.QuickActionKind.EMAIL, onOpenEmail),
-                        Triple(stringResource(R.string.quick_action_camera), my.hana.meena.ui.components.QuickActionKind.CAMERA, onOpenCamera),
-                        Triple(stringResource(R.string.quick_action_calculator), my.hana.meena.ui.components.QuickActionKind.CALCULATOR, onOpenCalculator)
+                    val allActions = mapOf(
+                        "phone" to Triple(stringResource(R.string.quick_action_phone), my.hana.meena.ui.components.QuickActionKind.PHONE, onOpenDialer),
+                        "messages" to Triple(stringResource(R.string.quick_action_messages), my.hana.meena.ui.components.QuickActionKind.MESSAGES, onOpenMessages),
+                        "email" to Triple(stringResource(R.string.quick_action_email), my.hana.meena.ui.components.QuickActionKind.EMAIL, onOpenEmail),
+                        "camera" to Triple(stringResource(R.string.quick_action_camera), my.hana.meena.ui.components.QuickActionKind.CAMERA, onOpenCamera),
+                        "calculator" to Triple(stringResource(R.string.quick_action_calculator), my.hana.meena.ui.components.QuickActionKind.CALCULATOR, onOpenCalculator),
+                        "scanner" to Triple(stringResource(R.string.quick_action_scanner), my.hana.meena.ui.components.QuickActionKind.SCANNER, onOpenScanner),
+                        "settings" to Triple(stringResource(R.string.quick_action_settings), my.hana.meena.ui.components.QuickActionKind.SETTINGS, onOpenSettings)
                     )
+                    val quickActions = settings.quickActionIds.take(5).mapNotNull { allActions[it] }
                     quickActions.forEachIndexed { qaIndex, (label, kind, action) ->
                         val qaSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                         Box(

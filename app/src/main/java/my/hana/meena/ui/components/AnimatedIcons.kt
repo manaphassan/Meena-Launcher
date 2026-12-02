@@ -45,7 +45,7 @@ private fun DrawScope.p(x: Float, y: Float) = Offset(x * u(), y * u())
 private fun DrawScope.thin() = Stroke(width = (1.6f * u()).coerceIn(1.dp.toPx(), 2.dp.toPx()), cap = StrokeCap.Round, join = StrokeJoin.Round)
 
 /** The quick actions on today. */
-enum class QuickActionKind { PHONE, MESSAGES, EMAIL, CAMERA, CALCULATOR }
+enum class QuickActionKind { PHONE, MESSAGES, EMAIL, CAMERA, CALCULATOR, SCANNER, SETTINGS, FLASHLIGHT }
 
 /**
  * A quick action icon. It settles in when today opens ([index] staggers them) and acts out its
@@ -154,12 +154,60 @@ fun QuickActionIcon(
             QuickActionKind.CALCULATOR -> {
                 drawRect(color, p(5f, 3f), Size(14f * u(), 18f * u()), style = stroke)
                 drawRect(color, p(7.5f, 5.5f), Size(9f * u(), 3.5f * u()), style = stroke)
-                // A digit appears on the display as you press.
                 val typed = 6f * press.coerceIn(0f, 1f)
                 if (typed > 0.1f) drawLine(color, p(15f - typed, 7.25f), p(15f, 7.25f), stroke.width, StrokeCap.Round)
                 for (row in 0 until 3) for (col in 0 until 3) {
                     val k = 1.6f * u()
                     drawRect(color, p(8.2f + col * 3.5f, 11.5f + row * 3f), Size(k, k), style = stroke)
+                }
+            }
+
+            QuickActionKind.SCANNER -> {
+                // QR code frame with corner marks
+                drawRect(color, p(4f, 4f), Size(16f * u(), 16f * u()), style = stroke)
+                val c = 4f * u()
+                drawLine(color, p(4f, 8f), p(4f, 4f), stroke.width, StrokeCap.Round)
+                drawLine(color, p(4f, 4f), p(8f, 4f), stroke.width, StrokeCap.Round)
+                drawLine(color, p(16f, 4f), p(20f, 4f), stroke.width, StrokeCap.Round)
+                drawLine(color, p(20f, 4f), p(20f, 8f), stroke.width, StrokeCap.Round)
+                drawLine(color, p(4f, 16f), p(4f, 20f), stroke.width, StrokeCap.Round)
+                drawLine(color, p(4f, 20f), p(8f, 20f), stroke.width, StrokeCap.Round)
+                drawLine(color, p(16f, 20f), p(20f, 20f), stroke.width, StrokeCap.Round)
+                drawLine(color, p(20f, 16f), p(20f, 20f), stroke.width, StrokeCap.Round)
+                // Scan line
+                val scanY = 12f + 4f * press.coerceIn(-1f, 1f)
+                drawLine(color, p(6f, scanY), p(18f, scanY), stroke.width, StrokeCap.Round)
+            }
+
+            QuickActionKind.SETTINGS -> {
+                // Gear: circle with spokes
+                drawCircle(color, 4f * u(), p(12f, 12f), style = stroke)
+                val spokes = 8
+                for (i in 0 until spokes) {
+                    val angle = (i * 360f / spokes + press * 22f) * (Math.PI / 180.0)
+                    val inner = 5.5f
+                    val outer = 8.5f
+                    drawLine(
+                        color,
+                        p(12f + inner * kotlin.math.cos(angle).toFloat(), 12f + inner * kotlin.math.sin(angle).toFloat()),
+                        p(12f + outer * kotlin.math.cos(angle).toFloat(), 12f + outer * kotlin.math.sin(angle).toFloat()),
+                        stroke.width, StrokeCap.Round
+                    )
+                }
+                drawCircle(color, 8.5f * u(), p(12f, 12f), style = stroke)
+            }
+
+            QuickActionKind.FLASHLIGHT -> {
+                // Torch body
+                drawRect(color, p(9f, 4f), Size(6f * u(), 12f * u()), style = stroke)
+                drawLine(color, p(9f, 10f), p(15f, 10f), stroke.width)
+                // Beam lines
+                val beam = press.coerceIn(0f, 1f) * 3f
+                if (beam > 0.1f) {
+                    val c2 = color.copy(alpha = color.alpha * press.coerceIn(0f, 1f))
+                    drawLine(c2, p(12f, 4f), p(12f, 4f - beam), stroke.width, StrokeCap.Round)
+                    drawLine(c2, p(10f, 4.5f), p(8f, 4.5f - beam), stroke.width, StrokeCap.Round)
+                    drawLine(c2, p(14f, 4.5f), p(16f, 4.5f - beam), stroke.width, StrokeCap.Round)
                 }
             }
         }

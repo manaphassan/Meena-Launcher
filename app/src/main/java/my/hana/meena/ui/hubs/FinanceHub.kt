@@ -731,6 +731,29 @@ private fun SpendingSection(
                     }
                 }
 
+                // Inline 6-month mini trend chart
+                val trendMonths = recentMonths.filter { it.total > 0 }
+                if (trendMonths.size >= 2) {
+                    val trendAccent = MaterialTheme.colorScheme.primary
+                    val trendMax = trendMonths.maxOf { it.total }
+                    val thisKey = my.hana.meena.data.system.SpendingRepository.thisMonthKey()
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(36.dp),
+                        horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        recentMonths.reversed().forEach { month ->
+                            val trendFraction = if (trendMax > 0) (month.total / trendMax).toFloat() else 0f
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(trendFraction.coerceIn(0.04f, 1f))
+                                    .background(if (month.monthKey == thisKey) trendAccent else trendAccent.copy(alpha = 0.3f))
+                            )
+                        }
+                    }
+                }
+
                 // Category breakdown bars
                 if (monthSummary.byCategory.isNotEmpty() && monthSummary.total > 0) {
                     val accent = MaterialTheme.colorScheme.primary

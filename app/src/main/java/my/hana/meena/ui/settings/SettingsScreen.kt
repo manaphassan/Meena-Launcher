@@ -699,6 +699,13 @@ private fun LazyListScope.personalizeTab(settingsState: MeenaUserSettings, onUpd
     }
     item {
         SettingsPivotRow(
+            title = stringResource(R.string.settings_quick_actions),
+            status = stringResource(R.string.settings_quick_actions_status, settingsState.quickActionIds.size),
+            onClick = { open("look:quickactions") }
+        )
+    }
+    item {
+        SettingsPivotRow(
             title = stringResource(R.string.settings_backup_title),
             status = stringResource(R.string.settings_backup_status),
             onClick = { open("look:backup") }
@@ -1545,6 +1552,52 @@ private fun SubPageContainer(
             }
 
 
+        }
+
+        subPageId == "look:quickactions" -> {
+            val allActionIds = listOf("phone", "messages", "email", "camera", "calculator", "scanner", "settings")
+            val actionLabels = mapOf(
+                "phone" to R.string.quick_action_phone,
+                "messages" to R.string.quick_action_messages,
+                "email" to R.string.quick_action_email,
+                "camera" to R.string.quick_action_camera,
+                "calculator" to R.string.quick_action_calculator,
+                "scanner" to R.string.quick_action_scanner,
+                "settings" to R.string.quick_action_settings
+            )
+            item {
+                MetroSubPageHeader(
+                    parentTitle = stringResource(R.string.settings_tab_personalize),
+                    pageTitle = stringResource(R.string.settings_quick_actions),
+                    onBack = onBack
+                )
+            }
+            item {
+                Text(
+                    text = stringResource(R.string.settings_quick_actions_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MeenaTextMuted
+                )
+            }
+            allActionIds.forEach { actionId ->
+                item(key = "qa-$actionId") {
+                    val isSelected = actionId in settingsState.quickActionIds
+                    SettingToggleRow(
+                        title = stringResource(actionLabels[actionId] ?: R.string.quick_action_phone),
+                        checked = isSelected,
+                        onCheckedChange = {
+                            val updated = if (isSelected) {
+                                settingsState.quickActionIds - actionId
+                            } else if (settingsState.quickActionIds.size < 5) {
+                                settingsState.quickActionIds + actionId
+                            } else {
+                                settingsState.quickActionIds
+                            }
+                            onUpdate { it.copy(quickActionIds = updated) }
+                        }
+                    )
+                }
+            }
         }
 
         subPageId == "look:card" -> {
