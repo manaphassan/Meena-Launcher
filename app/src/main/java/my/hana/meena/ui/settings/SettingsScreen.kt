@@ -338,6 +338,7 @@ fun normalizeSettingsTab(tab: String): String = when (tab) {
 /** Name shown for a base theme id. */
 internal fun themeLabelRes(baseTheme: String): Int = when (baseTheme) {
     "midnight" -> R.string.theme_midnight
+    "charcoal" -> R.string.theme_charcoal
     "light" -> R.string.theme_light
     "paper" -> R.string.theme_paper
     else -> R.string.theme_dark
@@ -1464,6 +1465,7 @@ private fun SubPageContainer(
                     title = stringResource(R.string.theme_background_title),
                     options = listOf(
                         "dark" to stringResource(R.string.theme_dark),
+                        "charcoal" to stringResource(R.string.theme_charcoal),
                         "midnight" to stringResource(R.string.theme_midnight),
                         "light" to stringResource(R.string.theme_light),
                         "paper" to stringResource(R.string.theme_paper)

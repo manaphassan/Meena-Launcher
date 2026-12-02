@@ -5,6 +5,7 @@ import my.hana.meena.data.finance.unheldWatchlist
 import my.hana.meena.data.finance.PricePoint
 import my.hana.meena.data.model.MeenaUserSettings
 import my.hana.meena.data.model.WidgetConfig
+import my.hana.meena.theme.MeenaCharcoalPalette
 import my.hana.meena.theme.MeenaDarkPalette
 import my.hana.meena.theme.MeenaLightPalette
 import my.hana.meena.theme.MeenaMidnightPalette
@@ -113,7 +114,7 @@ class MarketsAndLockTest {
 
     @Test
     fun chartColours_readOnEveryPage() {
-        for (palette in listOf(MeenaDarkPalette, MeenaMidnightPalette, MeenaLightPalette, MeenaPaperPalette)) {
+        for (palette in listOf(MeenaDarkPalette, MeenaCharcoalPalette, MeenaMidnightPalette, MeenaLightPalette, MeenaPaperPalette)) {
             val colours = chartSeriesColours(palette)
             assertTrue(colours.size >= Markets.MAX_MARKET_TICKERS)
             for (colour in colours) for (page in pageColours(palette)) {

@@ -413,6 +413,7 @@
     <string name="theme_background_title">background</string>
     <string name="theme_dark">dark</string>
     <string name="theme_midnight">midnight</string>
+    <string name="theme_charcoal">charcoal</string>
     <string name="theme_light">light</string>
     <string name="theme_paper">paper</string>
     <string name="theme_paper_mono">black and white</string>
