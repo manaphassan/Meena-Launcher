@@ -1074,6 +1074,18 @@ fun MeenaHomeScreen(
                                         settingsRepository.saveSettings(userSettings.copy(widgetConfigs = currentMap))
                                     }
                                 }
+                            },
+                            onSwapWidgets = { idA, idB ->
+                                coroutineScope.launch {
+                                    val currentMap = userSettings.widgetConfigs.toMutableMap()
+                                    val a = currentMap[idA]
+                                    val b = currentMap[idB]
+                                    if (a != null && b != null) {
+                                        currentMap[idA] = a.copy(position = b.position)
+                                        currentMap[idB] = b.copy(position = a.position)
+                                        settingsRepository.saveSettings(userSettings.copy(widgetConfigs = currentMap))
+                                    }
+                                }
                             }
                         )
                         "inbox" -> InboxHub(

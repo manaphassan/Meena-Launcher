@@ -129,7 +129,8 @@ fun TodayHub(
     onAddAppWidget: (android.appwidget.AppWidgetProviderInfo) -> Unit = {},
     onRemoveAppWidget: (Int) -> Unit = {},
     onResizeAppWidget: (Int, Int) -> Unit = { _, _ -> },
-    onToggleWidgetCollapse: (String, Boolean) -> Unit = { _, _ -> }
+    onToggleWidgetCollapse: (String, Boolean) -> Unit = { _, _ -> },
+    onSwapWidgets: (String, String) -> Unit = { _, _ -> }
 ) {
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
@@ -287,6 +288,10 @@ fun TodayHub(
 
         items(todayWidgets.size, key = { todayWidgets[it].key }) { index ->
             val widgetId = todayWidgets[index].key
+            val canMoveUp = index > 0
+            val canMoveDown = index < todayWidgets.size - 1
+            val moveUp: (() -> Unit)? = if (canMoveUp) {{ onSwapWidgets(widgetId, todayWidgets[index - 1].key) }} else null
+            val moveDown: (() -> Unit)? = if (canMoveDown) {{ onSwapWidgets(widgetId, todayWidgets[index + 1].key) }} else null
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -556,6 +561,8 @@ fun TodayHub(
                         title = stringResource(R.string.forecast_title),
                         isCollapsed = settings.widgetConfigs[widgetId]?.isCollapsed ?: false,
                         onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) },
+                        onMoveUp = moveUp,
+                        onMoveDown = moveDown,
                         collapsedSummary = {
                             if (tomorrow != null) {
                                 Text(
@@ -801,7 +808,9 @@ fun TodayHub(
                     CollapsibleWidget(
                         title = stringResource(R.string.widget_frequent_apps_title),
                         isCollapsed = settings.widgetConfigs[widgetId]?.isCollapsed ?: false,
-                        onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) }
+                        onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) },
+                        onMoveUp = moveUp,
+                        onMoveDown = moveDown
                     ) {
                         my.hana.meena.ui.components.FrequentAppTiles(
                             packageNames = frequentApps,
@@ -815,7 +824,9 @@ fun TodayHub(
                     CollapsibleWidget(
                         title = stringResource(R.string.widget_devices_title),
                         isCollapsed = settings.widgetConfigs[widgetId]?.isCollapsed ?: false,
-                        onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) }
+                        onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) },
+                        onMoveUp = moveUp,
+                        onMoveDown = moveDown
                     ) {
                         when (val state = bluetoothState) {
                             is WidgetState.NeedsSetup -> Text(
@@ -952,6 +963,8 @@ fun TodayHub(
                         title = stringResource(R.string.widget_name_scanner),
                         isCollapsed = settings.widgetConfigs[widgetId]?.isCollapsed ?: false,
                         onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) },
+                        onMoveUp = moveUp,
+                        onMoveDown = moveDown,
                         collapsedSummary = {
                             Text(
                                 text = if (scanHistory.isEmpty()) stringResource(R.string.scanner_empty_short) else pluralStringResource(R.plurals.scanner_count, scanHistory.size, scanHistory.size),
@@ -1083,6 +1096,8 @@ fun TodayHub(
                         title = stringResource(R.string.solat_title),
                         isCollapsed = solatConfig?.isCollapsed ?: false,
                         onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) },
+                        onMoveUp = moveUp,
+                        onMoveDown = moveDown,
                         collapsedSummary = {
                             val nextPrayer = remember(currentTime, jakimSchedule) {
                                 my.hana.meena.data.system.NextUpCalculator.compute(System.currentTimeMillis(), emptyList(), jakimSchedule.slots)
@@ -1138,6 +1153,8 @@ fun TodayHub(
                         title = stringResource(R.string.widget_name_calendar),
                         isCollapsed = settings.widgetConfigs[widgetId]?.isCollapsed ?: false,
                         onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) },
+                        onMoveUp = moveUp,
+                        onMoveDown = moveDown,
                         collapsedSummary = {
                             Text(
                                 text = when {
@@ -1253,6 +1270,8 @@ fun TodayHub(
                         title = stringResource(R.string.widget_name_notes),
                         isCollapsed = settings.widgetConfigs[widgetId]?.isCollapsed ?: false,
                         onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) },
+                        onMoveUp = moveUp,
+                        onMoveDown = moveDown,
                         collapsedSummary = {
                             Text(
                                 text = if (quickNotes.isEmpty()) stringResource(R.string.notes_empty_short) else pluralStringResource(R.plurals.notes_count, quickNotes.size, quickNotes.size),
@@ -1427,6 +1446,8 @@ fun TodayHub(
                         title = stringResource(R.string.settings_health_title),
                         isCollapsed = settings.widgetConfigs[widgetId]?.isCollapsed ?: false,
                         onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) },
+                        onMoveUp = moveUp,
+                        onMoveDown = moveDown,
                         collapsedSummary = {
                             Text(
                                 text = when (healthState) {
@@ -1546,7 +1567,9 @@ fun TodayHub(
                     CollapsibleWidget(
                         title = stringResource(R.string.widget_name_screen_time),
                         isCollapsed = settings.widgetConfigs[widgetId]?.isCollapsed ?: false,
-                        onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) }
+                        onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) },
+                        onMoveUp = moveUp,
+                        onMoveDown = moveDown
                     ) {
                         val stContext = androidx.compose.ui.platform.LocalContext.current
                         // Checked again each time Meena comes back, e.g. from Android's usage access page.
@@ -1656,7 +1679,9 @@ fun TodayHub(
                     CollapsibleWidget(
                         title = stringResource(R.string.widget_name_app_widgets),
                         isCollapsed = settings.widgetConfigs[widgetId]?.isCollapsed ?: false,
-                        onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) }
+                        onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) },
+                        onMoveUp = moveUp,
+                        onMoveDown = moveDown
                     ) {
                         val awContext = androidx.compose.ui.platform.LocalContext.current
                         val density = androidx.compose.ui.platform.LocalDensity.current.density
@@ -1830,6 +1855,8 @@ fun TodayHub(
                         title = stringResource(R.string.widget_name_phone),
                         isCollapsed = settings.widgetConfigs[widgetId]?.isCollapsed ?: false,
                         onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) },
+                        onMoveUp = moveUp,
+                        onMoveDown = moveDown,
                         collapsedSummary = {
                             val unknown = stringResource(R.string.phone_unknown)
                             val batteryPart = telemetry.batteryPercent?.let { stringResource(R.string.phone_summary_battery, it) }
@@ -1952,7 +1979,9 @@ fun TodayHub(
                     CollapsibleWidget(
                         title = stringResource(R.string.widget_name_games),
                         isCollapsed = settings.widgetConfigs[widgetId]?.isCollapsed ?: false,
-                        onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) }
+                        onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) },
+                        onMoveUp = moveUp,
+                        onMoveDown = moveDown
                     ) {
                         val gCtx = LocalContext.current
                         var gamesAccess by remember { mutableStateOf(my.hana.meena.data.system.ScreenTimeRepository.hasAccess(gCtx)) }
@@ -2179,7 +2208,9 @@ fun TodayHub(
                     CollapsibleWidget(
                         title = stringResource(R.string.widget_name_people),
                         isCollapsed = settings.widgetConfigs[widgetId]?.isCollapsed ?: false,
-                        onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) }
+                        onToggleCollapse = { onToggleWidgetCollapse(widgetId, it) },
+                        onMoveUp = moveUp,
+                        onMoveDown = moveDown
                     ) {
                         if (!hasContactPermission) {
                             Text(
