@@ -23,6 +23,8 @@ object BriefingEngine {
         /** Current temperature in Celsius, or null when weather hasn't loaded. */
         tempC: Double? = null,
         weatherCondition: String? = null,
+        /** True when rain or thunderstorm is in today's forecast. */
+        rainExpected: Boolean = false,
         /** Today's calendar events, sorted by start time. */
         events: List<DeviceCalendarEvent> = emptyList(),
         /** Unread notification count across all apps. */
@@ -76,6 +78,9 @@ object BriefingEngine {
         if (line1Parts.isNotEmpty()) {
             val prefix = if (greeting != null) "$greeting. " else ""
             lines += prefix + line1Parts.joinToString(". ") + "."
+        }
+        if (rainExpected && hour in 5..18) {
+            lines += "rain expected today. bring an umbrella."
         }
 
         // Line 2: next event or health progress

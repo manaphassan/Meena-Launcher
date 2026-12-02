@@ -55,12 +55,20 @@ class MeenaNotificationListenerService : NotificationListenerService() {
                 val text = extras.getCharSequence("android.text")?.toString() ?: ""
 
                 if (title.isNotBlank() || text.isNotBlank()) {
-                    SpendingRepository.parseAndRecordFromNotification(
+                    val recorded = SpendingRepository.parseAndRecordFromNotification(
                         context = applicationContext,
                         packageName = packageName,
                         title = title,
                         text = text
                     )
+                    if (recorded) {
+                        val latest = (SpendingRepository.state.value as? my.hana.meena.ui.widgets.WidgetState.Ready)?.data?.firstOrNull()
+                        if (latest != null) {
+                            my.hana.meena.ui.components.MetroMessage.show(
+                                "rm %.2f at ${latest.merchant.lowercase()} tracked".format(latest.amount)
+                            )
+                        }
+                    }
                 }
             }
         } catch (e: Exception) {

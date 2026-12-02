@@ -505,10 +505,18 @@ fun TodayHub(
                         val birthdayEvents = allEvents.filter {
                             it.isAllDay && it.title.contains("birthday", ignoreCase = true)
                         }
+                        // Rain detection: check if any forecast condition mentions rain/storm
+                        val rainExpected = weatherData?.daily?.any { day ->
+                            day.condition?.contains("rain", ignoreCase = true) == true ||
+                            day.condition?.contains("storm", ignoreCase = true) == true ||
+                            day.condition?.contains("drizzle", ignoreCase = true) == true ||
+                            day.condition?.contains("shower", ignoreCase = true) == true
+                        } == true
                         my.hana.meena.data.system.BriefingEngine.build(
                             nowMillis = System.currentTimeMillis(),
                             tempC = weatherData?.current?.temperature?.toDouble(),
                             weatherCondition = weatherData?.current?.condition,
+                            rainExpected = rainExpected,
                             events = calEvents,
                             unreadCount = notifs.size,
                             steps = fitTelemetry.stepsToday.takeIf { it > 0 },
