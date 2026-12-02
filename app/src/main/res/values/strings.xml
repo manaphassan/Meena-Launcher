@@ -487,6 +487,8 @@
     <string name="finance_holdings_title">your holdings</string>
     <string name="finance_holdings_intro">add what you own. everything\'s encrypted and stays on your phone.</string>
     <string name="finance_hide_amounts_hint">hide totals and units on your home pages</string>
+        <string name="finance_currency_title">your currency</string>
+        <string name="finance_currency_hint">symbol shown next to amounts and used for prices</string>
     <string name="finance_holding_detail">%1$s units · cost %2$s %3$s · now %2$s %4$s</string>
     <string name="finance_holding_detail_short">%1$s units · now %2$s</string>
     <string name="finance_delete_desc">delete</string>
@@ -684,7 +686,7 @@
     <string name="rates_loading">loading rates</string>
     <string name="rates_empty">no rates right now</string>
     <string name="rates_col_currency">currency</string>
-    <string name="rates_col_ringgit">price</string>
+    <string name="rates_col_ringgit">in %1$s</string>
     <string name="rates_col_change">change</string>
     <!-- "100 jpy": how many units the price is for -->
     <string name="rates_unit">%1$s %2$s</string>

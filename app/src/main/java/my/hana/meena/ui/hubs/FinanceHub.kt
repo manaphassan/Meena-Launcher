@@ -590,7 +590,7 @@ private fun ExchangeRatesSection(
                 val shown = if (expanded) data.rates else data.rates.take(maxRows)
                 RateTableRow(
                     currency = stringResource(R.string.rates_col_currency),
-                    price = stringResource(R.string.rates_col_ringgit),
+                    price = stringResource(R.string.rates_col_ringgit, currencySymbol),
                     change = stringResource(R.string.rates_col_change),
                     changeValue = null,
                     isHeader = true

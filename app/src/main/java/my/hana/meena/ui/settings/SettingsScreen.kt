@@ -2724,6 +2724,37 @@ private fun FinanceAccountSettings(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m)) {
+        // 0. Currency
+        Text(
+            text = stringResource(R.string.finance_currency_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = stringResource(R.string.finance_currency_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MeenaTextMuted
+        )
+        val currencyOptions = listOf(
+            "MYR" to "rm", "USD" to "$", "EUR" to "\u20ac", "GBP" to "\u00a3",
+            "SGD" to "s$", "AUD" to "a$", "CAD" to "c$", "JPY" to "\u00a5",
+            "INR" to "\u20b9", "IDR" to "rp", "THB" to "\u0e3f", "PHP" to "\u20b1",
+            "KRW" to "\u20a9", "CNY" to "\u00a5", "HKD" to "hk$", "TWD" to "nt$",
+            "NZD" to "nz$", "CHF" to "chf", "SEK" to "kr", "NOK" to "kr",
+            "DKK" to "kr", "AED" to "aed", "SAR" to "sar", "QAR" to "qar",
+            "BRL" to "r$", "ZAR" to "r", "TRY" to "\u20ba", "PLN" to "z\u0142"
+        )
+        val currentCode = settingsState.currencyCode
+        SettingSegmentedRow(
+            title = stringResource(R.string.finance_currency_title),
+            options = currencyOptions.map { (code, sym) -> code to "$sym ($code)".lowercase() },
+            selectedKey = currentCode,
+            onSelectKey = { code ->
+                val sym = currencyOptions.firstOrNull { it.first == code }?.second ?: code.lowercase()
+                onUpdate { it.copy(currencyCode = code, currencySymbol = sym) }
+            }
+        )
+
         // 1. Local Portfolio Holdings
         Text(
             text = stringResource(R.string.finance_holdings_title),

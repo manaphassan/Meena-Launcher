@@ -65,7 +65,7 @@ class MeenaNotificationListenerService : NotificationListenerService() {
                         val latest = (SpendingRepository.state.value as? my.hana.meena.ui.widgets.WidgetState.Ready)?.data?.firstOrNull()
                         if (latest != null) {
                             my.hana.meena.ui.components.MetroMessage.show(
-                                "rm %.2f at ${latest.merchant.lowercase()} tracked".format(latest.amount)
+                                "${latest.amount.let { "%.2f".format(it) }} at ${latest.merchant.lowercase()} tracked"
                             )
                         }
                     }
