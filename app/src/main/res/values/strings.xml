@@ -69,7 +69,7 @@
     <string name="card_phone">phone</string>
     <string name="card_website">website</string>
     <string name="card_scan_to_save">scan to save contact</string>
-    <string name="card_qr_description">vcard qr code</string>
+    <string name="card_qr_description">contact qr code</string>
     <string name="card_empty">no card yet</string>
     <string name="card_empty_hint">add your details in settings to make your digital card.</string>
     <string name="settings_card_title">business card</string>
@@ -79,8 +79,8 @@
     <string name="settings_card_email">email</string>
     <string name="settings_card_phone">phone</string>
     <string name="settings_card_website">website</string>
-    <string name="settings_card_html">custom html theme</string>
-    <string name="settings_card_html_hint">paste html to customise the card look</string>
+    <string name="settings_card_html">custom card look</string>
+    <string name="settings_card_html_hint">paste code to change how the card looks</string>
 
     <!-- Errors & Toasts -->
     <string name="error_app_not_installed">%1$s isn\'t installed</string>
@@ -170,7 +170,7 @@
     <string name="settings_notifications_title">notifications</string>
     <string name="settings_notifications_on">alerts, chats and spending are on</string>
     <string name="settings_health_title">health</string>
-    <string name="settings_health_status">steps, sleep and heart from health connect</string>
+    <string name="settings_health_status">steps, sleep and heart rate</string>
     <string name="settings_money_title">money</string>
     <string name="settings_money_status">portfolio, sheet link and rates</string>
     <string name="settings_news_title">news feeds</string>
@@ -253,7 +253,7 @@
     <string name="news_feeds_add">add</string>
     <string name="news_feeds_add_named">add %1$s</string>
     <string name="news_feeds_suggested">suggested</string>
-    <string name="news_feeds_https_only">use an address that starts with https://</string>
+    <string name="news_feeds_https_only">use a secure web address (starts with https://)</string>
     <string name="news_feeds_already_added">that feed is already on your list</string>
     <string name="news_feeds_link_status">pick where your news comes from</string>
     <string name="calendar_week_short">wk</string>
@@ -344,20 +344,20 @@
     <string name="finance_source_local">prices you entered</string>
     <string name="finance_needs_prices">no prices yet. add a price to your holdings in settings, connections, money.</string>
     <string name="finance_coins_loading">loading coin prices</string>
-    <string name="finance_coins_source">coins %1$s via frankfurter</string>
-    <string name="finance_coins_saved">coins %1$s · couldn\'t update. tap to try again.</string>
+    <string name="finance_coins_source">coins %1$s</string>
+    <string name="finance_coins_saved">coins %1$s · couldn\'t refresh. tap to try again.</string>
     <string name="finance_coins_failed">couldn\'t load coin prices, so they may be old. tap to try again.</string>
     <string name="finance_coins_missing">no daily price for %1$s</string>
-    <string name="rates_source_live">%1$s · daily rates via frankfurter</string>
-    <string name="rates_source_saved">%1$s · daily rates via frankfurter · saved copy</string>
+    <string name="rates_source_live">%1$s · daily rates</string>
+    <string name="rates_source_saved">%1$s · daily rates · saved copy</string>
     <string name="finance_delay_notice">prices from google sheets can be up to 20 minutes late</string>
     <string name="finance_hide_amounts">hide amounts</string>
 
     <!-- Milestone 3: Health Connect & Air Quality -->
-    <string name="health_connect_notice">your health stats, straight from health connect on your phone.</string>
-    <string name="health_manage_permissions">manage health connect access</string>
-    <string name="health_install_app">get health connect from play store</string>
-    <string name="health_open_companion">open companion app</string>
+    <string name="health_connect_notice">your health stats, straight from your phone.</string>
+    <string name="health_manage_permissions">manage health access</string>
+    <string name="health_install_app">get the health app from play store</string>
+    <string name="health_open_companion">open your fitness app</string>
     <string name="health_step_goal_title">step goal</string>
     <string name="health_companion_title">companion app</string>
 
@@ -382,7 +382,7 @@
     <string name="news_open_failed">couldn\'t open the link. try again?</string>
 
     <!-- About -->
-    <string name="about_version">version %1$s · my.hana.meena</string>
+    <string name="about_version">version %1$s</string>
     <string name="about_made_by">made by manaphassan</string>
     <string name="about_visit_card">visit digital card</string>
     <string name="about_github">source code</string>
@@ -433,7 +433,7 @@
     <string name="temp_celsius">celsius</string>
     <string name="temp_fahrenheit">fahrenheit</string>
     <string name="notif_open_settings">open notification settings</string>
-    <string name="health_open_settings">open health connect</string>
+    <string name="health_open_settings">open health settings</string>
     <string name="solat_page_intro">pick your prayer zone, or leave it on auto to use your rough location.</string>
     <string name="notif_page_intro">alerts, chats and spending all come from your notifications. everything stays on your phone.</string>
     <string name="theme_background_title">background</string>
@@ -465,10 +465,10 @@
     <string name="backup_reset_question">reset every setting, including favourites and widget order? your holdings and notes stay.</string>
     <string name="about_intro">a free home screen that gets out of your way. just your stuff, laid out clean.</string>
     <string name="about_inspired">meena ui: type and space, nothing extra. no boxes, no clutter.</string>
-    <string name="privacy_portfolio_line">portfolio and notes: your holdings, sheet link and notes are stored encrypted on your phone.</string>
+    <string name="privacy_portfolio_line">portfolio and notes: your holdings, links and notes are stored safely on your phone.</string>
     <string name="about_open_source_title">open source</string>
-    <string name="about_open_source_body">built with open-source tools, all under the apache 2.0 licence.</string>
-    <string name="about_map_libraries">the map is drawn with leaflet (bsd 2-clause), maplibre gl js (bsd 3-clause) and maplibre-gl-leaflet (isc), shipped inside the app. the font is selawik by microsoft, under the sil open font licence 1.1.</string>
+    <string name="about_open_source_body">built with free, open-source tools.</string>
+    <string name="about_map_libraries">the map tools and the font are built into the app, all under open-source licences.</string>
     <string name="about_map_licences_show">read the licences</string>
     <string name="about_map_licences_hide">hide the licences</string>
     <string name="privacy_on_device_heading">stays on your phone</string>
@@ -498,16 +498,16 @@
     <string name="finance_cost_label">average cost (rm), optional</string>
     <string name="finance_price_label">price now (rm), for bursa shares</string>
     <string name="finance_account_label">account, like mplus</string>
-    <string name="health_status_ready">health connect is ready</string>
-    <string name="health_status_update">health connect needs an update</string>
-    <string name="health_status_missing">health connect isn\'t installed</string>
-    <string name="health_status_unsupported">this phone can\'t run health connect</string>
+    <string name="health_status_ready">health is connected</string>
+    <string name="health_status_update">the health app needs an update</string>
+    <string name="health_status_missing">the health app isn\'t installed</string>
+    <string name="health_status_unsupported">this phone doesn\'t support health tracking</string>
     <string name="health_goals_title">goals</string>
     <string name="health_companion_auto">find it for me</string>
     <string name="health_companion_pick">app for your band or watch</string>
     <string name="air_quality_title">air quality</string>
-    <string name="air_quality_source">air quality comes from open-meteo, using your area to about 1 km.</string>
-    <string name="air_quality_open">see air quality on open-meteo</string>
+    <string name="air_quality_source">air quality uses your rough area, about 1 km.</string>
+    <string name="air_quality_open">see more about air quality</string>
     <string name="calendar_page_intro">your events, straight from the calendar on your phone. no sign-in needed.</string>
     <string name="calendar_page_needs_access">let meena see your calendar so it can show what\'s next.</string>
     <string name="calendar_turn_on">turn on calendar access</string>
@@ -573,10 +573,10 @@
     <string name="notes_empty_short">empty</string>
     <string name="notes_empty">no notes yet. write one below.</string>
     <string name="action_remove">remove</string>
-    <string name="health_connect_short">connect health</string>
+    <string name="health_connect_short">link health</string>
     <string name="health_no_data">no data yet</string>
-    <string name="health_connect_prompt">connect health to see your steps, sleep and activity here.</string>
-    <string name="health_connect_action">connect</string>
+    <string name="health_connect_prompt">link your health data to see steps, sleep and activity here.</string>
+    <string name="health_connect_action">link</string>
     <string name="health_steps_label">steps</string>
     <string name="health_sleep_label">sleep</string>
     <string name="health_distance_km">%1$s km</string>
@@ -720,8 +720,8 @@
     <string name="markets_silver">silver</string>
     <string name="markets_price_ounce">rm %1$s an oz</string>
     <string name="markets_chart_description">%1$s over the past year</string>
-    <string name="markets_source">%1$s · daily prices via frankfurter</string>
-    <string name="markets_source_saved">%1$s · daily prices via frankfurter · saved copy</string>
+    <string name="markets_source">%1$s · daily prices</string>
+    <string name="markets_source_saved">%1$s · daily prices · saved copy</string>
     <string name="markets_note">a rough guide, not for buying or selling</string>
 
     <string name="spending_today">rm %1$s today</string>
@@ -771,7 +771,7 @@
     <string name="weather_humidity">humidity</string>
     <string name="weather_wind">wind</string>
     <string name="weather_aqi_band" tools:ignore="PluralsCandidate">%1$d aqi, %2$s</string>
-    <string name="weather_source">%1$s · open-meteo</string>
+    <string name="weather_source">%1$s</string>
     <string name="weather_none">no weather yet. check your connection, then come back.</string>
     <string name="weather_feels_like">feels like</string>
     <string name="weather_clouds">cloud</string>

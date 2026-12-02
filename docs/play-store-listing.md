@@ -17,7 +17,7 @@ your apps show real info right on the home screen. unread counts, the next meeti
 meena reads your calendar, weather, steps, and spending, then writes you a short summary. something like: "morning. 3 events today. 28 degrees, partly cloudy. standup in 28 minutes." at night it wraps up your day. no scrolling, no algorithms.
 
 **keep track of your spending**
-bank notifications get picked up and sorted automatically. food, transport, shopping. see your monthly total, daily average, and where it all goes. everything stays encrypted on your phone.
+bank notifications get picked up and sorted automatically. food, transport, shopping. see your monthly total, daily average, and where it all goes. everything stays private on your phone.
 
 **five themes, ten accents**
 dark (pure black), charcoal, midnight, light, and paper (great for e-ink screens). pick from ten accent colours pulled from the original windows phone palette.
@@ -29,14 +29,14 @@ pin contact shortcuts with their photo. birthdays from your calendar pop up when
 fill in your name and details. meena makes a qr code anyone can scan to save your contact. simple.
 
 **no ads. no accounts. no tracking.**
-meena doesn't phone home. your notes, spending, and holdings are encrypted with your phone's hardware key. weather uses your approximate location, never precise. backup is a json file you control.
+meena doesn't phone home. your notes, spending, and holdings are locked with your phone's built-in security. weather uses your approximate location, never precise. backup is a file you can save and move yourself.
 
 **what's on each page**
 - today: clock, weather, briefing, favourite tiles, calendar, health, notes, games, people mosaic, quick actions, and optional extras like prayer times
 - inbox: chats, email, and alerts from your notifications, with swipe to dismiss and inline reply
-- news: rss feeds you choose, with a built-in reader
+- news: news feeds you choose, with a built-in reader
 - money: markets, exchange rates, portfolio from google sheets, spending tracker
-- apps: search, letter index, sort by name or category, icon pack support
+- apps: search, letter index, sort by name or category, custom app icons
 
 **if you miss windows phone**
 pages slide in with that familiar sideways sweep. headers drift as you scroll. tiles flip and peek. everything presses down softly when you tap it. square corners. lowercase everywhere. it feels like coming home.

@@ -1,8 +1,8 @@
 # Privacy Policy for Meena
 
 **Effective Date:** 14 November 2026  
-**Last Updated:** 19 November 2026 (live tiles can show two names, an email's subject and the music playing; coins you hold are priced from Frankfurter)  
-**Application:** Meena (Package: `my.hana.meena`)  
+**Last Updated:** 19 November 2026 (live tiles can show two names, an email's subject and the music playing; coins you hold are priced from an exchange rate service)  
+**Application:** Meena  
 **Developer:** HaNa Innovation  
 **Contact:** harussani@outlook.my  
 
@@ -22,14 +22,14 @@ Meena connects directly to these services from your phone — it has no servers 
 
 | Service | When | What it receives |
 |---|---|---|
-| Open-Meteo (weather, rain outlook and air quality) | Weather or air quality widget is on | Coordinates rounded to about 1 km |
-| OpenFreeMap map tiles (may be served through Cloudflare) | Map widget is on | The map area you are looking at, around your location. The map libraries (Leaflet, MapLibre) are built into the app, so nothing else is fetched to draw it. |
-| JAKIM e-Solat | Prayer times widget is on | Your prayer zone code |
-| Frankfurter (exchange rates, daily prices for metals and coins, and the list "add ticker" searches) | Rates or markets widget is on, you open add ticker, or your holdings include coins | Your base currency (ringgit) and which prices to look up, such as the codes of coins you hold (never how much you hold); nothing about you |
+| a weather service (weather, rain outlook and air quality) | Weather or air quality widget is on | Coordinates rounded to about 1 km |
+| a free map service | Map widget is on | The map area you are looking at, around your location. The map tools are built into the app, so nothing else is fetched to draw it. |
+| JAKIM prayer times | Prayer times widget is on | Your prayer zone code |
+| an exchange rate service (daily prices for metals and coins, and the list when you search to add something) | Rates or markets widget is on, you open the search, or your holdings include coins | Your base currency (ringgit) and which prices to look up, such as the codes of coins you hold (never how much you hold); nothing about you |
 | Bank Negara Malaysia Open API (Kijang Emas prices) | Kijang emas widget is on | A request for this month's prices; nothing about you |
 | Google Sheets | You link a sheet | A request for the sheet you linked |
 | News feeds you add | News page is on | A request for each feed, and for the pictures in its posts (thumbnails and the article reader) |
-| Wikipedia (Wikimedia REST API) | Wikipedia widget is on | A request for a random article; nothing about you |
+| Wikipedia | Wikipedia widget is on | A request for a random article; nothing about you |
 
 Some links open outside meena — in your browser or another app — only when you tap them: a news article, a map link, a scanned code, or the maker's digital card. Meena sends those sites nothing; what they see is just your own visit.
 
@@ -47,7 +47,7 @@ Meena only asks for what it needs. here's each one, what it does, and what happe
 
 ### 2.2 calendar
 - **what for:** showing your upcoming events on today.
-- **how it works:** events are read on your phone. meena has read-only access — it can't change your calendars, and never sends event titles, attendees or notes anywhere.
+- **how it works:** events are read from your phone's calendar. meena has read-only access — it can't change your calendars, and never sends event titles, attendees or notes anywhere.
 
 ### 2.3 notifications
 - **what for:** alerts and chats on inbox, unread counts on live tiles, and the opt-in spending tracker.
@@ -75,14 +75,14 @@ Meena only asks for what it needs. here's each one, what it does, and what happe
 
 ### 2.7 your apps
 - **what for:** showing, launching and pinning apps — the basics of a launcher.
-- **how it works:** apps are discovered on your phone using android's own launcher tools. your app list is never shared or profiled.
-- **Icon packs:** If you choose an icon pack, Meena finds installed icon packs through the same kind of targeted filters and reads the pack's own icon list from it on your phone. Nothing about your apps or the pack leaves the device.
-- **App shortcuts:** When you pin a shortcut (for example a chat with one person), Meena lists the shortcuts that app offers through `LauncherApps`, and saves only the app and shortcut ID in its settings to show the tile. An app can also ask to add one (WhatsApp's "add shortcut"); Meena asks you first and adds nothing unless you say yes. Meena keeps those shortcuts pinned with Android while their tiles are on today.
+- **how it works:** apps are discovered on your phone using android's built-in tools. your app list is never shared or profiled.
+- **Icon packs:** If you choose an icon pack, Meena finds installed icon packs on your phone and reads the pack's own icon list from it. Nothing about your apps or the pack leaves the device.
+- **App shortcuts:** When you pin a shortcut (for example a chat with one person), Meena lists the shortcuts that app offers through android's built-in tools, and saves only the app and shortcut ID in its settings to show the tile. An app can also ask to add one (WhatsApp's "add shortcut"); Meena asks you first and adds nothing unless you say yes. Meena keeps those shortcuts pinned with Android while their tiles are on today.
 - **Colourful tiles:** the tile colour is worked out from each app's icon on your phone.
 
 ### 2.11 camera (scanner)
 - **what for:** scanning qr codes and barcodes.
-- **how it works:** android asks you the first time you open the scanner. while it's open, camera frames are read on your phone by zxing (open-source, no network code). frames are never saved, uploaded or kept after the scanner closes. scanned text is only stored if you tap **save to history** — up to 50 scans, encrypted. remove one or clear the history any time.
+- **how it works:** android asks you the first time you open the scanner. while it's open, camera frames are read on your phone by a code reader built into the app. frames are never saved, uploaded or kept after the scanner closes. scanned text is only stored if you tap **save to history** — up to 50 scans, encrypted. remove one or clear the history any time.
 
 ### 2.12 wallpaper
 - **what for:** using a photo as your home screen background.
@@ -108,7 +108,7 @@ Meena only asks for what it needs. here's each one, what it does, and what happe
 
 ## 3. how your data is stored
 
-- **encrypted storage:** your portfolio, sheet link, notes and saved scans are encrypted with an AES-256-GCM key held in android's hardware keystore. holdings from earlier versions get encrypted automatically the next time you open the money page.
+- **encrypted storage:** your portfolio, sheet link, notes and saved scans are encrypted using your phone's built-in security chip. holdings from earlier versions get encrypted automatically the next time you open the money page.
 - **private storage:** other settings and cached weather, rates, news and pictures are in meena's private storage, which other apps can't read.
 - **no cloud backup:** android backup is off, so nothing syncs to cloud drives. on android 12+, backup rules also block device-to-device transfer.
 - **deleting your data:** clear everything any time via **clear storage** in android's app info, or **reset all settings** in meena's settings.
