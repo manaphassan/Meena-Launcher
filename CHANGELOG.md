@@ -3,6 +3,18 @@
 All notable changes to Meena. Dates are when the work landed on `main`.
 Versions follow `versionName` in `app/build.gradle.kts`.
 
+## 0.5.1 (2 December 2026)
+
+Copy and tone refresh. Installs over 0.5.0: same signing key, version code 11.
+
+### Changed
+- all user-facing strings rewritten in a casual, worldwide-friendly tone. developer jargon replaced with plain words.
+- default news feeds changed from Malaysian sources to TechCrunch and Hacker News. suggested feeds expanded with BBC, Reuters, The Verge, Al Jazeera.
+- "widget" renamed to "section", "portfolio" to "holdings", "companion app" to "fitness app" throughout.
+- Play Store listing, tester guide and privacy policy refreshed to match.
+- 19 unused strings removed. 3 KTX lint fixes. lint warnings reduced from 49 to 21.
+- maker credit updated to manaphassan.
+
 ## 0.5.0 (2 December 2026)
 
 Installs over 0.4.0: same signing key, version code 10.

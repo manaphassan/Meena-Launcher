@@ -4,8 +4,15 @@ Status on 2 December 2026. Plan of record: [`meena-ui-fix-plan.md`](meena-ui-fix
 
 ## Where we are
 
-**Version 0.5.0** (2 December 2026). Built and tested on a TECNO KL8 (Android 14).
+**Version 0.5.1** (2 December 2026). Built and tested on a TECNO KL8 (Android 14).
 **Blocked on:** a personal Google Play developer account (owner; on hold for now, 16 Nov 2026).
+
+**New in 0.5.1:**
+- **Casual worldwide copy:** all user-facing strings, Play Store listing, tester guide and privacy policy rewritten in a warmer, less technical tone. Developer jargon (library names, licence codes, format names) replaced with plain words.
+- **International default feeds:** out-of-box news feeds are now TechCrunch and Hacker News. Suggested feeds expanded with BBC, Reuters, The Verge, Al Jazeera. Source name lookup covers 13 outlets.
+- **19 unused strings removed**, 3 KTX lint fixes, icon shape and plurals lint suppressed. Lint warnings 49 to 21 (all remaining are version bumps).
+- **Jargon stripped:** widget to section, portfolio to holdings, companion app to fitness app, quick toggles to shortcuts, and more throughout.
+- Maker credit updated to manaphassan.
 
 **New in 0.4.0:**
 - **Unified WP8-style tile grid:** large, wide, and normal tiles flow together in one grid with uniform gaps. The old separate large-tile section is gone; `packGrid` places mixed sizes in reading order.
