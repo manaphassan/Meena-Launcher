@@ -54,8 +54,6 @@
     <string name="privacy_policy_open_failed">couldn\'t open the privacy policy. check you have a browser, then try again.</string>
 
     <!-- First Run Setup -->
-    <string name="welcome_title">welcome to meena</string>
-    <string name="welcome_body">meena shows your day at a glance — weather, events and the things you care about. it needs a couple of quick okays to get going.\n\nyour stuff stays on your phone.</string>
     <string name="onboarding_welcome">meena</string>
     <string name="onboarding_welcome_sub">your phone, your way. pick a look to start.</string>
     <string name="onboarding_pick_theme">theme</string>
@@ -67,7 +65,6 @@
     <string name="onboarding_next">next</string>
     <string name="onboarding_back">back</string>
     <string name="onboarding_skip">skip</string>
-    <string name="card_title">business card</string>
     <string name="card_email">email</string>
     <string name="card_phone">phone</string>
     <string name="card_website">website</string>
@@ -75,7 +72,6 @@
     <string name="card_qr_description">vcard qr code</string>
     <string name="card_empty">no card yet</string>
     <string name="card_empty_hint">add your details in settings to make your digital card.</string>
-    <string name="card_tap_to_open">tap to show your card</string>
     <string name="settings_card_title">business card</string>
     <string name="settings_card_name">name</string>
     <string name="settings_card_jobtitle">title</string>
@@ -144,7 +140,6 @@
     <string name="devices_signal_weak">weak signal</string>
     <string name="devices_kind_with_signal">%1$s · %2$s</string>
     <string name="map_title">nearby</string>
-    <string name="calendar_month_title">month</string>
     <string name="settings_caption">meena · settings</string>
     <string name="settings_back">back</string>
     <string name="settings_tab_pages">pages</string>
@@ -262,7 +257,6 @@
     <string name="news_feeds_already_added">that feed is already on your list</string>
     <string name="news_feeds_link_status">pick where your news comes from</string>
     <string name="calendar_week_short">wk</string>
-    <string name="agenda_title">your week</string>
     <string name="forecast_title">forecast</string>
     <string name="forecast_air">air quality</string>
     <string name="rain_title">rain</string>
@@ -397,7 +391,6 @@
     <string name="widget_name_clock">clock</string>
     <string name="widget_name_briefing">briefing</string>
     <string name="widget_name_forecast">forecast and air</string>
-    <string name="widget_name_week">your week</string>
     <string name="widget_name_calendar">calendar</string>
     <string name="widget_name_solat">prayer times</string>
     <string name="widget_name_favourites">favourites</string>
@@ -577,7 +570,6 @@
     <string name="calendar_allow_prompt">want your schedule here? tap to allow calendar access.</string>
     <string name="action_allow">allow</string>
     <string name="agenda_empty">all quiet, nothing coming up</string>
-    <string name="agenda_add_event">add event</string>
     <string name="notes_empty_short">empty</string>
     <string name="notes_empty">no notes yet. write one below.</string>
     <string name="action_remove">remove</string>
@@ -732,18 +724,6 @@
     <string name="markets_source_saved">%1$s · daily prices via frankfurter · saved copy</string>
     <string name="markets_note">a rough guide, not for buying or selling</string>
 
-    <!-- Kijang Emas (money page), from Bank Negara Malaysia -->
-    <string name="widget_name_kijang">kijang emas</string>
-    <string name="kijang_loading">loading kijang emas prices</string>
-    <string name="kijang_you_pay">you pay</string>
-    <string name="kijang_you_get">you get back</string>
-    <string name="kijang_one_oz">1 oz</string>
-    <string name="kijang_half_oz">half oz</string>
-    <string name="kijang_quarter_oz">quarter oz</string>
-    <string name="kijang_change">1 oz %1$s since %2$s</string>
-    <string name="kijang_source">%1$s · prices for %2$s · bank negara malaysia</string>
-    <string name="kijang_source_saved">%1$s · prices for %2$s · bank negara malaysia · saved copy</string>
-    <string name="kijang_note">bank negara\'s gold coin, so it differs from world gold</string>
     <string name="spending_today">rm %1$s today</string>
     <string name="spending_month_total">rm %1$s this month</string>
     <string name="spending_this_month">this month</string>
