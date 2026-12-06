@@ -498,13 +498,20 @@ fun TodayHub(
                     }
                     // Today's spending
                     val briefSpending by my.hana.meena.data.system.SpendingRepository.state.collectAsState()
-                    val spentToday = remember(briefSpending) {
+                    val todayTxs = remember(briefSpending) {
                         val txs = (briefSpending as? WidgetState.Ready)?.data ?: emptyList()
                         val todayStart = java.util.Calendar.getInstance().apply {
                             set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
                             set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
                         }.timeInMillis
-                        txs.filter { it.timestamp >= todayStart }.sumOf { it.amount }.takeIf { it > 0 }
+                        txs.filter { it.timestamp >= todayStart }
+                    }
+                    val spentToday = remember(todayTxs) {
+                        todayTxs.sumOf { it.amount }.takeIf { it > 0 }
+                    }
+                    val spendingByCategory = remember(todayTxs) {
+                        if (todayTxs.isEmpty()) null
+                        else todayTxs.groupBy { it.category }.mapValues { (_, v) -> v.sumOf { it.amount } }
                     }
                     val briefing = remember(
                         currentTime, weatherData, calEvents, notifs, briefScreenTime, spentToday, fitTelemetry
@@ -531,6 +538,7 @@ fun TodayHub(
                             steps = fitTelemetry.stepsToday.takeIf { it > 0 },
                             stepGoal = settings.stepGoal,
                             spentToday = spentToday,
+                            spendingByCategory = spendingByCategory,
                             screenMinutes = briefScreenTime?.toInt(),
                             birthdayEvents = birthdayEvents,
                             is24Hour = settings.is24HourFormat,

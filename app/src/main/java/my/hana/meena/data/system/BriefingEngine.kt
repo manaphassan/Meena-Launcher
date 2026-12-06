@@ -39,7 +39,9 @@ object BriefingEngine {
         /** All-day events that contain "birthday" — detected from the calendar. */
         birthdayEvents: List<DeviceCalendarEvent> = emptyList(),
         is24Hour: Boolean = true,
-        currencySymbol: String = "rm"
+        currencySymbol: String = "rm",
+        /** Today's spending by category, or null when spending is off. */
+        spendingByCategory: Map<String, Double>? = null
     ): Story? {
         val lines = mutableListOf<String>()
         val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
@@ -118,6 +120,16 @@ object BriefingEngine {
             }
         }
 
+        // Spending insight during the day: show today's total + top category when significant
+        if (hour in 12..17 && spentToday != null && spentToday > 0 && lines.size < 3) {
+            val topCat = spendingByCategory?.entries?.maxByOrNull { it.value }
+            if (topCat != null) {
+                lines += "$currencySymbol %.2f spent today, mostly ${topCat.key}.".format(spentToday)
+            } else {
+                lines += "$currencySymbol %.2f spent today.".format(spentToday)
+            }
+        }
+
         // Line 3: evening summary (after 6pm)
         if (hour >= 18) {
             val parts = mutableListOf<String>()
@@ -127,7 +139,12 @@ object BriefingEngine {
                 parts += if (h > 0) "${h}h ${m}m screen time" else "${m}m screen time"
             }
             if (spentToday != null && spentToday > 0) {
-                parts += "$currencySymbol %.2f spent".format(spentToday)
+                val topCat = spendingByCategory?.entries?.maxByOrNull { it.value }
+                if (topCat != null && spendingByCategory.size > 1) {
+                    parts += "$currencySymbol %.2f spent, mostly ${topCat.key}".format(spentToday)
+                } else {
+                    parts += "$currencySymbol %.2f spent".format(spentToday)
+                }
             }
             if (unreadCount > 0) {
                 parts += "$unreadCount unread"
