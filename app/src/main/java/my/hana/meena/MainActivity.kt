@@ -552,7 +552,7 @@ fun MeenaHomeScreen(
                     my.hana.meena.ui.components.MetroMessage.show(backupImportFailedMsg)
                     return@launch
                 }
-                val success = settingsRepository.importFromJson(jsonText)
+                val success = settingsRepository.importFullBackup(jsonText)
                 if (success) {
                     my.hana.meena.ui.components.MetroMessage.show(backupRestoredMsg)
                 } else {
@@ -1104,6 +1104,16 @@ fun MeenaHomeScreen(
                             onOpenSettings = {
                                 settingsInitialTab = "widgets"
                                 isSettingsOpen = true
+                            },
+                            onToggleWidgetCollapse = { widgetId, isCollapsed ->
+                                coroutineScope.launch {
+                                    val currentMap = userSettings.widgetConfigs.toMutableMap()
+                                    val existing = currentMap[widgetId] ?: my.hana.meena.data.model.MeenaUserSettings.defaultWidgetMap()[widgetId]
+                                    if (existing != null) {
+                                        currentMap[widgetId] = existing.copy(isCollapsed = isCollapsed)
+                                        settingsRepository.saveSettings(userSettings.copy(widgetConfigs = currentMap))
+                                    }
+                                }
                             }
                         )
                         "apps" -> AppsHub(
@@ -1248,11 +1258,11 @@ fun MeenaHomeScreen(
                 },
                 onExportBackup = {
                     coroutineScope.launch {
-                        val exported = settingsRepository.exportToJson(userSettings)
+                        val exported = settingsRepository.exportFullBackup(userSettings)
                         try {
                             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                 type = "application/json"
-                                putExtra(Intent.EXTRA_SUBJECT, "meena-settings-backup.json")
+                                putExtra(Intent.EXTRA_SUBJECT, "meena-backup.json")
                                 putExtra(Intent.EXTRA_TEXT, exported)
                             }
                             context.startActivity(Intent.createChooser(shareIntent, backupSharedMsg))

@@ -138,18 +138,39 @@ fun ConversationsWidget(
                     modifier = Modifier.padding(vertical = my.hana.meena.theme.MeenaSpacing.s)
                 )
             } else {
-                conversations.take(maxItems).forEach { item ->
-                    ConversationRow(
-                        item = item,
-                        is24Hour = is24Hour,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            NotificationRepository.openConversation(context, item)
-                        },
-                        onReply = if (item.replyAction != null) { text ->
-                            NotificationRepository.sendReply(context, item, text)
-                        } else null
-                    )
+                // Group conversations by app for threaded view
+                val grouped = conversations.groupBy { it.appName }
+                    .entries.sortedByDescending { (_, items) -> items.maxOf { it.timestamp } }
+                var shown = 0
+                grouped.forEach { (appName, items) ->
+                    if (shown >= maxItems) return@forEach
+                    // App header when there's more than one app with conversations
+                    if (grouped.size > 1) {
+                        Text(
+                            text = appName.lowercase(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MeenaTextMuted,
+                            modifier = Modifier.padding(
+                                top = if (shown == 0) 0.dp else my.hana.meena.theme.MeenaSpacing.m
+                            )
+                        )
+                    }
+                    val sorted = items.sortedByDescending { it.timestamp }
+                    val remaining = maxItems - shown
+                    sorted.take(remaining).forEach { item ->
+                        ConversationRow(
+                            item = item,
+                            is24Hour = is24Hour,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                NotificationRepository.openConversation(context, item)
+                            },
+                            onReply = if (item.replyAction != null) { text ->
+                                NotificationRepository.sendReply(context, item, text)
+                            } else null
+                        )
+                        shown++
+                    }
                 }
             }
         }

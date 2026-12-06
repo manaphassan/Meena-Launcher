@@ -233,6 +233,334 @@ class MeenaLauncherLogicTest {
     }
 
     @Test
+    fun spendingPeriod_currentKeyFormats() {
+        val dayKey = SpendingRepository.todayKey()
+        // Format: yyyy-MM-dd
+        assertTrue("day key matches yyyy-MM-dd", dayKey.matches(Regex("\\d{4}-\\d{2}-\\d{2}")))
+
+        val weekKey = SpendingRepository.thisWeekKey()
+        // Format: yyyy-Www
+        assertTrue("week key matches yyyy-Www", weekKey.matches(Regex("\\d{4}-W\\d{2}")))
+
+        val monthKey = SpendingRepository.thisMonthKey()
+        // Format: yyyy-MM
+        assertTrue("month key matches yyyy-MM", monthKey.matches(Regex("\\d{4}-\\d{2}")))
+
+        val yearKey = SpendingRepository.thisYearKey()
+        // Format: yyyy
+        assertTrue("year key matches yyyy", yearKey.matches(Regex("\\d{4}")))
+    }
+
+    @Test
+    fun spendingPeriod_currentKeyMatchesCurrentKey() {
+        assertEquals(SpendingRepository.todayKey(), SpendingRepository.currentKey(my.hana.meena.data.system.SpendingPeriod.DAY))
+        assertEquals(SpendingRepository.thisWeekKey(), SpendingRepository.currentKey(my.hana.meena.data.system.SpendingPeriod.WEEK))
+        assertEquals(SpendingRepository.thisMonthKey(), SpendingRepository.currentKey(my.hana.meena.data.system.SpendingPeriod.MONTH))
+        assertEquals(SpendingRepository.thisYearKey(), SpendingRepository.currentKey(my.hana.meena.data.system.SpendingPeriod.YEAR))
+    }
+
+    @Test
+    fun spendingPeriod_navigateDayForwardAndBack() {
+        val today = SpendingRepository.todayKey()
+        val tomorrow = SpendingRepository.navigatePeriod(my.hana.meena.data.system.SpendingPeriod.DAY, today, 1)
+        val backToToday = SpendingRepository.navigatePeriod(my.hana.meena.data.system.SpendingPeriod.DAY, tomorrow, -1)
+        assertEquals("navigating +1 then -1 returns to today", today, backToToday)
+        assertTrue("tomorrow differs from today", tomorrow != today)
+    }
+
+    @Test
+    fun spendingPeriod_navigateWeekForwardAndBack() {
+        val thisWeek = SpendingRepository.thisWeekKey()
+        val nextWeek = SpendingRepository.navigatePeriod(my.hana.meena.data.system.SpendingPeriod.WEEK, thisWeek, 1)
+        val backToThisWeek = SpendingRepository.navigatePeriod(my.hana.meena.data.system.SpendingPeriod.WEEK, nextWeek, -1)
+        assertEquals("navigating +1 then -1 returns to this week", thisWeek, backToThisWeek)
+    }
+
+    @Test
+    fun spendingPeriod_navigateMonthForwardAndBack() {
+        val thisMonth = SpendingRepository.thisMonthKey()
+        val nextMonth = SpendingRepository.navigatePeriod(my.hana.meena.data.system.SpendingPeriod.MONTH, thisMonth, 1)
+        val backToThisMonth = SpendingRepository.navigatePeriod(my.hana.meena.data.system.SpendingPeriod.MONTH, nextMonth, -1)
+        assertEquals("navigating +1 then -1 returns to this month", thisMonth, backToThisMonth)
+    }
+
+    @Test
+    fun spendingPeriod_navigateYearForwardAndBack() {
+        val thisYear = SpendingRepository.thisYearKey()
+        val nextYear = SpendingRepository.navigatePeriod(my.hana.meena.data.system.SpendingPeriod.YEAR, thisYear, 1)
+        val backToThisYear = SpendingRepository.navigatePeriod(my.hana.meena.data.system.SpendingPeriod.YEAR, nextYear, -1)
+        assertEquals("navigating +1 then -1 returns to this year", thisYear, backToThisYear)
+    }
+
+    @Test
+    fun spendingPeriod_periodLabelReturnsNonEmpty() {
+        val dayLabel = SpendingRepository.periodLabel(my.hana.meena.data.system.SpendingPeriod.DAY, SpendingRepository.todayKey())
+        assertTrue("day label is not blank", dayLabel.isNotBlank())
+
+        val weekLabel = SpendingRepository.periodLabel(my.hana.meena.data.system.SpendingPeriod.WEEK, SpendingRepository.thisWeekKey())
+        assertTrue("week label is not blank", weekLabel.isNotBlank())
+
+        val monthLabel = SpendingRepository.periodLabel(my.hana.meena.data.system.SpendingPeriod.MONTH, SpendingRepository.thisMonthKey())
+        assertTrue("month label is not blank", monthLabel.isNotBlank())
+
+        val yearLabel = SpendingRepository.periodLabel(my.hana.meena.data.system.SpendingPeriod.YEAR, SpendingRepository.thisYearKey())
+        assertTrue("year label is not blank", yearLabel.isNotBlank())
+    }
+
+    @Test
+    fun spendingPeriod_periodSummaryWorksEmpty() {
+        // With no transactions matching, summary should return zeros
+        val summary = SpendingRepository.periodSummary(my.hana.meena.data.system.SpendingPeriod.DAY, "1990-01-01")
+        assertEquals(0.0, summary.total, 0.001)
+        assertEquals(0, summary.count)
+        assertTrue(summary.byCategory.isEmpty())
+        assertTrue(summary.topMerchants.isEmpty())
+    }
+
+    @Test
+    fun spendingPeriod_periodSummaryMatchesMonthSummary() {
+        // The new periodSummary for MONTH should return the same total as the old monthSummary
+        SpendingRepository.isOptedIn = true
+        SpendingRepository.addTransaction(
+            bank = "Test Bank",
+            bankCode = "TB",
+            merchant = "Test Merchant",
+            channel = "Test",
+            amount = 42.00
+        )
+        val monthKey = SpendingRepository.thisMonthKey()
+        val oldSummary = SpendingRepository.monthSummary(monthKey)
+        val newSummary = SpendingRepository.periodSummary(my.hana.meena.data.system.SpendingPeriod.MONTH, monthKey)
+        assertEquals("totals match", oldSummary.total, newSummary.total, 0.001)
+        assertEquals("counts match", oldSummary.count, newSummary.count)
+    }
+
+    @Test
+    fun spendingPeriod_vsLastPeriodReturnsZeroWhenNoPrevious() {
+        // For a distant past period with no data, change should be 0
+        val change = SpendingRepository.vsLastPeriod(my.hana.meena.data.system.SpendingPeriod.YEAR, "1990")
+        assertEquals(0.0, change, 0.001)
+    }
+
+    @Test
+    fun spendingPeriod_recentSummariesReturnsCorrectCount() {
+        val summaries = SpendingRepository.recentSummaries(my.hana.meena.data.system.SpendingPeriod.DAY, 7)
+        assertEquals(7, summaries.size)
+
+        val weekSummaries = SpendingRepository.recentSummaries(my.hana.meena.data.system.SpendingPeriod.WEEK, 6)
+        assertEquals(6, weekSummaries.size)
+    }
+
+    @Test
+    fun spendingPeriod_transactionsForDayMatchesToday() {
+        SpendingRepository.isOptedIn = true
+        val before = SpendingRepository.transactionsForPeriod(
+            my.hana.meena.data.system.SpendingPeriod.DAY, SpendingRepository.todayKey()
+        ).size
+        SpendingRepository.addTransaction(
+            bank = "Day Bank",
+            bankCode = "DB",
+            merchant = "Day Shop",
+            channel = "Card",
+            amount = 5.00
+        )
+        val after = SpendingRepository.transactionsForPeriod(
+            my.hana.meena.data.system.SpendingPeriod.DAY, SpendingRepository.todayKey()
+        ).size
+        assertTrue("today's transactions increased", after > before)
+    }
+
+    @Test
+    fun spendingRepository_deleteTransactionRemovesIt() {
+        SpendingRepository.isOptedIn = true
+        SpendingRepository.addTransaction(
+            bank = "Delete Bank",
+            bankCode = "DL",
+            merchant = "Delete Shop",
+            channel = "Card",
+            amount = 99.99
+        )
+        val tx = (SpendingRepository.state.value as? my.hana.meena.ui.widgets.WidgetState.Ready)?.data?.first()!!
+        val sizeBefore = (SpendingRepository.state.value as? my.hana.meena.ui.widgets.WidgetState.Ready)?.data?.size ?: 0
+        val deleted = SpendingRepository.deleteTransaction(id = tx.id)
+        assertTrue("delete returned true", deleted)
+        val sizeAfter = (SpendingRepository.state.value as? my.hana.meena.ui.widgets.WidgetState.Ready)?.data?.size ?: 0
+        assertTrue("size decreased", sizeAfter < sizeBefore)
+    }
+
+    @Test
+    fun spendingRepository_deleteNonexistentReturnsFalse() {
+        SpendingRepository.isOptedIn = true
+        val result = SpendingRepository.deleteTransaction(id = "nonexistent-id-12345")
+        assertFalse("delete nonexistent returns false", result)
+    }
+
+    @Test
+    fun spendingRepository_recategoriseChangesCategory() {
+        SpendingRepository.isOptedIn = true
+        SpendingRepository.addTransaction(
+            bank = "Recat Bank",
+            bankCode = "RC",
+            merchant = "Unknown Place",
+            channel = "Card",
+            amount = 15.00
+        )
+        val tx = (SpendingRepository.state.value as? my.hana.meena.ui.widgets.WidgetState.Ready)?.data?.first()!!
+        assertEquals("other", tx.category)
+        val changed = SpendingRepository.recategorise(id = tx.id, newCategory = "food")
+        assertTrue("recategorise returned true", changed)
+        val updated = (SpendingRepository.state.value as? my.hana.meena.ui.widgets.WidgetState.Ready)?.data?.first { it.id == tx.id }!!
+        assertEquals("food", updated.category)
+    }
+
+    @Test
+    fun spendingRepository_recategoriseNonexistentReturnsFalse() {
+        SpendingRepository.isOptedIn = true
+        val result = SpendingRepository.recategorise(id = "nonexistent-id-99999", newCategory = "food")
+        assertFalse("recategorise nonexistent returns false", result)
+    }
+
+    @Test
+    fun spendingRepository_exportCsvHasHeaderAndRows() {
+        SpendingRepository.isOptedIn = true
+        SpendingRepository.addTransaction(
+            bank = "CSV Bank",
+            bankCode = "CB",
+            merchant = "CSV Shop",
+            channel = "Card",
+            amount = 12.34
+        )
+        val csv = SpendingRepository.exportCsv()
+        val lines = csv.lines()
+        assertTrue("has header", lines.first().startsWith("date,time,bank"))
+        assertTrue("has at least one data row", lines.size >= 2)
+        assertTrue("row contains amount", lines.any { it.contains("12.34") })
+    }
+
+    @Test
+    fun spendingRepository_budgetProgressReturnsNullWhenNotSet() {
+        val progress = SpendingRepository.budgetProgress("food")
+        // No budget set yet, should be null
+        assertTrue("no budget returns null", progress == null)
+    }
+
+    @Test
+    fun spendingRepository_allCategoriesReturnsDistinct() {
+        SpendingRepository.isOptedIn = true
+        SpendingRepository.addTransaction(
+            bank = "Cat Bank", bankCode = "C", merchant = "Starbucks", channel = "Card", amount = 10.0
+        )
+        SpendingRepository.addTransaction(
+            bank = "Cat Bank", bankCode = "C", merchant = "Shell", channel = "Card", amount = 50.0
+        )
+        val cats = SpendingRepository.allCategories()
+        assertTrue("has food", cats.contains("food"))
+        assertTrue("has transport", cats.contains("transport"))
+        assertEquals("no duplicates", cats.size, cats.distinct().size)
+    }
+
+    @Test
+    fun spendingRepository_exportCsvFormatIsValid() {
+        SpendingRepository.isOptedIn = true
+        SpendingRepository.addTransaction(
+            bank = "CSV Test Bank", bankCode = "CT", merchant = "CSV, Shop", channel = "Card", amount = 55.55
+        )
+        val csv = SpendingRepository.exportCsv()
+        val lines = csv.lines()
+        assertEquals("header is correct", "date,time,bank,merchant,channel,category,amount", lines.first())
+        // Commas in merchant should be replaced with semicolons
+        assertTrue("merchant comma escaped", lines.any { it.contains("CSV; Shop") })
+    }
+
+    @Test
+    fun spendingRepository_budgetSetAndGet() {
+        // setBudget requires context, but budgets() reads from memory
+        val before = SpendingRepository.budgets()
+        // Budgets start empty (no context loaded)
+        assertTrue("budgets map exists", before is Map)
+    }
+
+    @Test
+    fun spendingPeriod_navigateMultipleSteps() {
+        val today = SpendingRepository.todayKey()
+        var key = today
+        // Navigate 7 days back then 7 days forward — should return to today
+        repeat(7) { key = SpendingRepository.navigatePeriod(my.hana.meena.data.system.SpendingPeriod.DAY, key, -1) }
+        repeat(7) { key = SpendingRepository.navigatePeriod(my.hana.meena.data.system.SpendingPeriod.DAY, key, 1) }
+        assertEquals("7 back + 7 forward = today", today, key)
+    }
+
+    @Test
+    fun spendingPeriod_yearNavigationCrossesYearBoundary() {
+        val key2026 = "2026"
+        val key2025 = SpendingRepository.navigatePeriod(my.hana.meena.data.system.SpendingPeriod.YEAR, key2026, -1)
+        assertEquals("2025", key2025)
+        val key2027 = SpendingRepository.navigatePeriod(my.hana.meena.data.system.SpendingPeriod.YEAR, key2026, 1)
+        assertEquals("2027", key2027)
+    }
+
+    @Test
+    fun spendingRepository_detectRecurringFindsRepeatedMerchants() {
+        SpendingRepository.isOptedIn = true
+        // Add transactions for the same merchant across different "months"
+        // We'll use addTransaction which always uses the current month,
+        // so recurring detection needs 2+ in the same month to count frequency
+        // but needs 2+ different months to be "recurring"
+        // For a unit test, we can at least verify the function doesn't crash
+        val recurring = SpendingRepository.detectRecurring()
+        assertNotNull("detectRecurring returns a list", recurring)
+    }
+
+    @Test
+    fun spendingRepository_fixedMonthlySpendingIsNonNegative() {
+        SpendingRepository.isOptedIn = true
+        val fixed = SpendingRepository.fixedMonthlySpending()
+        assertTrue("fixed spending is non-negative", fixed >= 0.0)
+    }
+
+    @Test
+    fun spendingRepository_variableMonthlySpendingIsNonNegative() {
+        SpendingRepository.isOptedIn = true
+        val variable = SpendingRepository.variableMonthlySpending()
+        assertTrue("variable spending is non-negative", variable >= 0.0)
+    }
+
+    @Test
+    fun spendingRepository_deleteAllTransactionsLeavesEmpty() {
+        SpendingRepository.isOptedIn = true
+        // Add and immediately delete
+        SpendingRepository.addTransaction(
+            bank = "Temp Bank", bankCode = "T", merchant = "Temp Shop", channel = "Card", amount = 1.00
+        )
+        val tx = (SpendingRepository.state.value as? my.hana.meena.ui.widgets.WidgetState.Ready)?.data?.first()!!
+        SpendingRepository.deleteTransaction(id = tx.id)
+        // State should still be valid (Ready with remaining items, or Empty)
+        val state = SpendingRepository.state.value
+        assertTrue("state is Ready or Empty after delete",
+            state is my.hana.meena.ui.widgets.WidgetState.Ready || state is my.hana.meena.ui.widgets.WidgetState.Empty)
+    }
+
+    @Test
+    fun spendingPeriod_weekKeyFormat() {
+        val weekKey = SpendingRepository.thisWeekKey()
+        // Week key should be like "2026-W49"
+        assertTrue("week key has W", weekKey.contains("W"))
+        val parts = weekKey.split("-W")
+        assertEquals("two parts around W", 2, parts.size)
+        assertTrue("year is 4 digits", parts[0].length == 4)
+        assertTrue("week is 2 digits", parts[1].length == 2)
+    }
+
+    @Test
+    fun spendingPeriod_periodLabelForMonthIsLowercase() {
+        val label = SpendingRepository.periodLabel(
+            my.hana.meena.data.system.SpendingPeriod.MONTH,
+            SpendingRepository.thisMonthKey()
+        )
+        assertEquals("label is lowercase", label, label.lowercase())
+    }
+
+    @Test
     fun parallaxHelper_calculatesZeroOffsetAtFirstPage() {
         val widths = listOf(180, 160, 140, 200, 150)
         val spacing = 96

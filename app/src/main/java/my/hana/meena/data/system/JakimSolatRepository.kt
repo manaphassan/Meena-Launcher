@@ -55,7 +55,7 @@ data class JakimSchedule(
     val nextPrayerName: String = "",
     val nextPrayerTime: String = "",
     val nextPrayerRemaining: String = "",
-    val nextPrayerLabel: String = "where are you?",
+    val nextPrayerLabel: String = "",
     val nextPrayerCountdown: String = "",
     val activePrayerName: String = "",
     val hijriDate: String = "",

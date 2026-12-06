@@ -8,10 +8,17 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import my.hana.meena.data.model.MeenaUserSettings
 import my.hana.meena.data.system.KeystoreSecretsManager
+import my.hana.meena.data.system.SpendingRepository
+import my.hana.meena.data.finance.FinanceRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "meena_settings")
 
@@ -59,10 +66,78 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    // --- Full backup: settings + spending + budgets + holdings ---
+
     /**
-     * The gemini brief was removed. Delete its saved key (builds before 2026-10-03 also kept a
-     * plain copy in the settings JSON) and rewrite settings without its fields and widget.
+     * Export a full backup containing settings, spending transactions, budgets,
+     * and finance holdings. The format is a JSON object with named sections
+     * so each can be restored independently.
      */
+    fun exportFullBackup(settings: MeenaUserSettings): String {
+        val backup = buildJsonObject {
+            put("meena_backup_version", JsonPrimitive(1))
+            put("settings", json.parseToJsonElement(json.encodeToString(settings)))
+            put("spending_transactions", JsonPrimitive(SpendingRepository.exportJson()))
+            put("spending_budgets", JsonPrimitive(
+                json.encodeToString(SpendingRepository.budgetSerializer, SpendingRepository.budgets())
+            ))
+            put("finance_holdings", JsonPrimitive(FinanceRepository.exportHoldingsJson()))
+            put("finance_sheet_url", JsonPrimitive(FinanceRepository.getSheetUrl()))
+        }
+        return json.encodeToString(JsonObject.serializer(), backup)
+    }
+
+    /**
+     * Import a full backup. Detects whether the JSON is a full backup (has
+     * "meena_backup_version") or a legacy settings-only backup, and handles both.
+     */
+    suspend fun importFullBackup(jsonString: String): Boolean {
+        return try {
+            val root = json.parseToJsonElement(jsonString).jsonObject
+
+            // Detect: full backup has "meena_backup_version", legacy is just settings
+            if (!root.containsKey("meena_backup_version")) {
+                // Legacy settings-only backup
+                return importFromJson(jsonString)
+            }
+
+            // 1. Restore settings
+            val settingsElement = root["settings"]
+            if (settingsElement != null) {
+                val parsed = json.decodeFromString<MeenaUserSettings>(settingsElement.toString())
+                saveSettings(parsed.migrate())
+            }
+
+            // 2. Restore spending transactions
+            val spendingJson = root["spending_transactions"]?.jsonPrimitive?.content
+            if (!spendingJson.isNullOrBlank()) {
+                SpendingRepository.importJson(context, spendingJson)
+            }
+
+            // 3. Restore budgets
+            val budgetsJson = root["spending_budgets"]?.jsonPrimitive?.content
+            if (!budgetsJson.isNullOrBlank()) {
+                SpendingRepository.importBudgets(context, budgetsJson)
+            }
+
+            // 4. Restore finance holdings
+            val holdingsJson = root["finance_holdings"]?.jsonPrimitive?.content
+            if (!holdingsJson.isNullOrBlank()) {
+                FinanceRepository.importHoldingsJson(context, holdingsJson)
+            }
+
+            // 5. Restore sheet URL
+            val sheetUrl = root["finance_sheet_url"]?.jsonPrimitive?.content
+            if (!sheetUrl.isNullOrBlank()) {
+                FinanceRepository.setSheetUrl(context, sheetUrl)
+            }
+
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     suspend fun removeGeminiLeftovers() {
         KeystoreSecretsManager.deleteLegacyGeminiKey(context)
         context.dataStore.edit { preferences ->
@@ -77,4 +152,3 @@ class SettingsRepository(private val context: Context) {
         saveSettings(MeenaUserSettings())
     }
 }
-

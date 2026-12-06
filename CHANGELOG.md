@@ -3,6 +3,34 @@
 All notable changes to Meena. Dates are when the work landed on `main`.
 Versions follow `versionName` in `app/build.gradle.kts`.
 
+## 0.6.0 (7 December 2026)
+
+Spending overhaul, collapsible money sections, threaded conversations. New upload key (fedora reformat). Installs fresh: new signing key, version code 12.
+
+### New
+- **multi-period spending:** day, week, month and year views with pivot tabs and prev/next navigation.
+- **spending budgets:** set a monthly limit per category. progress bars show remaining or over-budget.
+- **delete and recategorise transactions:** tap a transaction for actions, long-press to delete.
+- **csv export:** export spending as csv alongside the existing json export.
+- **date headers in transaction history:** transactions grouped by date with headers.
+- **recurring transaction detection:** merchants that appear across 2+ months flagged as recurring, with fixed vs variable spending breakdown.
+- **collapsible money sections:** tap markets, holdings or exchange rates title to fold. state persists.
+- **threaded conversations:** inbox conversations grouped by app (whatsapp, telegram, etc.) with app headers.
+
+### Changed
+- "chats" renamed to "conversations" throughout the inbox.
+- prayer zone auto-detect improved: friendlier message while finding the zone from location.
+- metric tile labels (hourly average, forecast this week, etc.) now come from string resources.
+- targetSdk bumped from 36 to 37.
+- 10 dead strings removed. all spending labels wired to strings.xml.
+- delete confirmation shows a toast ("transaction removed").
+- categories without a budget show "no budget set" with a tap target to set one.
+
+### Privacy and build
+- new upload keystore generated on fedora (old windows key lost to reformat).
+- 350 unit tests, 0 failed.
+- lint: 0 errors, 4 warnings (newer dep versions, need approval).
+
 ## 0.5.1 (2 December 2026)
 
 Copy and tone refresh + worldwide currency support. Installs over 0.5.0: same signing key, version code 11.

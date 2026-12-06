@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import my.hana.meena.ui.widgets.RefreshPolicy
 import my.hana.meena.ui.widgets.WidgetSpec
@@ -36,6 +38,19 @@ data class SpendingTransaction(
 /** Monthly spending summary computed from stored transactions. */
 data class SpendingMonth(
     val monthKey: String,
+    val total: Double,
+    val count: Int,
+    val byCategory: Map<String, Double>,
+    val topMerchants: List<Pair<String, Double>>
+)
+
+/** Time period for spending views. */
+enum class SpendingPeriod { DAY, WEEK, MONTH, YEAR }
+
+/** Generic spending summary that works for any period. */
+data class SpendingSummary(
+    val periodKey: String,
+    val periodLabel: String,
     val total: Double,
     val count: Int,
     val byCategory: Map<String, Double>,
@@ -90,11 +105,19 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
     private const val PREFS_NAME = "meena_spending"
     private const val KEY_ENC = "spending_enc"
     private const val KEY_PLAIN = "spending_plain"
+    private const val KEY_BUDGET_ENC = "budget_enc"
+    private const val KEY_BUDGET_PLAIN = "budget_plain"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val timeFormat = SimpleDateFormat("hh:mm a", Locale.US)
     private val monthFormat = SimpleDateFormat("yyyy-MM", Locale.US)
+    private val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    private val weekFormat = SimpleDateFormat("yyyy-'W'ww", Locale.US)
+    private val yearFormat = SimpleDateFormat("yyyy", Locale.US)
+    private val dayLabelFormat = SimpleDateFormat("EEE, d MMM", Locale.US)
+    private val weekLabelFormat = SimpleDateFormat("d MMM", Locale.US)
+    private val monthLabelFormat = SimpleDateFormat("MMM yyyy", Locale.US)
 
     // Allowed banking and payment apps (strictly allowlisted)
     val BANK_ALLOWLIST = mapOf(
@@ -197,6 +220,30 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
     /** Export all transactions as a JSON string for backup. */
     fun exportJson(): String = encode(_allTransactions)
 
+    /** Import transactions from a JSON backup string, merging with existing. */
+    fun importJson(context: Context, jsonString: String) {
+        val imported = decode(jsonString) ?: return
+        val existingIds = _allTransactions.map { it.id }.toSet()
+        val newOnes = imported.filter { it.id !in existingIds }
+        if (newOnes.isEmpty()) return
+        _allTransactions = (_allTransactions + newOnes).sortedByDescending { it.timestamp }
+        _transactionsFlow.value = WidgetState.Ready(_allTransactions, System.currentTimeMillis())
+        save(context)
+    }
+
+    /** Export all transactions as CSV for spreadsheet import. */
+    fun exportCsv(): String {
+        val header = "date,time,bank,merchant,channel,category,amount"
+        val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val rows = _allTransactions.map { tx ->
+            val date = dateFormat.format(Date(tx.timestamp))
+            val merchant = tx.merchant.replace(",", ";")
+            val channel = tx.channel.replace(",", ";")
+            "$date,${tx.formattedTime},${tx.bank},${merchant},${channel},${tx.category},${tx.amount}"
+        }
+        return (listOf(header) + rows).joinToString("\n")
+    }
+
     fun addTransaction(
         context: Context? = null,
         bank: String,
@@ -221,6 +268,30 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
         _allTransactions = listOf(newTx) + _allTransactions
         _transactionsFlow.value = WidgetState.Ready(_allTransactions, now)
         if (context != null) save(context)
+    }
+
+    /** Remove a transaction by ID. Returns true if found and removed. */
+    fun deleteTransaction(context: Context? = null, id: String): Boolean {
+        val before = _allTransactions.size
+        _allTransactions = _allTransactions.filter { it.id != id }
+        if (_allTransactions.size == before) return false
+        val now = System.currentTimeMillis()
+        _transactionsFlow.value = if (_allTransactions.isEmpty()) WidgetState.Empty
+            else WidgetState.Ready(_allTransactions, now)
+        if (context != null) save(context)
+        return true
+    }
+
+    /** Update the category of a transaction. Returns true if found. */
+    fun recategorise(context: Context? = null, id: String, newCategory: String): Boolean {
+        val idx = _allTransactions.indexOfFirst { it.id == id }
+        if (idx == -1) return false
+        val tx = _allTransactions[idx]
+        val updated = tx.copy(category = newCategory)
+        _allTransactions = _allTransactions.toMutableList().also { it[idx] = updated }
+        _transactionsFlow.value = WidgetState.Ready(_allTransactions, System.currentTimeMillis())
+        if (context != null) save(context)
+        return true
     }
 
     // --- Monthly summaries ---
@@ -262,6 +333,130 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
         return if (lastMonth > 0) ((thisMonth - lastMonth) / lastMonth) * 100.0 else 0.0
     }
 
+    // --- Multi-period summaries ---
+
+    fun todayKey(): String = dayFormat.format(Date())
+
+    fun thisWeekKey(): String = weekFormat.format(Date())
+
+    fun thisYearKey(): String = yearFormat.format(Date())
+
+    /** Get the period key for "now" given a period type. */
+    fun currentKey(period: SpendingPeriod): String = when (period) {
+        SpendingPeriod.DAY -> todayKey()
+        SpendingPeriod.WEEK -> thisWeekKey()
+        SpendingPeriod.MONTH -> thisMonthKey()
+        SpendingPeriod.YEAR -> thisYearKey()
+    }
+
+    /** Navigate to prev/next period. offset = -1 for previous, +1 for next. */
+    fun navigatePeriod(period: SpendingPeriod, currentKey: String, offset: Int): String {
+        val cal = Calendar.getInstance()
+        when (period) {
+            SpendingPeriod.DAY -> {
+                dayFormat.parse(currentKey)?.let { cal.time = it }
+                cal.add(Calendar.DAY_OF_YEAR, offset)
+                return dayFormat.format(cal.time)
+            }
+            SpendingPeriod.WEEK -> {
+                // Parse "yyyy-Www" format
+                val parts = currentKey.replace("W", "").split("-")
+                if (parts.size == 2) {
+                    cal.set(Calendar.YEAR, parts[0].toIntOrNull() ?: cal.get(Calendar.YEAR))
+                    cal.set(Calendar.WEEK_OF_YEAR, parts[1].toIntOrNull() ?: 1)
+                    cal.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+                }
+                cal.add(Calendar.WEEK_OF_YEAR, offset)
+                return weekFormat.format(cal.time)
+            }
+            SpendingPeriod.MONTH -> {
+                monthFormat.parse(currentKey)?.let { cal.time = it }
+                cal.add(Calendar.MONTH, offset)
+                return monthFormat.format(cal.time)
+            }
+            SpendingPeriod.YEAR -> {
+                cal.set(Calendar.YEAR, currentKey.toIntOrNull() ?: cal.get(Calendar.YEAR))
+                cal.add(Calendar.YEAR, offset)
+                return yearFormat.format(cal.time)
+            }
+        }
+    }
+
+    /** Human-readable label for a period key. */
+    fun periodLabel(period: SpendingPeriod, key: String): String {
+        return when (period) {
+            SpendingPeriod.DAY -> {
+                dayFormat.parse(key)?.let { dayLabelFormat.format(it) } ?: key
+            }
+            SpendingPeriod.WEEK -> {
+                // Show "2 dec – 8 dec" style
+                val cal = Calendar.getInstance()
+                val parts = key.replace("W", "").split("-")
+                if (parts.size == 2) {
+                    cal.set(Calendar.YEAR, parts[0].toIntOrNull() ?: cal.get(Calendar.YEAR))
+                    cal.set(Calendar.WEEK_OF_YEAR, parts[1].toIntOrNull() ?: 1)
+                    cal.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+                    val start = weekLabelFormat.format(cal.time).lowercase()
+                    cal.add(Calendar.DAY_OF_YEAR, 6)
+                    val end = weekLabelFormat.format(cal.time).lowercase()
+                    "$start – $end"
+                } else key
+            }
+            SpendingPeriod.MONTH -> {
+                monthFormat.parse(key)?.let { monthLabelFormat.format(it).lowercase() } ?: key
+            }
+            SpendingPeriod.YEAR -> key
+        }
+    }
+
+    /** Filter transactions for a specific period key. */
+    fun transactionsForPeriod(period: SpendingPeriod, key: String): List<SpendingTransaction> {
+        return _allTransactions.filter { tx ->
+            when (period) {
+                SpendingPeriod.DAY -> dayFormat.format(Date(tx.timestamp)) == key
+                SpendingPeriod.WEEK -> weekFormat.format(Date(tx.timestamp)) == key
+                SpendingPeriod.MONTH -> tx.monthKey == key
+                SpendingPeriod.YEAR -> yearFormat.format(Date(tx.timestamp)) == key
+            }
+        }
+    }
+
+    /** Build a summary for any period. */
+    fun periodSummary(period: SpendingPeriod, key: String): SpendingSummary {
+        val txs = transactionsForPeriod(period, key)
+        val byCategory = txs.groupBy { it.category }.mapValues { (_, v) -> v.sumOf { it.amount } }
+        val topMerchants = txs.groupBy { it.merchant.lowercase() }
+            .mapValues { (_, v) -> v.sumOf { it.amount } }
+            .entries.sortedByDescending { it.value }
+            .take(5)
+            .map { it.key to it.value }
+        return SpendingSummary(
+            periodKey = key,
+            periodLabel = periodLabel(period, key),
+            total = txs.sumOf { it.amount },
+            count = txs.size,
+            byCategory = byCategory,
+            topMerchants = topMerchants
+        )
+    }
+
+    /** Recent summaries for a period type (e.g. last 7 days, last 6 weeks, etc.). */
+    fun recentSummaries(period: SpendingPeriod, count: Int): List<SpendingSummary> {
+        val currentKey = currentKey(period)
+        return (0 until count).map { offset ->
+            val key = navigatePeriod(period, currentKey, -offset)
+            periodSummary(period, key)
+        }
+    }
+
+    /** Percentage change vs previous period. */
+    fun vsLastPeriod(period: SpendingPeriod, key: String): Double {
+        val current = periodSummary(period, key).total
+        val prevKey = navigatePeriod(period, key, -1)
+        val previous = periodSummary(period, prevKey).total
+        return if (previous > 0) ((current - previous) / previous) * 100.0 else 0.0
+    }
+
     fun parseAndRecordFromNotification(context: Context? = null, packageName: String, title: String, text: String): Boolean {
         if (!isOptedIn) return false
 
@@ -296,6 +491,139 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
             amount = amount
         )
         return true
+    }
+
+    // --- Budget ---
+
+    /** Category budgets: category name → monthly limit. Stored encrypted. */
+    private var _budgets: Map<String, Double> = emptyMap()
+    @Volatile private var budgetsLoaded = false
+
+    fun loadBudgets(context: Context) {
+        if (budgetsLoaded) return
+        scope.launch {
+            when (val read = SecureFields.read(store(context), KeystoreSecretsManager.fieldCipher, KEY_BUDGET_ENC, KEY_BUDGET_PLAIN)) {
+                is SecureRead.Value -> {
+                    val text = read.text
+                    if (!text.isNullOrBlank()) {
+                        _budgets = runCatching {
+                            json.decodeFromString(budgetSerializer, text)
+                        }.getOrDefault(emptyMap())
+                    }
+                }
+                SecureRead.Unreadable -> { /* start fresh */ }
+            }
+            budgetsLoaded = true
+        }
+    }
+
+    internal val budgetSerializer = MapSerializer(String.serializer(), Double.serializer())
+
+    private fun saveBudgets(context: Context) {
+        scope.launch {
+            SecureFields.write(
+                store(context), KeystoreSecretsManager.fieldCipher,
+                KEY_BUDGET_ENC, KEY_BUDGET_PLAIN,
+                json.encodeToString(budgetSerializer, _budgets)
+            )
+        }
+    }
+
+    /** Get all budgets. */
+    fun budgets(): Map<String, Double> = _budgets
+
+    /** Import budgets from a JSON backup string, merging with existing. */
+    fun importBudgets(context: Context, jsonString: String) {
+        val imported = runCatching {
+            json.decodeFromString(budgetSerializer, jsonString)
+        }.getOrNull() ?: return
+        _budgets = _budgets + imported
+        budgetsLoaded = true
+        saveBudgets(context)
+    }
+
+    /** Set a monthly budget for a category. 0 or negative removes it. */
+    fun setBudget(context: Context, category: String, limit: Double) {
+        _budgets = if (limit > 0) {
+            _budgets + (category to limit)
+        } else {
+            _budgets - category
+        }
+        saveBudgets(context)
+    }
+
+    /** Get remaining budget for a category in the current month. Null if no budget set. */
+    fun budgetRemaining(category: String): Double? {
+        val limit = _budgets[category] ?: return null
+        val monthKey = thisMonthKey()
+        val spent = _allTransactions
+            .filter { it.monthKey == monthKey && it.category == category }
+            .sumOf { it.amount }
+        return limit - spent
+    }
+
+    /** Get budget progress for a category: Pair(spent, limit). Null if no budget set. */
+    fun budgetProgress(category: String): Pair<Double, Double>? {
+        val limit = _budgets[category] ?: return null
+        val monthKey = thisMonthKey()
+        val spent = _allTransactions
+            .filter { it.monthKey == monthKey && it.category == category }
+            .sumOf { it.amount }
+        return spent to limit
+    }
+
+    /** All categories that have ever been used. */
+    fun allCategories(): List<String> {
+        return _allTransactions.map { it.category }.distinct().sorted()
+    }
+
+    // --- Recurring transaction detection ---
+
+    /**
+     * A recurring transaction: same merchant appears in multiple months with similar amounts.
+     * Amount tolerance: within 20% of the median.
+     */
+    data class RecurringTransaction(
+        val merchant: String,
+        val category: String,
+        val medianAmount: Double,
+        val frequency: Int,
+        val monthsActive: Int,
+        val lastSeen: Long
+    )
+
+    /** Detect recurring transactions by looking for merchants that appear across 2+ months. */
+    fun detectRecurring(): List<RecurringTransaction> {
+        val byMerchant = _allTransactions.groupBy { it.merchant.lowercase() }
+        return byMerchant.mapNotNull { (merchant, txs) ->
+            if (txs.size < 2) return@mapNotNull null
+            val months = txs.map { it.monthKey }.distinct()
+            if (months.size < 2) return@mapNotNull null
+            val amounts = txs.map { it.amount }.sorted()
+            val median = amounts[amounts.size / 2]
+            // Check if amounts are consistent (within 20% of median)
+            val consistent = amounts.all { kotlin.math.abs(it - median) / median < 0.20 }
+            if (!consistent && amounts.size > 3) return@mapNotNull null
+            RecurringTransaction(
+                merchant = merchant,
+                category = txs.first().category,
+                medianAmount = median,
+                frequency = txs.size,
+                monthsActive = months.size,
+                lastSeen = txs.maxOf { it.timestamp }
+            )
+        }.sortedByDescending { it.frequency }
+    }
+
+    /** Total monthly fixed spending (sum of median amounts of recurring transactions). */
+    fun fixedMonthlySpending(): Double {
+        return detectRecurring().sumOf { it.medianAmount }
+    }
+
+    /** Total monthly variable spending (this month's total minus fixed spending). */
+    fun variableMonthlySpending(): Double {
+        val total = monthSummary(thisMonthKey()).total
+        return (total - fixedMonthlySpending()).coerceAtLeast(0.0)
     }
 }
 

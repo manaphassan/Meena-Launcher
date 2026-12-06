@@ -498,6 +498,14 @@ private fun LazyListScope.pagesTab(settingsState: MeenaUserSettings, onUpdate: (
 }
 
 private fun LazyListScope.connectionsTab(settingsState: MeenaUserSettings, context: android.content.Context, open: (String) -> Unit) {
+    // Permissions overview — all in one place
+    item {
+        SettingsPivotRow(
+            title = stringResource(R.string.settings_permissions_title),
+            status = stringResource(R.string.settings_permissions_hint),
+            onClick = { open("account:permissions") }
+        )
+    }
     settingsGroupLabel(R.string.settings_group_where)
     item {
         SettingsPivotRow(
@@ -992,6 +1000,167 @@ private fun TickerListEditor(
                 toRemove = null
             },
             onDismiss = { toRemove = null }
+        )
+    }
+}
+
+/**
+ * All permissions in one page — each row shows the status and taps to grant.
+ * Meena UI: no cards, no borders, clean type hierarchy, lowercase.
+ */
+@Composable
+private fun PermissionsPage(context: android.content.Context) {
+    val accent = MaterialTheme.colorScheme.primary
+
+    // Runtime permission launcher
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()
+    ) { /* status is refreshed via recomposition */ }
+
+    // Check all permissions on each recomposition
+    val hasLocation = my.hana.meena.data.system.DeviceLocationHelper.hasLocationPermission(context)
+    val hasCalendar = my.hana.meena.data.system.DeviceCalendarRepository.hasCalendarPermission(context)
+    val hasNotifications = NotificationRepository.isNotificationAccessGranted(context)
+    val hasContacts = androidx.core.content.ContextCompat.checkSelfPermission(
+        context, android.Manifest.permission.READ_CONTACTS
+    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    val hasCamera = androidx.core.content.ContextCompat.checkSelfPermission(
+        context, android.Manifest.permission.CAMERA
+    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    val hasBluetooth = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+        androidx.core.content.ContextCompat.checkSelfPermission(
+            context, android.Manifest.permission.BLUETOOTH_CONNECT
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    } else true
+    val hasScreenTime = my.hana.meena.data.system.ScreenTimeRepository.hasAccess(context)
+    val hasHealth = (my.hana.meena.data.health.HealthRepository.state.value as? my.hana.meena.ui.widgets.WidgetState.Ready)?.data?.hasPermissions ?: false
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = my.hana.meena.theme.MeenaSpacing.m),
+        verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)
+    ) {
+        // Location
+        PermissionRow(
+            title = stringResource(R.string.permission_location_title),
+            hint = stringResource(R.string.permission_location_hint),
+            granted = hasLocation,
+            onClick = {
+                launcher.launch(arrayOf(
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                    android.Manifest.permission.ACCESS_FINE_LOCATION
+                ))
+            }
+        )
+
+        // Calendar
+        PermissionRow(
+            title = stringResource(R.string.permission_calendar_title),
+            hint = stringResource(R.string.permission_calendar_hint),
+            granted = hasCalendar,
+            onClick = {
+                launcher.launch(arrayOf(android.Manifest.permission.READ_CALENDAR))
+            }
+        )
+
+        // Notifications (special permission — opens Android settings)
+        PermissionRow(
+            title = stringResource(R.string.permission_notifications_title),
+            hint = stringResource(R.string.permission_notifications_hint),
+            granted = hasNotifications,
+            onClick = {
+                NotificationRepository.openNotificationSettings(context)
+            }
+        )
+
+        // Contacts
+        PermissionRow(
+            title = stringResource(R.string.permission_contacts_title),
+            hint = stringResource(R.string.permission_contacts_hint),
+            granted = hasContacts,
+            onClick = {
+                launcher.launch(arrayOf(android.Manifest.permission.READ_CONTACTS))
+            }
+        )
+
+        // Camera
+        PermissionRow(
+            title = stringResource(R.string.permission_camera_title),
+            hint = stringResource(R.string.permission_camera_hint),
+            granted = hasCamera,
+            onClick = {
+                launcher.launch(arrayOf(android.Manifest.permission.CAMERA))
+            }
+        )
+
+        // Bluetooth
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            PermissionRow(
+                title = stringResource(R.string.permission_bluetooth_title),
+                hint = stringResource(R.string.permission_bluetooth_hint),
+                granted = hasBluetooth,
+                onClick = {
+                    launcher.launch(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT))
+                }
+            )
+        }
+
+        // Screen time (special permission — opens Android settings)
+        PermissionRow(
+            title = stringResource(R.string.permission_screen_time_title),
+            hint = stringResource(R.string.permission_screen_time_hint),
+            granted = hasScreenTime,
+            onClick = {
+                my.hana.meena.data.system.ScreenTimeRepository.openAccessSettings(context)
+            }
+        )
+
+        // Health Connect (special permission — opens Health Connect)
+        PermissionRow(
+            title = stringResource(R.string.permission_health_title),
+            hint = stringResource(R.string.permission_health_hint),
+            granted = hasHealth,
+            onClick = {
+                my.hana.meena.data.health.HealthRepository.openHealthConnectSettings(context)
+            }
+        )
+    }
+}
+
+/** One permission row: title, hint, status badge, tap to grant. */
+@Composable
+private fun PermissionRow(
+    title: String,
+    hint: String,
+    granted: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .metroClickable(onClick = onClick)
+            .padding(vertical = my.hana.meena.theme.MeenaSpacing.s),
+        horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MeenaTextWhite
+            )
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.bodySmall,
+                color = MeenaTextMuted
+            )
+        }
+        Text(
+            text = stringResource(if (granted) R.string.permission_granted else R.string.permission_not_granted),
+            style = MaterialTheme.typography.labelSmall,
+            color = if (granted) my.hana.meena.theme.MeenaProfitGreen else MaterialTheme.colorScheme.error
         )
     }
 }
@@ -1557,6 +1726,19 @@ private fun SubPageContainer(
                     settingsState = settingsState,
                     onUpdate = onUpdate
                 )
+            }
+        }
+
+        subPageId == "account:permissions" -> {
+            item {
+                MetroSubPageHeader(
+                    parentTitle = stringResource(R.string.settings_tab_connections),
+                    pageTitle = stringResource(R.string.settings_permissions_title),
+                    onBack = onBack
+                )
+            }
+            item {
+                PermissionsPage(context = context)
             }
         }
 

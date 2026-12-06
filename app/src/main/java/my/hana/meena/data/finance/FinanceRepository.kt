@@ -276,6 +276,57 @@ object FinanceRepository : WidgetSpec<FinanceData> {
         evaluateState()
     }
 
+    /** Export holdings as a JSON array string for backup. */
+    fun exportHoldingsJson(): String {
+        val arr = org.json.JSONArray()
+        for (h in holdingsList) {
+            val obj = org.json.JSONObject().apply {
+                put("id", h.id)
+                put("symbol", h.symbol)
+                put("name", h.name)
+                put("shares", h.shares)
+                put("averageCost", h.averageCost)
+                put("currentPrice", h.currentPrice)
+                put("currency", h.currency)
+                put("groupName", h.groupName)
+            }
+            arr.put(obj)
+        }
+        return arr.toString()
+    }
+
+    /** Import holdings from a JSON array string, merging with existing. */
+    fun importHoldingsJson(context: Context, jsonString: String) {
+        try {
+            ensureLoaded(context)
+            if (isStorageLocked) return
+            val arr = org.json.JSONArray(jsonString)
+            val existingIds = holdingsList.map { it.id }.toSet()
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                val id = obj.optString("id", java.util.UUID.randomUUID().toString())
+                if (id in existingIds) continue
+                holdingsList.add(
+                    FinanceHolding(
+                        id = id,
+                        symbol = obj.optString("symbol"),
+                        name = obj.optString("name"),
+                        shares = obj.optDouble("shares", 0.0),
+                        averageCost = obj.optDouble("averageCost", 0.0),
+                        currentPrice = obj.optDouble("currentPrice", 0.0),
+                        currency = obj.optString("currency", "MYR"),
+                        groupName = obj.optString("groupName", "portfolio")
+                    )
+                )
+            }
+            saveData(context)
+            evaluateState()
+        } catch (_: Exception) {}
+    }
+
+    /** Get the configured Google Sheets URL for backup. */
+    fun getSheetUrl(): String = sheetUrlConfigured
+
     fun setSheetUrl(context: Context, url: String) {
         ensureLoaded(context)
         if (isStorageLocked) return

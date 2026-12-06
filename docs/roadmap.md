@@ -4,25 +4,27 @@ Status on 2 December 2026. Plan of record: [`meena-ui-fix-plan.md`](meena-ui-fix
 
 ## Where we are
 
-**Version 0.5.1** (2 December 2026). Built and tested on a TECNO KL8 (Android 14).
+**Version 0.6.0** (7 December 2026). Built on Fedora, tested on a TECNO KL8 (Android 14).
 **Blocked on:** a personal Google Play developer account (owner; on hold for now, 16 Nov 2026).
 
-**New in 0.5.1:**
-- **Currency picker:** 28 currencies in settings, connections, money. Changes both the display symbol and the API base currency for all finance features.
-- **Currency auto-detect:** on first run, meena picks your currency from your phone's locale. Malaysian users keep MYR; others get their local currency.
-- **International spending tracker:** regex matches 30+ currency symbols. Bank allowlist expanded from 14 Malaysian apps to 36 apps (US, UK, AU, SG, international).
-- **International default feeds:** TechCrunch and Hacker News out of the box. Suggested feeds include BBC, Reuters, The Verge, Al Jazeera.
-- **Casual worldwide copy:** all user-facing strings, Play Store listing, tester guide and privacy policy rewritten.
-- **All dependencies bumped:** AGP 9.5.3, Kotlin 2.4.21, Compose BOM 2026.09.00, OkHttp 5.5.1, Gradle 9.9.3, compileSdk 37.
-- **All deprecated API warnings fixed.** Compiler warnings: 0. Lint: 0 errors, 4 warnings (blocked on SDK 37.1).
-- 19 unused strings removed, 1 unused font removed, jargon stripped throughout.
+**New in 0.6.0:**
+- **Multi-period spending:** day, week, month and year views with pivot tabs, prev/next navigation, adaptive metrics and trend charts.
+- **Spending budgets:** monthly limit per category with progress bars.
+- **Delete and recategorise transactions:** tap for actions, long-press to delete.
+- **CSV export:** export spending as csv alongside json.
+- **Date headers:** transaction history grouped by date.
+- **Recurring detection:** merchants across 2+ months flagged, fixed vs variable spending.
+- **Collapsible money sections:** tap markets, holdings or exchange rates to fold. persists.
+- **Threaded conversations:** inbox grouped by app.
+- "chats" → "conversations". targetSdk 36→37. 10 dead strings removed.
+- New upload key on Fedora. 350 unit tests, 0 failed. Lint: 4 warnings.
 
-| Check | Result (2 Dec 2026, 0.5.1) |
+| Check | Result (7 Dec 2026, 0.6.0) |
 |---|---|
-| Unit tests | 321 live, 321 demo, 0 failed |
+| Unit tests | 350 live, 0 failed |
 | Lint | 0 errors, 4 warnings |
-| Compiler warnings | 0 |
-| Release build | Signed with the upload key |
+| Compiler warnings | 3 (pre-existing) |
+| Release build | Signed with new upload key |
 
 **New in 0.4.0:**
 - **Unified WP8-style tile grid:** large, wide, and normal tiles flow together in one grid with uniform gaps. The old separate large-tile section is gone; `packGrid` places mixed sizes in reading order.
@@ -53,7 +55,7 @@ Status on 2 December 2026. Plan of record: [`meena-ui-fix-plan.md`](meena-ui-fix
 
 ## Next (in order)
 
-1. **Play developer account** (owner; on hold for now). Then Play App Signing with the existing upload key (`D:\HaNa_Innovation\keys\meena-upload.jks`).
+1. **Play developer account** (owner; on hold for now). Then Play App Signing with the upload key (`/home/l51/keys/meena-upload.jks`; generated 7 Dec 2026 after the Windows disk was reformatted to Fedora).
 2. **Internal test**, then **closed test**: 12 testers opted in for 14 continuous days (personal account rule). Tester guide: https://manaphassan.github.io/Meena-Launcher/tester-guide/
 3. **Task test** (`task-test-plan.md`) with 5 people, to measure UI area 4. Proposed: AIO Launcher against Meena on the Sony; waiting for the owner's yes.
 4. **Play Console forms:** Data safety (answers in `play-store-compliance.md`), financial features declaration (check how the crypto and gold prices are answered), Health Connect declaration, content rating, target audience 13+.
