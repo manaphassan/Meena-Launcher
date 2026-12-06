@@ -1,9 +1,9 @@
 # Google Play Console Compliance & Data Safety Guide
 
 **Application:** Meena (`my.hana.meena`)  
-**Target SDK:** 36 (Android 16 / 15)  
+**Target SDK:** 37  
 **Track:** Closed Test (Personal Developer Account)  
-**Document Date:** October 2026 (updated 2 December 2026: contacts for people mosaic, spending persistence with encrypted storage, business card vCard QR, briefing engine, custom HTML card renderer, flashlight quick action)  
+**Document Date:** October 2026 (updated 7 December 2026: full backup (settings + spending + holdings), spending budgets, CSV export, recurring transaction detection, contacts permission, permissions page in settings)  
 
 ---
 
@@ -53,7 +53,10 @@ Checked against Play's [Data safety help](https://support.google.com/googleplay/
 | Bluetooth device names and battery | Phone only; widget off by default |
 | Contact photos (READ_CONTACTS) | Phone only; people mosaic widget, off by default. Names and photos stay on device. |
 | Business card fields (name, title, email, etc.) | Phone only; entered by user in settings, encoded as vCard QR on device |
-| Spending transactions (encrypted) | Phone only; parsed from bank notifications, Keystore-encrypted, exportable as JSON by user |
+| Spending transactions (encrypted) | Phone only; parsed from bank notifications, Keystore-encrypted, exportable as JSON or CSV by user |
+| Spending budgets (encrypted) | Phone only; category monthly limits, Keystore-encrypted, included in full backup |
+| Finance holdings (encrypted) | Phone only; user-entered portfolio, Keystore-encrypted, included in full backup |
+| Full backup file | Phone only; user-initiated export contains settings, spending, budgets and holdings as one JSON. Shared via Android's share sheet to wherever the user chooses. Never sent to any server by Meena |
 | Personal identifiers, device IDs | Not collected at all |
 
 **Not user data (no row needed):** news pictures are fetched from the feed sites the user added. Links the user taps ("open on" for news, "open in maps") open in the user's own browser or app, and Meena sends those sites nothing.
@@ -68,7 +71,7 @@ Checked against Play's [Data safety help](https://support.google.com/googleplay/
 
 ### 2.2 Notification Listener Service (`BIND_NOTIFICATION_LISTENER_SERVICE`)
 - **Justification for Google Play Review:**  
-  *"Meena provides a unified 'Inbox' hub and an opt-in offline spending ledger. The notification listener service is required to read incoming message titles and alerts so users can review notifications directly from the launcher home screen without pulling down the notification shade. In addition, user-approved banking alerts are parsed in memory to record transaction amounts locally. No notification content is logged, persisted without encryption, or transmitted to any external server."*
+  *"Meena provides a unified 'Inbox' hub (conversations, email, alerts) and an opt-in offline spending ledger. The notification listener service is required to read incoming message titles and alerts so users can review conversations and notifications directly from the launcher home screen without pulling down the notification shade. In addition, user-approved banking alerts are parsed in memory to record transaction amounts locally. No notification content is logged, persisted without encryption, or transmitted to any external server."*
 - **Prominent Disclosure Implementation:**  
   A prominent modal dialog is presented to the user prior to directing them to system Notification Access settings, clearly stating that notifications are processed locally on-device.
 
@@ -141,6 +144,8 @@ In accordance with Google Play Developer Policy and Meena architecture rules:
   3. An optional offline spending ledger parsed from device notification text.
   4. A markets widget showing daily reference prices for gold, silver, bitcoin and ether (Frankfurter), labelled "a rough guide, not for buying or selling". No trading, wallets or advice.
   5. A kijang emas widget showing Bank Negara Malaysia's published buy and sell prices for the Kijang Emas coin.
+  6. A monthly category budget tracker where the user sets spending limits per category. Stored encrypted on-device only.
+  7. Recurring transaction detection: identifies merchants appearing across 2+ months. Computed locally, never shared.
 
 ---
 

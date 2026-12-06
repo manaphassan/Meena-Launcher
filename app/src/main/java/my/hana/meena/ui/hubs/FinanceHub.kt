@@ -1223,6 +1223,9 @@ private fun SpendingDetailPage(
         }
     }
     val budgets = remember(allTransactions) { SpendingRepository.budgets() }
+    val recurring = remember(allTransactions) { SpendingRepository.detectRecurring() }
+    val fixedSpending = remember(allTransactions) { SpendingRepository.fixedMonthlySpending() }
+    val variableSpending = remember(allTransactions) { SpendingRepository.variableMonthlySpending() }
 
     // Metrics that adapt per period — using stringResource for all labels
     val cal = java.util.Calendar.getInstance()
@@ -1894,6 +1897,107 @@ private fun SpendingDetailPage(
                     }
                 }
             }
+
+            // Recurring transactions (month view only)
+            if (selectedPeriod == SpendingPeriod.MONTH && recurring.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.spending_recurring),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MeenaTextWhite,
+                            modifier = Modifier.padding(top = my.hana.meena.theme.MeenaSpacing.m)
+                        )
+                    }
+                    // Fixed vs variable summary
+                    item {
+                        val total = (fixedSpending + variableSpending).coerceAtLeast(1.0)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.spending_fixed),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MeenaTextMuted
+                                )
+                                Text(
+                                    text = "$currencySymbol %.0f".format(fixedSpending),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MeenaTextWhite
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.spending_variable),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MeenaTextMuted
+                                )
+                                Text(
+                                    text = "$currencySymbol %.0f".format(variableSpending),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MeenaTextWhite
+                                )
+                            }
+                        }
+                        // Mini bar showing fixed vs variable proportion
+                        Spacer(modifier = Modifier.height(my.hana.meena.theme.MeenaSpacing.s))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .weight((fixedSpending / total).toFloat().coerceIn(0.02f, 0.98f))
+                                    .fillMaxHeight()
+                                    .background(accent)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight((variableSpending / total).toFloat().coerceIn(0.02f, 0.98f))
+                                    .fillMaxHeight()
+                                    .background(accent.copy(alpha = 0.3f))
+                            )
+                        }
+                    }
+                    // Individual recurring items
+                    recurring.take(5).forEach { rec ->
+                        item(key = "recurring-${rec.merchant}") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .padding(vertical = my.hana.meena.theme.MeenaSpacing.s),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = rec.merchant,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MeenaTextWhite
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            R.string.spending_recurring_hint,
+                                            rec.monthsActive.toString(),
+                                            currencySymbol,
+                                            "%.2f".format(rec.medianAmount)
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MeenaTextMuted
+                                    )
+                                }
+                                Text(
+                                    text = rec.category,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MeenaTextMuted
+                                )
+                            }
+                        }
+                    }
+                }
 
             // Top merchants
             if (summary.topMerchants.isNotEmpty()) {
