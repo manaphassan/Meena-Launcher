@@ -540,6 +540,30 @@ fun MeenaHomeScreen(
     val backupImportFailedMsg = stringResource(R.string.backup_import_failed)
     val backupRestoredMsg = stringResource(R.string.backup_restored)
     val backupParseFailedMsg = stringResource(R.string.backup_parse_failed)
+    val backupSavedMsg = stringResource(R.string.backup_shared)
+    val backupSaveFailedMsg = stringResource(R.string.backup_share_failed)
+
+    // Pending backup JSON to write once the user picks a location
+    var pendingBackupJson by remember { mutableStateOf<String?>(null) }
+
+    val exportBackupLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri == null || pendingBackupJson == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(pendingBackupJson!!.toByteArray())
+                }
+                my.hana.meena.ui.components.MetroMessage.show(backupSavedMsg)
+            } catch (e: Exception) {
+                my.hana.meena.ui.components.MetroMessage.show(backupSaveFailedMsg)
+            } finally {
+                pendingBackupJson = null
+            }
+        }
+    }
+
     val importBackupLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
@@ -1258,17 +1282,8 @@ fun MeenaHomeScreen(
                 },
                 onExportBackup = {
                     coroutineScope.launch {
-                        val exported = settingsRepository.exportFullBackup(userSettings)
-                        try {
-                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "application/json"
-                                putExtra(Intent.EXTRA_SUBJECT, "meena-backup.json")
-                                putExtra(Intent.EXTRA_TEXT, exported)
-                            }
-                            context.startActivity(Intent.createChooser(shareIntent, backupSharedMsg))
-                        } catch (e: Exception) {
-                            my.hana.meena.ui.components.MetroMessage.show(backupShareFailedMsg)
-                        }
+                        pendingBackupJson = settingsRepository.exportFullBackup(userSettings)
+                        exportBackupLauncher.launch("meena-backup.json")
                     }
                 },
                 onImportBackup = {
