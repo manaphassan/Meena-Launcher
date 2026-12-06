@@ -20,3 +20,6 @@ local.properties
 keystore.properties
 *.jks
 *.keystore
+
+# Graphify generated graph (rebuilt locally via git hooks)
+graphify-out/
