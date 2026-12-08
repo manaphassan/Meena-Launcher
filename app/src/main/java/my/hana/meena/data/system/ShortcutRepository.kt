@@ -170,17 +170,18 @@ object ShortcutRepository {
 
     private fun drawableToBitmap(drawable: Drawable): Bitmap {
         val size = 144
-        // Extract foreground from adaptive icons to avoid circular mask on contact photos
+        // Adaptive icons (contact photos from chat apps): draw both layers without Android's mask,
+        // then keep only the middle 72 of the 108dp layer, the part meant to be seen. Cropping a
+        // hair inside it hides the padding edge. Drawn large because shortcut tiles fill a 2x2 tile.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && drawable is AdaptiveIconDrawable) {
-            val fg = drawable.foreground
-            if (fg != null) {
-                val w = if (fg.intrinsicWidth in 1..size) fg.intrinsicWidth else size
-                val h = if (fg.intrinsicHeight in 1..size) fg.intrinsicHeight else size
-                val bmp = createBitmap(w, h)
-                fg.setBounds(0, 0, w, h)
-                fg.draw(Canvas(bmp))
-                return if (w > size || h > size) bmp.scale(size, size) else bmp
-            }
+            val full = 432
+            val bmp = createBitmap(full, full)
+            val canvas = Canvas(bmp)
+            drawable.background?.apply { setBounds(0, 0, full, full); draw(canvas) }
+            drawable.foreground?.apply { setBounds(0, 0, full, full); draw(canvas) }
+            val inner = (full * 0.64f).toInt()
+            val offset = (full - inner) / 2
+            return Bitmap.createBitmap(bmp, offset, offset, inner, inner)
         }
         if (drawable is BitmapDrawable && drawable.bitmap != null) {
             val bmp = drawable.bitmap
