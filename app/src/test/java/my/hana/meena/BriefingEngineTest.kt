@@ -50,7 +50,7 @@ class BriefingEngineTest {
         )
         assertNotNull(story)
         val evening = story!!.lines.joinToString(" ")
-        assertTrue(evening.contains("3h 0m screen time"))
+        assertTrue(evening.contains("3h screen time"))
         assertTrue(evening.contains("45.50 spent"))
         assertTrue(evening.contains("5 unread"))
     }
@@ -112,6 +112,54 @@ class BriefingEngineTest {
         assertNotNull(story)
         val text = story!!.lines.joinToString(" ")
         assertTrue("should mention the event or clear time", text.contains("review") || text.contains("clear"))
+    }
+
+    @Test
+    fun duplicateBirthdaysAreToldOnceAndReadNaturally() {
+        val now = at("2026-12-08 22:30")
+        fun bday(id: Long, title: String) = DeviceCalendarEvent(
+            id, title, at("2026-12-08 00:00"), at("2026-12-09 00:00"), isAllDay = true
+        )
+        val story = BriefingEngine.build(
+            nowMillis = now,
+            birthdayEvents = listOf(
+                bday(1, "Siti Hajar's birthday"),
+                bday(2, "Sultan of Selangor\u2019s birthday"),
+                bday(3, "Sultan of Selangor\u2019s birthday"),
+                bday(4, "Sultan of Selangor's birthday")
+            )
+        )
+        assertEquals("birthdays today: siti hajar and sultan of selangor.", story!!.lines[0])
+    }
+
+    @Test
+    fun birthdaysOnComingDaysAreNotToldToday() {
+        val now = at("2026-12-08 09:00")
+        val later = DeviceCalendarEvent(
+            7, "Ali's birthday", at("2026-12-11 00:00"), at("2026-12-12 00:00"), isAllDay = true
+        )
+        val story = BriefingEngine.build(nowMillis = now, tempC = 28.0, birthdayEvents = listOf(later))
+        assertTrue(story!!.lines.none { it.contains("birthday") })
+    }
+
+    @Test
+    fun eveningFoldsTheDayIntoOneLine() {
+        val now = at("2026-12-08 22:30")
+        val story = BriefingEngine.build(
+            nowMillis = now,
+            tempC = 26.0,
+            weatherCondition = "overcast",
+            steps = 3589,
+            screenMinutes = 356,
+            unreadCount = 1
+        )
+        assertEquals(
+            listOf(
+                "good evening. 26 degrees, overcast.",
+                "today: 3589 steps, 5h 56m screen time and 1 unread."
+            ),
+            story!!.lines
+        )
     }
 
     @Test

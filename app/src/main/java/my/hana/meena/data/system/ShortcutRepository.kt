@@ -5,6 +5,7 @@ import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -169,6 +170,18 @@ object ShortcutRepository {
 
     private fun drawableToBitmap(drawable: Drawable): Bitmap {
         val size = 144
+        // Extract foreground from adaptive icons to avoid circular mask on contact photos
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && drawable is AdaptiveIconDrawable) {
+            val fg = drawable.foreground
+            if (fg != null) {
+                val w = if (fg.intrinsicWidth in 1..size) fg.intrinsicWidth else size
+                val h = if (fg.intrinsicHeight in 1..size) fg.intrinsicHeight else size
+                val bmp = createBitmap(w, h)
+                fg.setBounds(0, 0, w, h)
+                fg.draw(Canvas(bmp))
+                return if (w > size || h > size) bmp.scale(size, size) else bmp
+            }
+        }
         if (drawable is BitmapDrawable && drawable.bitmap != null) {
             val bmp = drawable.bitmap
             return if (bmp.width <= size && bmp.height <= size) bmp
