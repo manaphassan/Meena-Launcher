@@ -1,5 +1,6 @@
 package my.hana.meena.ui.hubs
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -74,8 +75,15 @@ fun NearbyMapSubPage(
 
     val placeName = ClockInfo.placeName(location.locationName, location.isGpsActive)
     val sky = rememberSkyInfo(location, is24Hour, slots)
-    val compass = rememberCompass(active = ringsOn && location.isGpsActive, location = location)
+    var showCheck by remember { mutableStateOf(false) }
+    // The map compass pauses while the check reads the sensors directly.
+    val compass = rememberCompass(active = ringsOn && location.isGpsActive && !showCheck, location = location)
     val controller = remember { NearbyMapController() }
+
+    if (showCheck) {
+        CompassCheckPage(animate = animate, onBack = { showCheck = false })
+        return
+    }
 
     // A short buzz each time the phone comes round to face the qibla.
     val heading = compass.heading
@@ -191,8 +199,13 @@ fun NearbyMapSubPage(
                         else -> stringResource(R.string.map_compass_waiting)
                     },
                     style = MaterialTheme.typography.labelSmall,
-                    color = MeenaTextMuted
+                    color = if (compass.unsteady) MaterialTheme.colorScheme.primary else MeenaTextMuted,
+                    modifier = if (compass.unsteady) Modifier.metroClickable { showCheck = true } else Modifier
                 )
+            }
+
+            if (compass.available) {
+                MapAction(stringResource(R.string.compass_check_open)) { showCheck = true }
             }
 
             Column(modifier = Modifier.padding(top = MeenaSpacing.s)) {
@@ -311,4 +324,199 @@ private fun MapAction(text: String, onClick: () -> Unit) {
             .metroClickable(onClick = onClick)
             .padding(vertical = MeenaSpacing.m)
     )
+}
+
+/**
+ * Compass check: live calibration from the magnetometer, the field strength (metal nearby pulls it
+ * off) and whether the gyroscope reacts, with a figure 8 guide to trace while calibrating.
+ */
+@Composable
+private fun CompassCheckPage(animate: Boolean, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    var report by remember { mutableStateOf<my.hana.meena.data.system.SensorReport?>(null) }
+    val check = remember { my.hana.meena.data.system.SensorCheck(context.applicationContext) { report = it } }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        check.start()
+        onPauseOrDispose { check.stop() }
+    }
+    androidx.activity.compose.BackHandler(onBack = onBack)
+
+    val r = report
+    val calibration = my.hana.meena.data.system.SensorRules.calibration(r?.compassAccuracy)
+    val field = r?.fieldMicroTesla?.let { my.hana.meena.data.system.SensorRules.field(it) }
+    val ready = r?.hasCompass == true &&
+        calibration == my.hana.meena.data.system.SensorRules.Calibration.GOOD &&
+        field == my.hana.meena.data.system.SensorRules.Field.NORMAL
+    LaunchedEffect(ready) { if (ready) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(my.hana.meena.theme.LocalMeenaPalette.current.background)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = MeenaSpacing.l, end = MeenaSpacing.l, top = MeenaSpacing.l, bottom = MeenaSpacing.m),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_thin_back),
+                contentDescription = stringResource(R.string.settings_back),
+                tint = MeenaTextWhite,
+                modifier = Modifier
+                    .size(48.dp)
+                    .metroClickable(onClick = onBack)
+                    .padding(MeenaSpacing.m)
+            )
+            Spacer(modifier = Modifier.width(MeenaSpacing.s))
+            Text(
+                text = stringResource(R.string.compass_check_title),
+                style = MaterialTheme.typography.displayMedium,
+                color = MeenaTextWhite,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = MeenaSpacing.l),
+            verticalArrangement = Arrangement.spacedBy(MeenaSpacing.m)
+        ) {
+            Text(
+                text = stringResource(R.string.compass_check_intro),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MeenaTextMuted
+            )
+
+            FigureEightGuide(
+                animate = animate && !ready,
+                color = if (ready) my.hana.meena.theme.MeenaProfitGreen else MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 120.dp)
+                    .padding(vertical = MeenaSpacing.m)
+            )
+
+            val accent = MaterialTheme.colorScheme.primary
+            val green = my.hana.meena.theme.MeenaProfitGreen
+            val warn = MaterialTheme.colorScheme.error
+
+            CheckRow(
+                label = stringResource(R.string.compass_check_compass),
+                value = when {
+                    r == null -> stringResource(R.string.compass_state_checking)
+                    !r.hasCompass -> stringResource(R.string.compass_state_none)
+                    else -> when (calibration) {
+                        my.hana.meena.data.system.SensorRules.Calibration.CHECKING -> stringResource(R.string.compass_state_checking)
+                        my.hana.meena.data.system.SensorRules.Calibration.GOOD -> stringResource(R.string.compass_state_good)
+                        my.hana.meena.data.system.SensorRules.Calibration.OKAY -> stringResource(R.string.compass_state_okay)
+                        my.hana.meena.data.system.SensorRules.Calibration.NEEDS_CALIBRATING -> stringResource(R.string.compass_state_calibrate)
+                    }
+                },
+                color = when {
+                    r == null || !r.hasCompass -> MeenaTextMuted
+                    calibration == my.hana.meena.data.system.SensorRules.Calibration.GOOD -> green
+                    calibration == my.hana.meena.data.system.SensorRules.Calibration.NEEDS_CALIBRATING -> warn
+                    else -> accent
+                }
+            )
+
+            if (r?.hasCompass == true && r.fieldMicroTesla != null) {
+                val uT = r.fieldMicroTesla.roundToInt()
+                CheckRow(
+                    label = stringResource(R.string.compass_check_field),
+                    value = when (field) {
+                        my.hana.meena.data.system.SensorRules.Field.STRONG -> stringResource(R.string.compass_field_strong, uT)
+                        my.hana.meena.data.system.SensorRules.Field.WEAK -> stringResource(R.string.compass_field_weak, uT)
+                        else -> stringResource(R.string.compass_field_normal, uT)
+                    },
+                    color = if (field == my.hana.meena.data.system.SensorRules.Field.NORMAL) green else warn
+                )
+            }
+
+            CheckRow(
+                label = stringResource(R.string.compass_check_gyro),
+                value = when {
+                    r == null -> stringResource(R.string.compass_state_checking)
+                    !r.hasGyro -> stringResource(R.string.compass_state_none)
+                    r.gyroMoved -> stringResource(R.string.compass_gyro_working)
+                    else -> stringResource(R.string.compass_gyro_waiting)
+                },
+                color = when {
+                    r == null || !r.hasGyro -> MeenaTextMuted
+                    r.gyroMoved -> green
+                    else -> accent
+                }
+            )
+
+            if (ready) {
+                Text(
+                    text = stringResource(R.string.compass_check_done),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = green
+                )
+            }
+            if (r != null && !r.hasGyro) {
+                Text(
+                    text = stringResource(R.string.compass_check_no_gyro),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MeenaTextMuted
+                )
+            }
+            Spacer(modifier = Modifier.heightIn(min = 48.dp))
+        }
+    }
+}
+
+@Composable
+private fun CheckRow(label: String, value: String, color: androidx.compose.ui.graphics.Color) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+    ) {
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = MeenaTextMuted)
+        Text(text = value, style = MaterialTheme.typography.titleLarge, color = color)
+    }
+}
+
+/** A thin figure 8 with a dot tracing it, the motion that calibrates the compass. Still when [animate] is off. */
+@Composable
+private fun FigureEightGuide(animate: Boolean, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    val t = if (animate) {
+        val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "figure8")
+        val v by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2 * Math.PI).toFloat(),
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                androidx.compose.animation.core.tween(2400, easing = androidx.compose.animation.core.LinearEasing)
+            ),
+            label = "figure8t"
+        )
+        v
+    } else 0f
+    androidx.compose.foundation.Canvas(modifier = modifier) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val a = minOf(size.width * 0.32f, size.height * 0.9f)
+        // Lemniscate of Gerono: x = a cos(s), y = a sin(s) cos(s), a sideways 8.
+        fun point(s: Float) = androidx.compose.ui.geometry.Offset(
+            cx + a * kotlin.math.cos(s),
+            cy + a * kotlin.math.sin(s) * kotlin.math.cos(s)
+        )
+        val path = androidx.compose.ui.graphics.Path()
+        val steps = 96
+        for (i in 0..steps) {
+            val p = point(i * (2 * Math.PI).toFloat() / steps)
+            if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
+        }
+        drawPath(path, color.copy(alpha = 0.4f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
+        drawCircle(color, radius = 5.dp.toPx(), center = point(t))
+    }
 }
