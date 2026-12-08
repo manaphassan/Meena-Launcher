@@ -17,11 +17,13 @@ Status on 2 December 2026. Plan of record: [`meena-ui-fix-plan.md`](meena-ui-fix
 - **Collapsible money sections:** tap markets, holdings or exchange rates to fold. persists.
 - **Threaded conversations:** inbox grouped by app.
 - "chats" → "conversations". targetSdk 36→37. 10 dead strings removed.
-- New upload key on Fedora. 350 unit tests, 0 failed. Lint: 4 warnings.
+- Full backup to a file, permissions page, health detail page, compass and gyroscope check on nearby.
+- Natural briefing copy, weather detail follows a worse daily forecast, full-bleed contact tiles.
+- New upload key on Fedora. 356 unit tests, 0 failed. Lint: 4 warnings.
 
-| Check | Result (7 Dec 2026, 0.6.0) |
+| Check | Result (8 Dec 2026, 0.6.0) |
 |---|---|
-| Unit tests | 350 live, 0 failed |
+| Unit tests | 356 live, 0 failed |
 | Lint | 0 errors, 4 warnings |
 | Compiler warnings | 3 (pre-existing) |
 | Release build | Signed with new upload key |

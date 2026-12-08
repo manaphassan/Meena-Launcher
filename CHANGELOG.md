@@ -16,6 +16,11 @@ Spending overhaul, collapsible money sections, threaded conversations. New uploa
 - **recurring transaction detection:** merchants that appear across 2+ months flagged as recurring, with fixed vs variable spending breakdown.
 - **collapsible money sections:** tap markets, holdings or exchange rates title to fold. state persists.
 - **threaded conversations:** inbox conversations grouped by app (whatsapp, telegram, etc.) with app headers.
+- **full backup:** "save a backup" writes one file with settings, spending, budgets, holdings and the sheet link. import restores all of it, and old settings-only backups still work.
+- **permissions page:** settings, connections, permissions lists everything meena can use, on or off, with one tap to turn each on.
+- **health detail page:** tap "more" on health for steps, distance, calories, heart rate, sleep and air quality.
+- **compass check:** on nearby, "check compass" shows calibration, magnetic field strength and whether the gyroscope reacts, with a figure 8 guide.
+- **recurring spending in the detail page:** fixed vs variable bar and the top recurring merchants.
 
 ### Changed
 - "chats" renamed to "conversations" throughout the inbox.
@@ -25,10 +30,15 @@ Spending overhaul, collapsible money sections, threaded conversations. New uploa
 - 10 dead strings removed. all spending labels wired to strings.xml.
 - delete confirmation shows a toast ("transaction removed").
 - categories without a budget show "no budget set" with a tap target to set one.
+- briefing reads naturally: today's birthdays only, each once; "good evening" until 11pm; the evening sums the day in one line. the afternoon says where most spending went.
+- weather detail: the sky and a "thunderstorm expected today" line follow the day's forecast when it is worse than right now. the day's high and low are shown.
+- prayer zone: retries the location when it is allowed but the zone isn't known yet.
+- contact shortcut tiles fill the whole tile, with no circle crop or white frame, and are drawn sharper.
+- live tiles: the flip has a small scale dip, timing is a bit slower, and unread counts bounce when they change.
 
 ### Privacy and build
 - new upload keystore generated on fedora (old windows key lost to reformat).
-- 350 unit tests, 0 failed.
+- 356 unit tests, 0 failed.
 - lint: 0 errors, 4 warnings (newer dep versions, need approval).
 
 ## 0.5.1 (2 December 2026)
