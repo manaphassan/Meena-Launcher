@@ -653,6 +653,9 @@ fun MeenaHomeScreen(
         if (zone.isNotBlank()) {
             my.hana.meena.data.system.JakimSolatRepository.setZone(zone)
             my.hana.meena.data.system.JakimSolatRepository.refresh()
+        } else if (my.hana.meena.data.system.DeviceLocationHelper.hasLocationPermission(context)) {
+            // Location permission granted but zone not resolved yet — retry location
+            my.hana.meena.data.system.DeviceLocationHelper.refreshLocation(context)
         }
     }
 
@@ -666,6 +669,7 @@ fun MeenaHomeScreen(
     var settingsInitialTab by remember { mutableStateOf("widgets") }
     var isActionCenterOpen by remember { mutableStateOf(false) }
     var isWeatherDetailOpen by remember { mutableStateOf(false) }
+    var isHealthDetailOpen by remember { mutableStateOf(false) }
     var isNearbyMapOpen by remember { mutableStateOf(false) }
     var isScannerOpen by remember { mutableStateOf(false) }
     var isNowPlayingOpen by remember { mutableStateOf(false) }
@@ -712,6 +716,7 @@ fun MeenaHomeScreen(
             isNearbyMapOpen = false
             isScannerOpen = false
             isWeatherDetailOpen = false
+            isHealthDetailOpen = false
             isSettingsOpen = false
             isActionCenterOpen = false
             pagerState.animateScrollToPage(0)
@@ -719,11 +724,12 @@ fun MeenaHomeScreen(
     }
 
     // Intercept hardware/gesture Back button (return to today hub)
-    BackHandler(enabled = isSettingsOpen || isActionCenterOpen || isWeatherDetailOpen || isNearbyMapOpen || isScannerOpen || isNowPlayingOpen || pagerState.currentPage != 0) {
+    BackHandler(enabled = isSettingsOpen || isActionCenterOpen || isWeatherDetailOpen || isHealthDetailOpen || isNearbyMapOpen || isScannerOpen || isNowPlayingOpen || pagerState.currentPage != 0) {
         when {
             isNowPlayingOpen -> isNowPlayingOpen = false
             isScannerOpen -> isScannerOpen = false
             isNearbyMapOpen -> isNearbyMapOpen = false
+            isHealthDetailOpen -> isHealthDetailOpen = false
             isWeatherDetailOpen -> isWeatherDetailOpen = false
             isSettingsOpen -> isSettingsOpen = false
             isActionCenterOpen -> isActionCenterOpen = false
@@ -1041,6 +1047,7 @@ fun MeenaHomeScreen(
                                 isSettingsOpen = true
                             },
                             onOpenWeatherDetail = { isWeatherDetailOpen = true },
+                            onOpenHealthDetail = { isHealthDetailOpen = true },
                             onOpenNearbyMap = { isNearbyMapOpen = true },
                             onOpenScanner = { isScannerOpen = true },
                             onToggleFlashlight = { my.hana.meena.data.system.QuickPanelHardwareHelper.toggleTorch(context) },
@@ -1204,6 +1211,17 @@ fun MeenaHomeScreen(
                 aqiData = aqi,
                 animate = !userSettings.reducedMotion,
                 onNavigateBack = { isWeatherDetailOpen = false }
+            )
+        }
+
+        // Health detail sub-page
+        AnimatedVisibility(
+            visible = isHealthDetailOpen,
+            enter = slideInHorizontally(initialOffsetX = { it }),
+            exit = slideOutHorizontally(targetOffsetX = { it })
+        ) {
+            my.hana.meena.ui.hubs.HealthDetailSubPage(
+                onNavigateBack = { isHealthDetailOpen = false }
             )
         }
 

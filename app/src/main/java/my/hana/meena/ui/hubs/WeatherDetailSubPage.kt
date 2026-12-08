@@ -73,8 +73,10 @@ fun WeatherDetailSubPage(
     ) {
         if (weatherData != null) {
             val c = weatherData.current
-            val recipe = remember(c.weatherCode, c.isDay, c.precipitationMm, c.windSpeed, c.windDirection, c.cloudCover, aqi) {
-                Sky.recipe(c.weatherCode, c.isDay, c.precipitationMm, c.windSpeed, c.windDirection, c.cloudCover, aqi)
+            val dailyCode = weatherData.daily.firstOrNull()?.weatherCode ?: c.weatherCode
+            val skyCode = if (dailyCode in listOf(95, 96, 99, 65, 82) && dailyCode != c.weatherCode) dailyCode else c.weatherCode
+            val recipe = remember(skyCode, c.isDay, c.precipitationMm, c.windSpeed, c.windDirection, c.cloudCover, aqi) {
+                Sky.recipe(skyCode, c.isDay, c.precipitationMm, c.windSpeed, c.windDirection, c.cloudCover, aqi)
             }
             WeatherSky(recipe = recipe, animate = animate)
         }
@@ -100,6 +102,9 @@ fun WeatherDetailSubPage(
                 val todayDaily = weatherData.daily.firstOrNull()
                 var showFahrenheit by remember(isFahrenheit) { mutableStateOf(isFahrenheit) }
                 fun shown(celsius: Float) = if (showFahrenheit) celsius * 9f / 5f + 32f else celsius
+                // Show daily forecast condition when it's more severe than the current
+                val dailyCode = todayDaily?.weatherCode ?: current.weatherCode
+                val dailyIsSevere = dailyCode in listOf(95, 96, 99, 65, 82) && dailyCode != current.weatherCode
 
                 Text(
                     // The weather keeps a placeholder until a real place is known; don't show it as a place.
@@ -143,9 +148,24 @@ fun WeatherDetailSubPage(
                             style = MaterialTheme.typography.headlineSmall,
                             color = MeenaTextWhite
                         )
+                        if (dailyIsSevere && todayDaily != null) {
+                            Text(
+                                text = "${todayDaily.condition} expected today",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                 }
 
+                // Daily high/low
+                if (todayDaily != null) {
+                    Text(
+                        text = "${shown(todayDaily.maxTemp).roundToInt()}° / ${shown(todayDaily.minTemp).roundToInt()}° today · ${todayDaily.condition}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = my.hana.meena.theme.MeenaTextMuted
+                    )
+                }
                 Spacer(modifier = Modifier.height(my.hana.meena.theme.MeenaSpacing.m))
 
                 DetailRow(stringResource(R.string.weather_feels_like), "${shown(current.apparentTemperature).roundToInt()}\u00b0")

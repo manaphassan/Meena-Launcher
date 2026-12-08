@@ -117,6 +117,7 @@ fun TodayHub(
     onRequestContactsPermission: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenWeatherDetail: () -> Unit = {},
+    onOpenHealthDetail: () -> Unit = {},
     onOpenNearbyMap: () -> Unit = {},
     onOpenScanner: () -> Unit = {},
     onToggleFlashlight: () -> Unit = {},
@@ -1559,6 +1560,16 @@ fun TodayHub(
                                         }
                                     }
                                 }
+                                // "more" link to open health detail
+                                Text(
+                                    text = "more",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .metroClickable { onOpenHealthDetail() }
+                                        .padding(vertical = my.hana.meena.theme.MeenaSpacing.s)
+                                )
                             }
                             else -> {}
                         }
