@@ -18,6 +18,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -262,7 +266,21 @@ fun FavouriteTiles(
                         }
 
                         // Unread count, Metro style: a plain number in the corner, no badge box.
+                        // Bounces when the count changes.
                         if (unreadCount > 0) {
+                            val countScale = remember { Animatable(1f) }
+                            LaunchedEffect(unreadCount) {
+                                if (unreadCount > 0) {
+                                    countScale.snapTo(1.4f)
+                                    countScale.animateTo(
+                                        1f,
+                                        spring(
+                                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                                            stiffness = Spring.StiffnessMedium
+                                        )
+                                    )
+                                }
+                            }
                             Text(
                                 text = unreadCount.toString(),
                                 style = MaterialTheme.typography.labelLarge,
@@ -270,6 +288,10 @@ fun FavouriteTiles(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .padding(my.hana.meena.theme.MeenaSpacing.s)
+                                    .graphicsLayer {
+                                        scaleX = countScale.value
+                                        scaleY = countScale.value
+                                    }
                             )
                         }
                     }

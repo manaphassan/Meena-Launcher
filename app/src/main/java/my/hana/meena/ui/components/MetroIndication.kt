@@ -82,21 +82,19 @@ fun Modifier.metroClickable(
  * Visual-only modifier for press tilt & scale where pointer gestures are handled separately.
  */
 fun Modifier.metroPressEffect(isPressed: Boolean, tiltDegrees: Float = 1.8f): Modifier = composed {
+    val spec = spring<Float>(
+        dampingRatio = Spring.DampingRatioMediumBouncy,
+        stiffness = Spring.StiffnessMedium
+    )
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1.0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        targetValue = if (isPressed) 0.95f else 1.0f,
+        animationSpec = spec,
         label = "metroPressScale"
     )
 
     val tilt by animateFloatAsState(
         targetValue = if (isPressed) tiltDegrees else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        animationSpec = spec,
         label = "metroPressTilt"
     )
 

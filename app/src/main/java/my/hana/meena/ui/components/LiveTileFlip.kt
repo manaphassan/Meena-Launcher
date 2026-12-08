@@ -48,11 +48,11 @@ import my.hana.meena.theme.MeenaTextWhite
 private const val FRONT_HOLD_MS = 7_000L
 private const val BACK_HOLD_MS = 4_000L
 private const val STAGGER_MS = 1_300L
-private const val HALF_TURN_MS = 180
-private const val PEEK_MS = 380
+private const val HALF_TURN_MS = 220
+private const val PEEK_MS = 420
 
 /** Quick start, long settle: the next face slides up and comes to rest gently. */
-private val PeekEasing = CubicBezierEasing(0.1f, 0.9f, 0.2f, 1f)
+private val PeekEasing = CubicBezierEasing(0.05f, 0.9f, 0.15f, 1f)
 
 /**
  * A Windows Phone style live tile. A one-cell tile turns over on its top edge to show each live
@@ -81,6 +81,7 @@ fun LiveTileFlip(
     val running = canShow && !isPressed && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     var shown by remember { mutableIntStateOf(-1) } // -1 = front
     val rotation = remember { Animatable(0f) }
+    val flipScale = remember { Animatable(1f) }
     // Peek: the face leaving and how far the next one has come up (0 = just starting, 1 = in place).
     var leaving by remember { mutableIntStateOf(-1) }
     var peeking by remember { mutableStateOf(false) }
@@ -107,10 +108,14 @@ fun LiveTileFlip(
                 rise.animateTo(1f, tween(PEEK_MS, easing = PeekEasing))
                 peeking = false
             } else {
+                // Scale down slightly during the flip for a physical feel
+                flipScale.animateTo(0.93f, tween(HALF_TURN_MS / 2))
                 rotation.animateTo(90f, tween(HALF_TURN_MS, easing = FastOutLinearInEasing))
                 shown = next
                 rotation.snapTo(-90f)
+                flipScale.snapTo(0.93f)
                 rotation.animateTo(0f, tween(HALF_TURN_MS, easing = LinearOutSlowInEasing))
+                flipScale.animateTo(1f, tween(HALF_TURN_MS, easing = LinearOutSlowInEasing))
             }
             delay(if (shown == -1) FRONT_HOLD_MS else BACK_HOLD_MS)
         }
@@ -125,6 +130,8 @@ fun LiveTileFlip(
                 .fillMaxSize()
                 .graphicsLayer {
                     rotationX = rotation.value
+                    scaleX = flipScale.value
+                    scaleY = flipScale.value
                     cameraDistance = 12f * density
                 }
                 .clipToBounds()
