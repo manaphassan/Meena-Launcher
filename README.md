@@ -10,7 +10,7 @@
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.4.21-purple.svg?style=flat-square&logo=kotlin" alt="Kotlin 2.4.21"></a>
   <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/Jetpack_Compose-2026.09-green.svg?style=flat-square&logo=jetpackcompose" alt="Jetpack Compose 2026.09"></a>
   <a href="https://developer.android.com"><img src="https://img.shields.io/badge/Android-7.0%20to%2016-blue.svg?style=flat-square&logo=android" alt="Android 7.0 to 16"></a>
-  <img src="https://img.shields.io/badge/version-1.0.0-black.svg?style=flat-square" alt="Version 1.0.0">
+  <img src="https://img.shields.io/badge/version-1.0.1-black.svg?style=flat-square" alt="Version 1.0.1">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-black.svg?style=flat-square" alt="Apache 2.0"></a>
 </p>
 
@@ -83,9 +83,9 @@ authentic windows phone motion: turnstile page transitions, panoramic parallax h
 
 ## install
 
-download `Meena-1.0.0.apk` from [releases](https://github.com/manaphassan/Meena-Launcher/releases/latest) and open it on your phone (android 7.0+, arm). pick meena as your home app when asked.
+download `Meena-1.0.1.apk` from [releases](https://github.com/manaphassan/Meena-Launcher/releases/latest) and open it on your phone (android 7.0+, arm). pick meena as your home app when asked.
 
-**Upgrading from the public 0.2.5 release?** The signing certificate changed after that release. Android will not install 1.0.0 over it. Uninstalling clears local data. Keep the old app installed until you have verified a backup of anything you need. Older backups may not include all data. Keep exported JSON private; it is not encrypted.
+**Upgrading from the public 0.2.5 release?** The signing certificate changed after that release. Android will not install 1.0.1 over it. Uninstalling clears local data. Keep the old app installed until you have verified a backup of anything you need. Older backups may not include all data. Keep exported JSON private; it is not encrypted.
 
 not on google play yet — coming january 2027.
 

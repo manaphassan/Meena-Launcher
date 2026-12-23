@@ -107,6 +107,7 @@ fun TodayHub(
     settings: MeenaUserSettings,
     listState: LazyListState,
     focusToday: Boolean = false,
+    pageVisible: Boolean = true,
     onLeaveFocus: () -> Unit = {},
     onUpdateSolatZone: (String) -> Unit = {},
     onLaunchPackage: (String) -> Unit = {},
@@ -146,7 +147,7 @@ fun TodayHub(
     var currentDate by remember {
         mutableStateOf(SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(initialDate).lowercase())
     }
-    var telemetry by remember { mutableStateOf(DeviceTelemetryHelper.getTelemetry(context)) }
+
 
     val solatState by JakimSolatRepository.state.collectAsState()
     val jakimSchedule = (solatState as? my.hana.meena.ui.widgets.WidgetState.Ready)?.data ?:
@@ -244,7 +245,8 @@ fun TodayHub(
 
     // Loops below only run while home is on screen, so a dark or covered launcher does no work.
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val isOnScreen = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    val isOnScreen = pageVisible && !isCalendarDetailOpen && !isBusinessCardOpen &&
+        lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
 
     // Connection changes have no callback here, so poll gently while the widget is on screen.
     LaunchedEffect(isBluetoothWidgetOn, isOnScreen) {
@@ -269,7 +271,7 @@ fun TodayHub(
             val now = Date()
             currentTime = timeFormat.format(now).lowercase()
             currentDate = dateFormat.format(now).lowercase()
-            telemetry = DeviceTelemetryHelper.getTelemetry(context)
+
             delay(if (settings.showClockSeconds) 1000L else 10000L)
         }
     }
@@ -496,10 +498,14 @@ fun TodayHub(
                     val calEvents = (calendarState as? CalendarState.Ready)?.events ?: emptyList()
                     val notifs by my.hana.meena.data.system.NotificationRepository.notificationsFlow.collectAsState(initial = emptyList())
                     // Screen time (may not have access)
-                    val briefScreenTime = remember(currentTime) {
-                        if (my.hana.meena.data.system.ScreenTimeRepository.hasAccess(context)) {
-                            runCatching { my.hana.meena.data.system.ScreenTimeRepository.today(context)?.totalMinutes }.getOrNull()
-                        } else null
+                    val briefScreenTime by androidx.compose.runtime.produceState<Long?>(null, isOnScreen) {
+                        while (isOnScreen) {
+                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                val usage = my.hana.meena.data.system.ScreenTimeRepository
+                                if (usage.hasAccess(context)) runCatching { usage.today(context)?.totalMinutes }.getOrNull() else null
+                            }
+                            delay(60_000L)
+                        }
                     }
                     // Today's spending
                     val briefSpending by my.hana.meena.data.system.SpendingRepository.state.collectAsState()
@@ -1573,7 +1579,7 @@ fun TodayHub(
                     // Map radar
                     OpenMapsRadarWidget(
                         ringsOn = settings.widgetConfigs[widgetId]?.customSettings?.get("rings") != "off",
-                        animate = !settings.reducedMotion,
+                        active = isOnScreen,
                         is24Hour = settings.is24HourFormat,
                         onOpen = onOpenNearbyMap
                     )
@@ -1866,7 +1872,17 @@ fun TodayHub(
                 }
 
                 "widget-device-telemetry" -> {
-                    // Phone status
+                    val readings by androidx.compose.runtime.produceState(
+                        my.hana.meena.data.system.RealDeviceTelemetry(), isOnScreen
+                    ) {
+                        while (isOnScreen) {
+                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                DeviceTelemetryHelper.getTelemetry(context)
+                            }
+                            delay(30_000L)
+                        }
+                    }
+                    val telemetry = readings
                     CollapsibleWidget(
                         title = stringResource(R.string.widget_name_phone),
                         isCollapsed = settings.widgetConfigs[widgetId]?.isCollapsed ?: false,
@@ -1915,9 +1931,9 @@ fun TodayHub(
                                     } else stringResource(R.string.phone_duration_m, minutes.coerceAtLeast(1))
                                     val timeText = when {
                                         telemetry.isCharging && telemetry.minutesToFull != null ->
-                                            stringResource(R.string.phone_time_to_full, duration(telemetry.minutesToFull!!))
+                                            stringResource(R.string.phone_time_to_full, duration(telemetry.minutesToFull))
                                         !telemetry.isCharging && telemetry.minutesToEmpty != null ->
-                                            stringResource(R.string.phone_time_to_empty, duration(telemetry.minutesToEmpty!!))
+                                            stringResource(R.string.phone_time_to_empty, duration(telemetry.minutesToEmpty))
                                         else -> stringResource(R.string.phone_time_working_out)
                                     }
                                     Text(

@@ -3,6 +3,12 @@
 All notable changes to Meena. Dates are when the work landed on `main`.
 Versions follow `versionName` in `app/build.gradle.kts`.
 
+## 1.0.1 (24 December 2026)
+
+- Nearby on Today keeps the map and distance rings without continuously animating them. Open the detailed map for the radar pulse. Hidden maps stop pulsing, and discarded map views release their resources.
+- Phone readings refresh every 30 seconds and briefing screen time every minute while active, off the UI thread, even when the clock shows seconds.
+- No new permissions or data migration. Install over 1.0.0 without uninstalling.
+
 ## 1.0.0 (23 December 2026)
 
 **Upgrade notice:** the public 0.2.5 APK uses an older signing certificate. It cannot be updated in place with this build. Do not uninstall until you have verified that any data you need can be recovered.

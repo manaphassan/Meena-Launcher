@@ -34,6 +34,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import my.hana.meena.data.system.ClockInfo
 import my.hana.meena.data.system.DeviceLocation
 import my.hana.meena.data.system.DeviceLocationHelper
@@ -44,6 +47,7 @@ import my.hana.meena.data.system.SunPath
 import my.hana.meena.data.system.SunPosition
 import my.hana.meena.theme.MeenaTextMuted
 import my.hana.meena.theme.MeenaTextWhite
+import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
 /**
@@ -55,13 +59,17 @@ import kotlin.math.roundToInt
 fun OpenMapsRadarWidget(
     modifier: Modifier = Modifier,
     ringsOn: Boolean = true,
-    animate: Boolean = true,
+    active: Boolean = true,
     is24Hour: Boolean = true,
     onOpen: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val location by DeviceLocationHelper.locationFlow.collectAsState()
-    LaunchedEffect(Unit) { DeviceLocationHelper.refreshLocation(context) }
+    val currentActive = androidx.compose.runtime.rememberUpdatedState(active)
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow { currentActive.value }.first { it }
+        DeviceLocationHelper.refreshLocation(context)
+    }
 
     val hasRealFix = location.isGpsActive
     val placeName = ClockInfo.placeName(location.locationName, hasRealFix)
@@ -91,7 +99,7 @@ fun OpenMapsRadarWidget(
             return@CollapsibleWidget
         }
 
-        val sky = rememberSkyInfo(location, is24Hour, emptyList(), active = ringsOn)
+        val sky = rememberSkyInfo(location, is24Hour, emptyList(), active = ringsOn && active)
         Column(verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)) {
             if (placeName != null) {
                 Text(
@@ -113,7 +121,8 @@ fun OpenMapsRadarWidget(
                     sky = sky,
                     heading = null,
                     ringsOn = ringsOn,
-                    animate = animate,
+                    animate = false,
+                    active = active,
                     interactive = false,
                     detailed = false,
                     description = mapDescription(placeName, sky),
@@ -162,8 +171,10 @@ data class SkyInfo(
 @Composable
 fun rememberSkyInfo(location: DeviceLocation, is24Hour: Boolean, slots: List<PrayerSlotInfo>, active: Boolean = true): SkyInfo {
     var clock by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(active) {
-        while (active) {
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val updating = active && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+    LaunchedEffect(updating) {
+        while (updating) {
             clock = System.currentTimeMillis()
             kotlinx.coroutines.delay(60_000L)
         }
@@ -278,8 +289,11 @@ fun NearbyMap(
     detailed: Boolean,
     description: String,
     modifier: Modifier = Modifier,
-    controller: NearbyMapController? = null
+    controller: NearbyMapController? = null,
+    active: Boolean = true
 ) {
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val visible = active && lifecycle.isAtLeast(Lifecycle.State.RESUMED)
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var isMapLoaded by remember { mutableStateOf(false) }
 
@@ -315,6 +329,7 @@ fun NearbyMap(
             .replace(MAP_LIBS_MARKER, MapAssets.inlineTags(context))
     }
 
+    val ready = visible && isMapLoaded
     LaunchedEffect(location.latitude, location.longitude, radiusMeters, isMapLoaded) {
         if (isMapLoaded) {
             webViewRef?.evaluateJavascript(
@@ -323,17 +338,18 @@ fun NearbyMap(
             )
         }
     }
-    // Rings follow the switch; the pulse also stops with reduced motion.
-    LaunchedEffect(ringsOn, animate, isMapLoaded, mapHtml) {
-        if (isMapLoaded) webViewRef?.evaluateJavascript("window.setRings && window.setRings($ringsOn, $animate);", null)
+    // WebView.onPause() alone doesn't suspend JavaScript. Never pause other WebViews' timers.
+    val pulse = detailed && animate && visible
+    LaunchedEffect(ringsOn, pulse, isMapLoaded, mapHtml) {
+        if (isMapLoaded) webViewRef?.evaluateJavascript("window.setRings && window.setRings($ringsOn, $pulse);", null)
     }
-    LaunchedEffect(heading, sky.qibla, isMapLoaded, mapHtml) {
-        if (isMapLoaded) {
+    LaunchedEffect(heading, sky.qibla, ready, mapHtml) {
+        if (ready) {
             webViewRef?.evaluateJavascript("window.setCompass && window.setCompass(${num(heading ?: 0.0)}, ${num(sky.qibla)});", null)
         }
     }
-    LaunchedEffect(sky, isMapLoaded, mapHtml) {
-        if (isMapLoaded) {
+    LaunchedEffect(sky, ready, mapHtml) {
+        if (ready) {
             val path = sky.path.joinToString(",", "[", "]") { "[${num(it.azimuth)},${num(it.elevation)}]" }
             val prayers = sky.prayers.joinToString(",", "[", "]") {
                 "[${num(it.position.azimuth)},${num(it.position.elevation)},${jsString(it.name + " " + it.timeText)}]"
@@ -373,7 +389,7 @@ fun NearbyMap(
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView?, url: String?) {
                             super.onPageFinished(view, url)
-                            isMapLoaded = true
+                            if (view === webViewRef) isMapLoaded = true
                         }
                     }
 
@@ -395,8 +411,17 @@ fun NearbyMap(
                 }
             },
             modifier = Modifier.fillMaxSize(),
+            onRelease = { view ->
+                if (controller?.view === view) controller.view = null
+                if (webViewRef === view) {
+                    webViewRef = null
+                    isMapLoaded = false
+                }
+                view.destroy()
+            },
             // A new look (theme or accent) needs the page loaded again.
             update = { view ->
+                if (visible) view.onResume() else view.onPause()
                 if (view.tag != mapHtml) {
                     if (view.tag != null) {
                         isMapLoaded = false
@@ -785,23 +810,26 @@ $MAP_LIBS_MARKER
     sky = { rise: rise, set: set, now: now, riseText: riseText, setText: setText, path: path || [], prayers: prayers || [] };
     drawOverlay();
   };
+  function syncPulse() {
+    if (!pulseOn || document.hidden) {
+      stopPulse();
+      return;
+    }
+    if (timer !== null) return;
+    waves.forEach(function (w) { w.addTo(map); });
+    tick();
+    timer = setInterval(tick, 50);
+  }
   window.setRings = function (on, animate) {
     var changed = on !== ringsOn;
     ringsOn = on;
-    pulseOn = on && animate;
-    stopPulse();
+    pulseOn = DETAILED && on && animate;
     if (on) ring3.addTo(map); else map.removeLayer(ring3);
-    if (pulseOn) {
-      waves.forEach(function (w) { w.addTo(map); });
-      tick();
-      timer = setInterval(tick, 50);
-    }
+    syncPulse();
     if (changed && document.getElementById('map').clientHeight > 0) fitArea();
     drawOverlay();
   };
-  document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && pulseOn) tick();
-  });
+  document.addEventListener('visibilitychange', syncPulse);
 
   window.recenter = function (newLat, newLng, newRadius) {
     if (newLat && newLng) {

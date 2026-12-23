@@ -1025,10 +1025,10 @@ fun MeenaHomeScreen(
                     .weight(1f)
                     .then(swipeDownToActionCenter)
             ) { page ->
-                val pauseTiles = pagerState.isScrollInProgress || hubTodayListState.isScrollInProgress ||
-                    activeHubs.getOrNull(pagerState.currentPage) != "today" || isSettingsOpen ||
-                    isActionCenterOpen || isWeatherDetailOpen || isHealthDetailOpen || isNearbyMapOpen ||
-                    isScannerOpen || isNowPlayingOpen
+                val todayVisible = activeHubs.getOrNull(pagerState.currentPage) == "today" &&
+                    !isSettingsOpen && !isActionCenterOpen && !isWeatherDetailOpen && !isHealthDetailOpen &&
+                    !isNearbyMapOpen && !isScannerOpen && !isNowPlayingOpen
+                val pauseTiles = !todayVisible || pagerState.isScrollInProgress || hubTodayListState.isScrollInProgress
                 CompositionLocalProvider(
                     my.hana.meena.ui.components.LocalLiveTilePaused provides pauseTiles,
                     my.hana.meena.ui.components.LocalHubEnteredAt provides remember(page) { System.nanoTime() }
@@ -1059,6 +1059,7 @@ fun MeenaHomeScreen(
                         "today" -> TodayHub(
                             settings = userSettings,
                             focusToday = focusToday,
+                            pageVisible = todayVisible,
                             onLeaveFocus = { focusToday = false },
                             listState = hubTodayListState,
                             onUpdateSolatZone = { zone ->

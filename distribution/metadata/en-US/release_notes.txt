@@ -1,7 +1,5 @@
-meena 1.0.0
-- simpler settings with a shortcut to every section
-- a quick panel that adapts to larger text
-- focus on today, group navigation in apps and a new reading layout
-- smoother transitions and a weather icon that rests when idle
-- hide amounts, set budgets and review spending by week, month or year
-- safer backup checks and fixes for older spending records
+meena 1.0.1
+- the nearby preview stays still on today. open the full map for animated rings.
+- radar animation stops when the map is hidden.
+- phone readings and screen time refresh less often, even when the clock shows seconds.
+- no new permissions. install over 1.0.0 without uninstalling.
