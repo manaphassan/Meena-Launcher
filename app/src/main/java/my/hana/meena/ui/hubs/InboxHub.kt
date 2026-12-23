@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +66,7 @@ import my.hana.meena.theme.MeenaProfitGreen
 import my.hana.meena.theme.MeenaTextWhite
 import my.hana.meena.ui.components.CollapsibleWidget
 import my.hana.meena.ui.components.ConversationsWidget
+import my.hana.meena.ui.components.InboxRows
 import my.hana.meena.ui.components.MetroDialog
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -125,8 +127,10 @@ fun InboxHub(
         )
     }
 
-    LaunchedEffect(isListenerConnected) {
+    // Access can change in settings before the listener connects.
+    androidx.lifecycle.compose.LifecycleResumeEffect(isListenerConnected) {
         isNotificationAccessGranted = isListenerConnected || NotificationRepository.isNotificationAccessGranted(context)
+        onPauseOrDispose { }
     }
 
     LazyColumn(
@@ -141,10 +145,24 @@ fun InboxHub(
         val inboxWidgets = settings.widgetConfigs.entries
             .filter { (it.value.hubId == "inbox" || it.value.hubId == "start" && (it.key == "widget-conversations" || it.key == "widget-notifications")) && it.value.isEnabled }
             .sortedBy { it.value.position }
+            .map { (id, _) ->
+                when (id) {
+                    "widget-conversations", "widget-email", "widget-notifications" ->
+                        if (isNotificationAccessGranted) id else "notification-setup"
+                    else -> id
+                }
+            }
+            .distinct()
 
-        items(inboxWidgets.size, key = { inboxWidgets[it].key }) { index ->
-            val widgetId = inboxWidgets[index].key
-            when (widgetId) {
+        items(inboxWidgets.size, key = { inboxWidgets[it] }) { index ->
+            when (inboxWidgets[index]) {
+                "notification-setup" -> AccessPrompt(
+                    text = stringResource(R.string.inbox_notification_setup),
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        showNotificationDisclosure = true
+                    }
+                )
                 "widget-music-player" -> {
                     val nowPlaying by my.hana.meena.data.system.MediaPlayerRepository.nowPlaying.collectAsState()
                     val track = nowPlaying
@@ -258,7 +276,11 @@ fun InboxHub(
 
                 "widget-conversations" -> {
                     // Chats and messaging threads
-                    ConversationsWidget(is24Hour = settings.is24HourFormat, maxItems = chatMax)
+                    ConversationsWidget(
+                        is24Hour = settings.is24HourFormat,
+                        maxItems = chatMax,
+                        reducedMotion = settings.reducedMotion
+                    )
                 }
 
                 "widget-email" -> {
@@ -268,52 +290,44 @@ fun InboxHub(
                         collapsedSummary = {
                             Text(
                                 text = when {
-                                    !isNotificationAccessGranted -> stringResource(R.string.state_needs_quick_okay)
                                     emails.isNotEmpty() -> stringResource(R.string.state_new_count, emails.size)
                                     else -> stringResource(R.string.state_all_quiet)
                                 },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (!isNotificationAccessGranted) MeenaTextMuted else MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)
-                        ) {
+                        InboxRows(settings.reducedMotion, my.hana.meena.theme.MeenaSpacing.s) { motion ->
                             when {
-                                !isNotificationAccessGranted -> AccessPrompt(
-                                    text = stringResource(R.string.inbox_email_prompt),
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        showNotificationDisclosure = true
-                                    }
-                                )
                                 emails.isEmpty() -> QuietLine()
                                 else -> {
                                     emails.take(emailMax).forEachIndexed { idx, mail ->
-                                        InboxNotificationRow(
-                                            modifier = Modifier
-                                                .metroFeatherIn(index = idx, reducedMotion = settings.reducedMotion)
-                                                .sensitive(),
-                                            packageName = mail.packageName,
-                                            badgeColor = MaterialTheme.colorScheme.primary,
-                                            app = mail.appName,
-                                            title = mail.title,
-                                            text = mail.text,
-                                            time = MalaysianEnglish.clockTime(mail.timestamp, settings.is24HourFormat),
-                                            picture = mail.picture,
-                                            onClick = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                NotificationRepository.openNotification(context, mail)
-                                            },
-                                            onDismiss = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                NotificationRepository.dismissNotification(mail.key)
-                                            }
-                                        )
+                                        key(mail.key) {
+                                            InboxNotificationRow(
+                                                reducedMotion = settings.reducedMotion,
+                                                modifier = motion
+                                                    .metroFeatherIn(index = idx, reducedMotion = settings.reducedMotion)
+                                                    .sensitive(),
+                                                packageName = mail.packageName,
+                                                badgeColor = MaterialTheme.colorScheme.primary,
+                                                app = mail.appName,
+                                                title = mail.title,
+                                                text = mail.text,
+                                                time = MalaysianEnglish.clockTime(mail.timestamp, settings.is24HourFormat),
+                                                picture = mail.picture,
+                                                onClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    NotificationRepository.openNotification(context, mail)
+                                                },
+                                                onDismiss = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                    NotificationRepository.dismissNotification(mail.key)
+                                                }
+                                            )
+                                        }
                                     }
-                                    MoreLine(hidden = emails.size - emailMax)
+                                    MoreLine(motion, hidden = emails.size - emailMax)
                                 }
                             }
                         }
@@ -327,99 +341,86 @@ fun InboxHub(
                         collapsedSummary = {
                             Text(
                                 text = when {
-                                    !isNotificationAccessGranted -> stringResource(R.string.state_needs_quick_okay)
                                     alertGroups.isNotEmpty() -> stringResource(R.string.state_new_count, alertGroups.sumOf { it.items.size })
                                     else -> stringResource(R.string.state_all_quiet)
                                 },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (!isNotificationAccessGranted) MeenaTextMuted else MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)
-                        ) {
-                            if (!isNotificationAccessGranted) {
-                                Text(
-                                    text = stringResource(R.string.inbox_alerts_prompt),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MeenaTextMuted,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .metroClickable {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            showNotificationDisclosure = true
-                                        }
-                                        .padding(vertical = my.hana.meena.theme.MeenaSpacing.s)
-                                )
-                            } else if (alertGroups.isNotEmpty()) {
+                        InboxRows(settings.reducedMotion, my.hana.meena.theme.MeenaSpacing.s) { motion ->
+                            if (alertGroups.isNotEmpty()) {
                                 var expandedApps by remember { mutableStateOf(emptySet<String>()) }
                                 alertGroups.take(alertMax).forEachIndexed { idx, group ->
-                                    val isExpanded = group.packageName in expandedApps
-                                    val items = if (isExpanded) group.items else listOf(group.latest)
-                                    // App header with count - tappable to expand/collapse if multiple
-                                    if (group.items.size > 1) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .heightIn(min = 48.dp)
-                                                .metroClickable {
-                                                    expandedApps = if (isExpanded) expandedApps - group.packageName
-                                                    else expandedApps + group.packageName
-                                                }
-                                                .padding(vertical = my.hana.meena.theme.MeenaSpacing.s),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = group.appName.lowercase(),
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            Text(
-                                                text = if (isExpanded) stringResource(R.string.inbox_less)
-                                                       else stringResource(R.string.inbox_more, group.items.size - 1),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MeenaTextMuted
-                                            )
+                                    key(group.packageName) {
+                                        val isExpanded = group.packageName in expandedApps
+                                        val items = if (isExpanded) group.items else listOf(group.latest)
+                                        // App header with count - tappable to expand/collapse if multiple
+                                        if (group.items.size > 1) {
+                                            Row(
+                                                modifier = motion
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 48.dp)
+                                                    .metroClickable {
+                                                        expandedApps = if (isExpanded) expandedApps - group.packageName
+                                                        else expandedApps + group.packageName
+                                                    }
+                                                    .padding(vertical = my.hana.meena.theme.MeenaSpacing.s),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = group.appName.lowercase(),
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Text(
+                                                    text = if (isExpanded) stringResource(R.string.inbox_less)
+                                                           else stringResource(R.string.inbox_more, group.items.size - 1),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MeenaTextMuted
+                                                )
+                                            }
+                                        }
+                                        items.forEachIndexed { itemIdx, notif ->
+                                            key(notif.key) {
+                                                InboxNotificationRow(
+                                                    reducedMotion = settings.reducedMotion,
+                                                    modifier = motion
+                                                        .metroFeatherIn(index = idx + itemIdx, reducedMotion = settings.reducedMotion)
+                                                        .sensitive(),
+                                                    packageName = group.packageName,
+                                                    badgeColor = MeenaTextWhite,
+                                                    app = if (group.items.size == 1) group.appName else "",
+                                                    title = notif.title,
+                                                    text = notif.text,
+                                                    time = MalaysianEnglish.clockTime(notif.timestamp, settings.is24HourFormat),
+                                                    picture = notif.picture,
+                                                    onClick = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        NotificationRepository.openNotification(context, notif)
+                                                    },
+                                                    onDismiss = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        NotificationRepository.dismissNotification(notif.key)
+                                                    },
+                                                    onReply = if (notif.replyAction != null) { text ->
+                                                        NotificationRepository.sendReply(context, notif, text)
+                                                    } else null
+                                                )
+                                            }
                                         }
                                     }
-                                    items.forEachIndexed { itemIdx, notif ->
-                                        InboxNotificationRow(
-                                            modifier = Modifier
-                                                .metroFeatherIn(index = idx + itemIdx, reducedMotion = settings.reducedMotion)
-                                                .sensitive(),
-                                            packageName = group.packageName,
-                                            badgeColor = MeenaTextWhite,
-                                            app = if (group.items.size == 1) group.appName else "",
-                                            title = notif.title,
-                                            text = notif.text,
-                                            time = MalaysianEnglish.clockTime(notif.timestamp, settings.is24HourFormat),
-                                            picture = notif.picture,
-                                            onClick = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                NotificationRepository.openNotification(context, notif)
-                                            },
-                                            onDismiss = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                NotificationRepository.dismissNotification(notif.key)
-                                            },
-                                            onReply = if (notif.replyAction != null) { text ->
-                                                NotificationRepository.sendReply(context, notif, text)
-                                            } else null
-                                        )
-                                    }
                                 }
-                                MoreLine(hidden = alertGroups.size - alertMax)
+                                MoreLine(motion, hidden = alertGroups.size - alertMax)
 
                                 // Clear All Row
                                 Row(
-                                    modifier = Modifier
+                                    modifier = motion
                                         .fillMaxWidth()
                                         .padding(top = my.hana.meena.theme.MeenaSpacing.s),
                                     horizontalArrangement = Arrangement.End
@@ -462,32 +463,35 @@ private fun QuietLine() {
 
 /** "2 more" under a shortened list; nothing when everything fits. */
 @Composable
-private fun MoreLine(hidden: Int) {
+private fun MoreLine(modifier: Modifier, hidden: Int) {
     if (hidden <= 0) return
     Text(
         text = stringResource(R.string.inbox_more, hidden),
         style = MaterialTheme.typography.labelSmall,
         color = MeenaTextMuted,
-        modifier = Modifier.padding(vertical = my.hana.meena.theme.MeenaSpacing.s)
+        modifier = modifier.padding(vertical = my.hana.meena.theme.MeenaSpacing.s)
     )
 }
 
 @Composable
 private fun AccessPrompt(text: String, onClick: () -> Unit) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MeenaTextMuted,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .metroClickable(onClick = onClick)
-            .padding(vertical = my.hana.meena.theme.MeenaSpacing.s)
-    )
+    Column(
+        modifier = Modifier.fillMaxWidth().metroClickable(onClick = onClick)
+            .padding(vertical = my.hana.meena.theme.MeenaSpacing.m),
+        verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m)
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = MeenaTextWhite)
+        Text(
+            stringResource(R.string.inbox_connect),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
 }
 
 @Composable
 private fun InboxNotificationRow(
+    reducedMotion: Boolean,
     modifier: Modifier = Modifier,
     packageName: String = "",
     badgeColor: Color,
@@ -513,18 +517,21 @@ private fun InboxNotificationRow(
             .onSizeChanged { rowWidth = it.width }
             .offset { IntOffset(offsetX.value.roundToInt(), 0) }
             .alpha((1f - abs(offsetX.value) / (rowWidth * 0.6f)).coerceIn(0f, 1f))
-            .pointerInput(onDismiss) {
+            .pointerInput(onDismiss, reducedMotion) {
                 detectHorizontalDragGestures(
                     onDragEnd = {
                         if (abs(offsetX.value) > rowWidth * 0.35f) {
                             scope.launch {
-                                val dir = if (offsetX.value > 0) 1f else -1f
-                                offsetX.animateTo(rowWidth.toFloat() * dir, tween(150))
+                                if (!reducedMotion) {
+                                    val dir = if (offsetX.value > 0) 1f else -1f
+                                    offsetX.animateTo(rowWidth.toFloat() * dir, tween(150))
+                                }
                                 onDismiss()
                             }
                         } else {
                             scope.launch {
-                                offsetX.animateTo(0f, spring(stiffness = Spring.StiffnessMedium))
+                                if (reducedMotion) offsetX.snapTo(0f)
+                                else offsetX.animateTo(0f, spring(stiffness = Spring.StiffnessMedium))
                             }
                         }
                     },

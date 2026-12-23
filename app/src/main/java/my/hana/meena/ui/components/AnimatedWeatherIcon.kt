@@ -1,5 +1,6 @@
 package my.hana.meena.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -9,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -60,18 +62,27 @@ fun AnimatedWeatherIcon(
     color: Color,
     modifier: Modifier = Modifier,
     size: Dp = 28.dp,
-    animate: Boolean = true
+    animate: Boolean = true,
+    loop: Boolean = true
 ) {
     val glyph = weatherGlyphFor(code)
-    val phase: State<Float> = if (animate) {
+    val phase: State<Float> = if (!animate) {
+        remember { mutableFloatStateOf(0f) }
+    } else if (!loop) {
+        // A permanent home glyph must not keep the launcher drawing at display refresh rate.
+        val cycle = remember(glyph, isDay) { Animatable(0f) }
+        LaunchedEffect(cycle) {
+            cycle.animateTo(1f, tween(loopMillis(glyph), easing = LinearEasing))
+            cycle.snapTo(0f)
+        }
+        cycle.asState()
+    } else {
         rememberInfiniteTransition(label = "weatherGlyph").animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(tween(loopMillis(glyph), easing = LinearEasing), RepeatMode.Restart),
             label = "weatherPhase"
         )
-    } else {
-        remember { mutableFloatStateOf(0f) }
     }
 
     Spacer(

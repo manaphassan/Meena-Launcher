@@ -41,7 +41,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import my.hana.meena.data.health.HealthRepository
 import my.hana.meena.data.model.MeenaUserSettings
@@ -104,6 +106,8 @@ import my.hana.meena.theme.MeenaOnAccent
 fun TodayHub(
     settings: MeenaUserSettings,
     listState: LazyListState,
+    focusToday: Boolean = false,
+    onLeaveFocus: () -> Unit = {},
     onUpdateSolatZone: (String) -> Unit = {},
     onLaunchPackage: (String) -> Unit = {},
     onOpenDialer: () -> Unit = {},
@@ -270,13 +274,14 @@ fun TodayHub(
         }
     }
 
-    val todayWidgets = remember(settings.widgetConfigs) {
+    val todayWidgets = remember(settings.widgetConfigs, focusToday) {
         settings.widgetConfigs.entries
             .filter {
                 val isTodayHub = it.value.hubId == "today" || it.value.hubId == "start" || it.value.hubId == "agenda" || it.value.hubId == "health"
                 val isNotInboxWidget = it.key != "widget-conversations" && it.key != "widget-notifications" && it.key != "widget-email"
                 val isNotRemovedWidget = it.key != "widget-health-device"
-                isTodayHub && isNotInboxWidget && isNotRemovedWidget && it.value.isEnabled
+                isTodayHub && isNotInboxWidget && isNotRemovedWidget && it.value.isEnabled &&
+                    (!focusToday || it.key == "widget-clock-weather")
             }
             .sortedBy { it.value.position }
     }
@@ -329,22 +334,21 @@ fun TodayHub(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.Bottom
                         ) {
-                            // Steps the clock down in 5% stages while it overflows, so seconds never clip
-                            // on narrow screens or large text (seen at 320dp with 130% text).
                             val clockStyle = MaterialTheme.typography.displayMedium
-                            var clockShrink by remember(clockStyle) { mutableFloatStateOf(1f) }
-                            Text(
+                            BasicText(
                                 text = currentTime,
                                 style = clockStyle.copy(
-                                    fontSize = clockStyle.fontSize * clockShrink,
-                                    lineHeight = clockStyle.lineHeight * clockShrink
+                                    color = MeenaTextWhite,
+                                    lineHeight = 1.08.em,
+                                    letterSpacing = (-0.03).em
                                 ),
-                                color = MeenaTextWhite,
+                                autoSize = TextAutoSize.StepBased(
+                                    minFontSize = 16.sp,
+                                    maxFontSize = clockStyle.fontSize * 1.125f,
+                                    stepSize = 1.sp
+                                ),
                                 maxLines = 1,
                                 softWrap = false,
-                                onTextLayout = { layout ->
-                                    if (layout.hasVisualOverflow && clockShrink > 0.6f) clockShrink -= 0.05f
-                                },
                                 modifier = Modifier.weight(1f, fill = false)
                             )
                             Column(
@@ -369,16 +373,16 @@ fun TodayHub(
                                             code = weatherData.current.weatherCode,
                                             isDay = weatherData.current.isDay,
                                             color = MeenaTextWhite,
-                                            size = 28.dp,
+                                            size = 24.dp,
                                             animate = !settings.reducedMotion,
+                                            loop = false,
                                             modifier = Modifier.padding(end = my.hana.meena.theme.MeenaSpacing.s)
                                         )
                                     }
                                     Text(
                                         text = tempText,
-                                        fontSize = 28.sp,
                                         color = MeenaTextWhite,
-                                        style = MaterialTheme.typography.headlineMedium
+                                        style = MaterialTheme.typography.headlineLarge
                                     )
                                 }
                                 val conditionText = when (weatherState) {
@@ -479,7 +483,7 @@ fun TodayHub(
                                 color = MeenaTextWhite,
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = my.hana.meena.theme.MeenaSpacing.m)
+                                modifier = Modifier.sensitive().padding(top = my.hana.meena.theme.MeenaSpacing.m)
                             )
                         }
                     }
@@ -586,6 +590,10 @@ fun TodayHub(
                             }
                         }
                     ) {
+                        if (weatherState is WidgetState.NeedsSetup) {
+                            TodaySetupAction(stringResource(R.string.state_allow_location), onRequestLocationPermission)
+                            return@CollapsibleWidget
+                        }
                         ForecastTiles(
                             state = weatherState,
                             isFahrenheit = isFahrenheit,
@@ -1124,8 +1132,13 @@ fun TodayHub(
                             )
                         }
                     ) {
-                        if (jakimSchedule.slots.isEmpty()) {
-                            // Honest state instead of an empty card.
+                        if (solatState is WidgetState.NeedsSetup && settings.solatZone.isBlank()) {
+                            if (my.hana.meena.data.system.DeviceLocationHelper.hasLocationPermission(context)) {
+                                TodaySetupAction(stringResource(R.string.quick_action_settings), onOpenSettings)
+                            } else {
+                                TodaySetupAction(stringResource(R.string.state_allow_location), onRequestLocationPermission)
+                            }
+                        } else if (jakimSchedule.slots.isEmpty()) {
                             Text(
                                 text = when (solatState) {
                                     is my.hana.meena.ui.widgets.WidgetState.Loading -> stringResource(R.string.solat_loading)
@@ -1184,7 +1197,7 @@ fun TodayHub(
                             )
                         }
                     ) {
-                        if (showStrip) {
+                        if (showStrip && !isNeedsPermission) {
                             my.hana.meena.ui.components.WeekStrip(
                                 days = stripDays,
                                 showEvents = calendarState is CalendarState.Ready,
@@ -1193,30 +1206,10 @@ fun TodayHub(
                             )
                         }
                         when {
-                            isNeedsPermission -> {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .metroClickable { onRequestCalendarPermission() }
-                                        .padding(vertical = my.hana.meena.theme.MeenaSpacing.s),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.calendar_allow_prompt),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MeenaTextMuted,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.action_allow),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
-                            }
+                            isNeedsPermission -> TodaySetupAction(
+                                stringResource(R.string.calendar_turn_on),
+                                onRequestCalendarPermission
+                            )
                             agendaItems.isEmpty() -> {
                                 Text(
                                     text = stringResource(R.string.agenda_empty),
@@ -2355,6 +2348,17 @@ fun TodayHub(
             }
         }
 
+        if (focusToday) {
+            item(key = "leave-focus") {
+                Text(
+                    text = stringResource(R.string.focus_exit),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth().metroClickable(onClick = onLeaveFocus)
+                        .heightIn(min = 48.dp).padding(vertical = my.hana.meena.theme.MeenaSpacing.m)
+                )
+            }
+        }
         item { Spacer(modifier = Modifier.height(64.dp)) }
     }
 
@@ -2384,6 +2388,16 @@ fun TodayHub(
             customHtml = settings.cardHtml,
             onBack = { isBusinessCardOpen = false }
         )
+    }
+}
+
+@Composable
+private fun TodaySetupAction(label: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).metroClickable(onClick = onClick),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
     }
 }
 

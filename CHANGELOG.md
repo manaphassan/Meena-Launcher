@@ -3,6 +3,19 @@
 All notable changes to Meena. Dates are when the work landed on `main`.
 Versions follow `versionName` in `app/build.gradle.kts`.
 
+## 1.0.0 (23 December 2026)
+
+**Upgrade notice:** the public 0.2.5 APK uses an older signing certificate. It cannot be updated in place with this build. Do not uninstall until you have verified that any data you need can be recovered.
+
+- Preserve legacy zero-value spending records and distinguish purchases that shared an old timestamp ID. Ask before restoring a backup without its invalid sheet link.
+
+- Simplified Metro settings with a direct section picker, responsive quick panel and larger clock.
+- Added temporary Focus on Today, group jumps in Apps, a lead story and reading progress in News, and a compact-screen music layout.
+- Coordinated tile transitions and bounded list entrances. The home weather icon now settles after one cycle.
+- Added a Money privacy action and fixed year-end weeks, historical averages, budget editing and CSV quoting.
+- New installs start with spending tracking off. Recognized outgoing notifications are checked against the selected currency. Existing records are not converted.
+- Validate backup sections before writing and protect unreadable spending storage. A failed write during restore can still leave earlier sections restored.
+
 ## 0.6.0 (7 December 2026)
 
 Spending overhaul, collapsible money sections, threaded conversations. New upload key (fedora reformat). Installs fresh: new signing key, version code 12.

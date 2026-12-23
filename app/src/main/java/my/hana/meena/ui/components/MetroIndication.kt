@@ -6,7 +6,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.setValue
@@ -20,6 +20,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 
+internal val LocalReducedPressMotion = staticCompositionLocalOf { false }
+private const val PressScale = 0.96f
+private val pressSpec = spring<Float>(
+    dampingRatio = Spring.DampingRatioNoBouncy,
+    stiffness = Spring.StiffnessMedium
+)
+
 /**
  * Windows Phone Metro UI tactile press indication (§2.4, Rule 7):
  * - Scales element down to 0.96 on press
@@ -30,13 +37,19 @@ import androidx.compose.ui.graphics.graphicsLayer
 fun Modifier.metroClickable(
     enabled: Boolean = true,
     onClickLabel: String? = null,
-    tiltDegrees: Float = 6f,
+    tiltDegrees: Float = 3f,
     /** Pass one in to read the press elsewhere, e.g. to animate an icon while held. */
     interactionSource: MutableInteractionSource? = null,
     onClick: () -> Unit
 ): Modifier = composed {
     val ownSource = remember { MutableInteractionSource() }
     val interactionSource = interactionSource ?: ownSource
+    if (LocalReducedPressMotion.current) {
+        return@composed this.clickable(
+            interactionSource = interactionSource, indication = null, enabled = enabled,
+            onClickLabel = onClickLabel, onClick = onClick
+        )
+    }
     val isPressed by interactionSource.collectIsPressedAsState()
     var size by remember { mutableStateOf(IntSize.Zero) }
     // Normalised press point in -1..1 on each axis; the element tilts toward the finger.
@@ -52,13 +65,9 @@ fun Modifier.metroClickable(
         }
     }
 
-    val spec = spring<Float>(
-        dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = Spring.StiffnessMedium
-    )
-    val scale by animateFloatAsState(if (isPressed) 0.96f else 1.0f, spec, label = "metroScale")
-    val tiltX by animateFloatAsState(if (isPressed) -pressY * tiltDegrees else 0f, spec, label = "metroTiltX")
-    val tiltY by animateFloatAsState(if (isPressed) pressX * tiltDegrees else 0f, spec, label = "metroTiltY")
+    val scale by animateFloatAsState(if (isPressed) PressScale else 1f, pressSpec, label = "metroScale")
+    val tiltX by animateFloatAsState(if (isPressed) -pressY * tiltDegrees else 0f, pressSpec, label = "metroTiltX")
+    val tiltY by animateFloatAsState(if (isPressed) pressX * tiltDegrees else 0f, pressSpec, label = "metroTiltY")
 
     this
         .onSizeChanged { size = it }
@@ -82,19 +91,16 @@ fun Modifier.metroClickable(
  * Visual-only modifier for press tilt & scale where pointer gestures are handled separately.
  */
 fun Modifier.metroPressEffect(isPressed: Boolean, tiltDegrees: Float = 1.8f): Modifier = composed {
-    val spec = spring<Float>(
-        dampingRatio = Spring.DampingRatioMediumBouncy,
-        stiffness = Spring.StiffnessMedium
-    )
+    if (LocalReducedPressMotion.current) return@composed this
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.95f else 1.0f,
-        animationSpec = spec,
+        targetValue = if (isPressed) PressScale else 1f,
+        animationSpec = pressSpec,
         label = "metroPressScale"
     )
 
     val tilt by animateFloatAsState(
         targetValue = if (isPressed) tiltDegrees else 0f,
-        animationSpec = spec,
+        animationSpec = pressSpec,
         label = "metroPressTilt"
     )
 

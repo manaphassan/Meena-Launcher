@@ -1,5 +1,10 @@
 ﻿package my.hana.meena.ui.components
 
+import androidx.compose.animation.animateBounds
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.key
+import androidx.compose.ui.layout.LookaheadScope
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.res.stringResource
 import my.hana.meena.R
 import androidx.compose.foundation.background
@@ -46,6 +51,27 @@ import my.hana.meena.theme.MeenaProfitGreen
 import my.hana.meena.theme.MeenaTextWhite
 import my.hana.meena.theme.MeenaBlack
 
+// Each widget is one lazy item. Move its surviving rows without retaining removed content.
+@Composable
+internal fun InboxRows(
+    reducedMotion: Boolean,
+    spacing: Dp,
+    content: @Composable (Modifier) -> Unit
+) {
+    LookaheadScope {
+        val motion = if (reducedMotion) Modifier else Modifier.animateBounds(
+            lookaheadScope = this,
+            boundsTransform = { _, _ -> tween(180) }
+        )
+        Column(
+            modifier = motion.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(spacing)
+        ) {
+            content(motion)
+        }
+    }
+}
+
 /**
  * Authentic Meena UI widget for messaging conversations (WhatsApp, Telegram, Messages, SMS).
  * Adheres strictly to Meena UI principles: no cards, no borders, pure typographic hierarchy,
@@ -55,7 +81,8 @@ import my.hana.meena.theme.MeenaBlack
 fun ConversationsWidget(
     modifier: Modifier = Modifier,
     is24Hour: Boolean = true,
-    maxItems: Int = 5
+    maxItems: Int = 5,
+    reducedMotion: Boolean = false
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -112,10 +139,7 @@ fun ConversationsWidget(
         },
         modifier = modifier
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m)
-        ) {
+        InboxRows(reducedMotion, my.hana.meena.theme.MeenaSpacing.m) { motion ->
             if (!isPermissionGranted) {
                 Text(
                     text = stringResource(R.string.inbox_chats_prompt),
@@ -144,32 +168,37 @@ fun ConversationsWidget(
                 var shown = 0
                 grouped.forEach { (appName, items) ->
                     if (shown >= maxItems) return@forEach
-                    // App header when there's more than one app with conversations
-                    if (grouped.size > 1) {
-                        Text(
-                            text = appName.lowercase(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MeenaTextMuted,
-                            modifier = Modifier.padding(
-                                top = if (shown == 0) 0.dp else my.hana.meena.theme.MeenaSpacing.m
+                    key(appName) {
+                        // App header when there's more than one app with conversations
+                        if (grouped.size > 1) {
+                            Text(
+                                text = appName.lowercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MeenaTextMuted,
+                                modifier = motion.padding(
+                                    top = if (shown == 0) 0.dp else my.hana.meena.theme.MeenaSpacing.m
+                                )
                             )
-                        )
-                    }
-                    val sorted = items.sortedByDescending { it.timestamp }
-                    val remaining = maxItems - shown
-                    sorted.take(remaining).forEach { item ->
-                        ConversationRow(
-                            item = item,
-                            is24Hour = is24Hour,
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                NotificationRepository.openConversation(context, item)
-                            },
-                            onReply = if (item.replyAction != null) { text ->
-                                NotificationRepository.sendReply(context, item, text)
-                            } else null
-                        )
-                        shown++
+                        }
+                        val sorted = items.sortedByDescending { it.timestamp }
+                        val remaining = maxItems - shown
+                        sorted.take(remaining).forEach { item ->
+                            key(item.key) {
+                                ConversationRow(
+                                    modifier = motion,
+                                    item = item,
+                                    is24Hour = is24Hour,
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        NotificationRepository.openConversation(context, item)
+                                    },
+                                    onReply = if (item.replyAction != null) { text ->
+                                        NotificationRepository.sendReply(context, item, text)
+                                    } else null
+                                )
+                            }
+                            shown++
+                        }
                     }
                 }
             }
@@ -179,6 +208,7 @@ fun ConversationsWidget(
 
 @Composable
 private fun ConversationRow(
+    modifier: Modifier,
     item: LiveConversationItem,
     is24Hour: Boolean,
     onClick: () -> Unit,
@@ -190,7 +220,7 @@ private fun ConversationRow(
     var replySent by remember { mutableStateOf(false) }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .metroClickable(onClick = onClick)

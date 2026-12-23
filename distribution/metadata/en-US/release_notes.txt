@@ -1,10 +1,7 @@
-meena 0.2.0
-- a scanner for qr codes and barcodes, read on your phone
-- up to 8 favourites: small, colourful, or a chat with one person
-- widgets from your other apps on today
-- screen time since midnight
-- notes with tasks you can tick off
-- reply, see pictures and control music from the inbox
-- your own wallpaper, and today's widgets in your order
-- settings in four tabs: personalize, pages, connections, about
-- no ads, no accounts, no tracking
+meena 1.0.0
+- simpler settings with a shortcut to every section
+- a quick panel that adapts to larger text
+- focus on today, group navigation in apps and a new reading layout
+- smoother transitions and a weather icon that rests when idle
+- hide amounts, set budgets and review spending by week, month or year
+- safer backup checks and fixes for older spending records

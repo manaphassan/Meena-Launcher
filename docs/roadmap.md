@@ -1,8 +1,12 @@
 # Meena roadmap and milestones
 
-Status on 2 December 2026. Plan of record: [`meena-ui-fix-plan.md`](meena-ui-fix-plan.md) (milestones, phases, decisions) and [`meena-ui-fix-plan-v2.md`](meena-ui-fix-plan-v2.md) (UI score phases). What shipped: [`CHANGELOG.md`](../CHANGELOG.md).
+Status on 23 December 2026. Plan of record: [`meena-ui-fix-plan.md`](meena-ui-fix-plan.md) (milestones, phases, decisions) and [`meena-ui-fix-plan-v2.md`](meena-ui-fix-plan-v2.md) (UI score phases). What shipped: [`CHANGELOG.md`](../CHANGELOG.md).
 
 ## Where we are
+
+**1.0.0 (13)** targets GitHub distribution. See [release checks](../tasks/todo.md) and [changes and upgrade notes](../CHANGELOG.md). Google Play is a separate rollout.
+
+## Previous builds
 
 **Version 0.6.0** (7 December 2026). Built on Fedora, tested on a TECNO KL8 (Android 14).
 **Blocked on:** a personal Google Play developer account (owner; on hold for now, 16 Nov 2026).

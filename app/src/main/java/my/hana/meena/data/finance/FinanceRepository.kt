@@ -13,6 +13,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import my.hana.meena.data.system.KeystoreSecretsManager
 import my.hana.meena.data.system.SecureFields
 import my.hana.meena.data.system.SecureRead
@@ -60,6 +65,31 @@ data class FinanceHolding(
     val profitLoss: Double get() = if (hasCost && hasPrice) currentValue - totalCost else 0.0
     val profitLossPercent: Double get() = if (hasCost && hasPrice) (profitLoss / totalCost) * 100.0 else 0.0
 }
+
+/** Validate the entire import separately from the tolerant on-device legacy reader. */
+internal fun parseHoldingsJson(raw: String): List<FinanceHolding> =
+    Json.parseToJsonElement(raw).jsonArray.map { element ->
+        val row = element.jsonObject
+        fun text(key: String): String? = row[key]?.jsonPrimitive?.let {
+            require(it.isString && it.content.isNotBlank())
+            it.content
+        }
+        fun number(key: String): Double {
+            val value = row.getValue(key).jsonPrimitive
+            require(!value.isString)
+            return value.double.also { require(it.isFinite() && it >= 0.0) }
+        }
+        FinanceHolding(
+            id = text("id") ?: UUID.randomUUID().toString(),
+            symbol = requireNotNull(text("symbol")),
+            name = requireNotNull(text("name")),
+            shares = number("shares").also { require(it > 0.0) },
+            averageCost = number("averageCost"),
+            currentPrice = number("currentPrice"),
+            currency = text("currency") ?: "MYR",
+            groupName = text("groupName") ?: "portfolio",
+        )
+    }
 
 /** Value of the holdings that have a price, and the gain or loss of those that also have a cost. */
 data class PortfolioTotals(val value: Double, val change: Double?, val changePercent: Double?, val anyPriced: Boolean)
@@ -296,32 +326,26 @@ object FinanceRepository : WidgetSpec<FinanceData> {
     }
 
     /** Import holdings from a JSON array string, merging with existing. */
-    fun importHoldingsJson(context: Context, jsonString: String) {
-        try {
-            ensureLoaded(context)
-            if (isStorageLocked) return
-            val arr = org.json.JSONArray(jsonString)
-            val existingIds = holdingsList.map { it.id }.toSet()
-            for (i in 0 until arr.length()) {
-                val obj = arr.getJSONObject(i)
-                val id = obj.optString("id", java.util.UUID.randomUUID().toString())
-                if (id in existingIds) continue
-                holdingsList.add(
-                    FinanceHolding(
-                        id = id,
-                        symbol = obj.optString("symbol"),
-                        name = obj.optString("name"),
-                        shares = obj.optDouble("shares", 0.0),
-                        averageCost = obj.optDouble("averageCost", 0.0),
-                        currentPrice = obj.optDouble("currentPrice", 0.0),
-                        currency = obj.optString("currency", "MYR"),
-                        groupName = obj.optString("groupName", "portfolio")
-                    )
-                )
-            }
-            saveData(context)
-            evaluateState()
-        } catch (_: Exception) {}
+    fun importHoldingsJson(context: Context, jsonString: String): Boolean = try {
+        restoreFinance(context, parseHoldingsJson(jsonString), null)
+    } catch (_: Exception) {
+        false
+    }
+
+    internal fun restoreFinance(context: Context, holdings: List<FinanceHolding>?, sheetUrl: String?): Boolean {
+        ensureLoaded(context)
+        if (!mayWrite(isLoaded, isStorageLocked)) return false
+        val ids = holdingsList.mapTo(mutableSetOf()) { it.id }
+        val additions = holdings.orEmpty().filter { ids.add(it.id) }
+        if (!saveData(context, holdingsList + additions, sheetUrl ?: sheetUrlConfigured)) return false
+        holdingsList.addAll(additions)
+        if (sheetUrl != null) {
+            sheetUrlConfigured = sheetUrl
+            sheetSyncedAt = null
+        }
+        evaluateState()
+        if (sheetUrl != null) refreshPrices(context)
+        return true
     }
 
     /** Get the configured Google Sheets URL for backup. */
@@ -674,14 +698,18 @@ object FinanceRepository : WidgetSpec<FinanceData> {
         _state.value = WidgetState.Error(UNLOCK_FAILED_MESSAGE)
     }
 
-    private fun saveData(context: Context) {
+    private fun saveData(
+        context: Context,
+        holdings: List<FinanceHolding> = holdingsList,
+        sheetUrl: String = sheetUrlConfigured,
+    ): Boolean {
         if (!mayWrite(isLoaded, isStorageLocked)) {
             Log.w(TAG, "Not saving: the saved portfolio hasn't been read yet")
-            return
+            return false
         }
-        try {
+        return try {
             val arr = JSONArray()
-            for (h in holdingsList) {
+            for (h in holdings) {
                 val obj = JSONObject().apply {
                     put("id", h.id)
                     put("symbol", h.symbol)
@@ -698,10 +726,12 @@ object FinanceRepository : WidgetSpec<FinanceData> {
             val store = SharedPrefsStore(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
             val cipher = KeystoreSecretsManager.fieldCipher
             val savedHoldings = SecureFields.write(store, cipher, KEY_HOLDINGS_ENC, KEY_HOLDINGS_JSON, arr.toString())
-            val savedSheet = SecureFields.write(store, cipher, KEY_SHEET_URL_ENC, KEY_SHEET_URL, sheetUrlConfigured)
-            if (!savedHoldings || !savedSheet) Log.w(TAG, "Couldn't save finance data")
+            val savedSheet = savedHoldings && SecureFields.write(store, cipher, KEY_SHEET_URL_ENC, KEY_SHEET_URL, sheetUrl)
+            if (!savedSheet) Log.w(TAG, "Couldn't save finance data")
+            savedSheet
         } catch (e: Exception) {
             Log.w(TAG, "Couldn't save finance data: ${e.javaClass.simpleName}")
+            false
         }
     }
 }

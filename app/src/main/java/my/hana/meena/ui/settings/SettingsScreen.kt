@@ -14,6 +14,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.em
+import my.hana.meena.theme.MeenaSpacing
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -144,13 +154,35 @@ fun SettingsScreen(
 
     val tabs = SETTINGS_TABS
     val tabLabels = listOf(
-        stringResource(R.string.settings_tab_personalize),
         stringResource(R.string.settings_tab_pages),
         stringResource(R.string.settings_tab_connections),
-        stringResource(R.string.settings_tab_about)
+        stringResource(R.string.settings_tab_personalize),
+        stringResource(R.string.settings_tab_system)
     )
+    val tabLists = tabs.map { rememberLazyListState() }
+    var choosingSection by remember { mutableStateOf(false) }
     val pagerState = rememberPagerState(initialPage = tabs.indexOf(normalizeSettingsTab(initialTab)).coerceAtLeast(0)) { tabs.size }
     val scope = rememberCoroutineScope()
+
+    fun goToSection(index: Int) {
+        scope.launch {
+            if (settingsState.reducedMotion) pagerState.scrollToPage(index)
+            else pagerState.animateScrollToPage(index)
+        }
+    }
+    if (choosingSection) {
+        val summaries = listOf(R.string.sections_pages, R.string.sections_connections,
+            R.string.sections_personalize, R.string.sections_system)
+        MetroListPicker(
+            title = stringResource(R.string.settings_sections),
+            items = tabs.mapIndexed { index, tab ->
+                MetroPickerItem(tab, tabLabels[index], stringResource(summaries[index]))
+            },
+            selectedKey = tabs[pagerState.currentPage],
+            onSelect = { goToSection(tabs.indexOf(it)) },
+            onDismiss = { choosingSection = false }
+        )
+    }
 
     // Back: leave a sub-page first, otherwise close settings
     BackHandler {
@@ -213,7 +245,7 @@ fun SettingsScreen(
                 cameraDistance = 16f * density
             }
     ) {
-        // Small caption bar, Zune HD style: back target on the left, nothing else competing
+        // A direct route to every section for people who don't swipe.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -235,9 +267,19 @@ fun SettingsScreen(
             }
             Text(
                 text = stringResource(R.string.settings_caption),
-                style = MaterialTheme.typography.labelSmall,
-                color = MeenaTextMuted
+                style = MaterialTheme.typography.bodyMedium,
+                color = MeenaTextMuted,
+                modifier = Modifier.weight(1f)
             )
+            if (activeSubPage == null) {
+                Text(
+                    text = stringResource(R.string.settings_sections),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.metroClickable { choosingSection = true }
+                        .heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = MeenaSpacing.m)
+                )
+            }
         }
 
         androidx.compose.animation.SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
@@ -257,35 +299,42 @@ fun SettingsScreen(
                     onUpdate = { transform -> update(transform) },
                     onBack = { closeSubPage() },
                     onOpenSubPage = { openSubPage(it) },
+                    onSortStory = { confirmStoryOrder = true },
                     onExportBackup = onExportBackup,
                     onImportBackup = onImportBackup,
                     onResetDefaults = onResetDefaults
                 )
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // Pivot headers: the current one first in white, the rest trail off the edge in grey
-                    Box(
+                    // Keep the current title readable and leave a hint of the next page.
+                    BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clipToBounds()
                             .padding(start = my.hana.meena.theme.MeenaSpacing.l)
                     ) {
+                        val titleWidth = (maxWidth - 72.dp).coerceAtLeast(48.dp)
                         Row(
                             modifier = Modifier.wrapContentWidth(Alignment.Start, unbounded = true),
+                            verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.l)
                         ) {
                             val current = pagerState.currentPage
-                            for (offset in tabs.indices) {
+                            val style = MaterialTheme.typography.displayLarge
+                            for (offset in 0..1) {
                                 val index = (current + offset) % tabs.size
-                                Text(
+                                val action = if (offset == 0) Modifier.semantics { heading() }
+                                    else Modifier.metroClickable { goToSection(index) }
+                                BasicText(
                                     text = tabLabels[index],
-                                    style = MaterialTheme.typography.displayLarge,
-                                    color = if (offset == 0) MeenaTextWhite else MeenaTextMuted,
+                                    style = style.copy(
+                                        color = if (offset == 0) MeenaTextWhite else MeenaTextMuted,
+                                        lineHeight = 1.12.em
+                                    ),
+                                    autoSize = TextAutoSize.StepBased(18.sp, style.fontSize, 1.sp),
                                     maxLines = 1,
                                     softWrap = false,
-                                    modifier = Modifier.metroClickable {
-                                        scope.launch { pagerState.animateScrollToPage(index) }
-                                    }
+                                    modifier = action.widthIn(max = titleWidth).heightIn(min = 48.dp).wrapContentHeight()
                                 )
                             }
                         }
@@ -296,16 +345,17 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxSize()
                     ) { page ->
                         LazyColumn(
+                            state = tabLists[page],
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(horizontal = my.hana.meena.theme.MeenaSpacing.l),
                             verticalArrangement = Arrangement.spacedBy(0.dp)
                         ) {
                             when (tabs[page]) {
-                                SETTINGS_TAB_PERSONALIZE -> personalizeTab(settingsState, onUpdate = { transform -> update(transform) }) { openSubPage(it) }
-                                SETTINGS_TAB_PAGES -> pagesTab(settingsState, onUpdate = { transform -> update(transform) }, onSortStory = { confirmStoryOrder = true }) { openSubPage(it) }
-                                SETTINGS_TAB_CONNECTIONS -> connectionsTab(settingsState, context) { openSubPage(it) }
-                                SETTINGS_TAB_ABOUT -> aboutTab(settingsState, context) { openSubPage(it) }
+                                SETTINGS_TAB_PAGES -> pagesTab(settingsState, ::openSubPage)
+                                SETTINGS_TAB_CONNECTIONS -> connectionsTab(settingsState, context, ::openSubPage)
+                                SETTINGS_TAB_PERSONALIZE -> personalizeTab(settingsState, ::openSubPage)
+                                SETTINGS_TAB_SYSTEM -> systemTab(settingsState, context, ::openSubPage)
                             }
                             item { Spacer(modifier = Modifier.height(my.hana.meena.theme.MeenaSpacing.l)) }
                         }
@@ -323,14 +373,14 @@ const val SETTINGS_TAB_CONNECTIONS = "connections"
 const val SETTINGS_TAB_PERSONALIZE = "personalize"
 const val SETTINGS_TAB_SYSTEM = "system"
 const val SETTINGS_TAB_ABOUT = "about"
-private val SETTINGS_TABS = listOf(SETTINGS_TAB_PERSONALIZE, SETTINGS_TAB_PAGES, SETTINGS_TAB_CONNECTIONS, SETTINGS_TAB_ABOUT)
+internal val SETTINGS_TABS = listOf(SETTINGS_TAB_PAGES, SETTINGS_TAB_CONNECTIONS, SETTINGS_TAB_PERSONALIZE, SETTINGS_TAB_SYSTEM)
 
 /** Old callers still pass "widgets", "accounts" or "look & feel"; map them to the new pivots. */
 fun normalizeSettingsTab(tab: String): String = when (tab) {
     "widgets" -> SETTINGS_TAB_PAGES
     "accounts" -> SETTINGS_TAB_CONNECTIONS
     "look & feel" -> SETTINGS_TAB_PERSONALIZE
-    "system" -> SETTINGS_TAB_ABOUT
+    SETTINGS_TAB_ABOUT -> SETTINGS_TAB_SYSTEM
     in SETTINGS_TABS -> tab
     else -> SETTINGS_TAB_PERSONALIZE
 }
@@ -394,35 +444,23 @@ private fun LazyListScope.settingsGroupLabel(labelRes: Int) {
             text = stringResource(labelRes),
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(
-                top = my.hana.meena.theme.MeenaSpacing.l,
-                bottom = my.hana.meena.theme.MeenaSpacing.m
+            modifier = Modifier.semantics { heading() }.padding(
+                top = MeenaSpacing.l,
+                bottom = MeenaSpacing.s
             )
         )
     }
 }
 
-private fun LazyListScope.pagesTab(settingsState: MeenaUserSettings, onUpdate: ((MeenaUserSettings) -> MeenaUserSettings) -> Unit, onSortStory: () -> Unit, open: (String) -> Unit) {
+private fun LazyListScope.pagesTab(settingsState: MeenaUserSettings, open: (String) -> Unit) {
+    settingsGroupLabel(R.string.settings_pages_intro)
     item {
-        Text(
-            text = stringResource(R.string.settings_pages_intro),
-            style = MaterialTheme.typography.bodySmall,
-            color = MeenaTextMuted,
-            modifier = Modifier.padding(top = my.hana.meena.theme.MeenaSpacing.m)
-        )
-    }
-    item {
+        val hiddenCount = listOf("inbox", "news", "money").count { it !in settingsState.enabledHubs }
         SettingsPivotRow(
-            title = stringResource(R.string.settings_story_title),
-            status = stringResource(R.string.settings_story_status),
-            onClick = onSortStory
-        )
-    }
-    item {
-        SettingsPivotRow(
-            title = stringResource(R.string.widget_lines_title),
-            status = stringResource(R.string.widget_lines_status, settingsState.widgetLines),
-            onClick = { open("look:widgetlines") }
+            title = stringResource(R.string.settings_visible_pages_title),
+            status = if (hiddenCount == 0) stringResource(R.string.settings_visible_pages_all_on)
+                     else stringResource(R.string.settings_visible_pages_hidden, hiddenCount),
+            onClick = { open("look:pages") }
         )
     }
     item {
@@ -433,63 +471,40 @@ private fun LazyListScope.pagesTab(settingsState: MeenaUserSettings, onUpdate: (
         )
     }
     item {
-        val hiddenCount = listOf("inbox", "news", "money").count { it !in settingsState.enabledHubs }
         SettingsPivotRow(
-            title = stringResource(R.string.settings_visible_pages_title),
-            status = if (hiddenCount == 0) stringResource(R.string.settings_visible_pages_all_on)
-                     else stringResource(R.string.settings_visible_pages_hidden, hiddenCount),
-            onClick = { open("look:pages") }
+            title = stringResource(R.string.widget_lines_title),
+            status = stringResource(R.string.widget_lines_status, settingsState.widgetLines),
+            onClick = { open("look:widgetlines") }
         )
     }
     groupWidgetsByPage(settingsState.widgetConfigs).forEach { (hub, ids) ->
-        item(key = "page-$hub") {
-            val label = when (hub) {
-                "today" -> stringResource(R.string.settings_page_today)
-                "inbox" -> stringResource(R.string.settings_page_inbox)
-                "news" -> stringResource(R.string.settings_page_news)
-                "money" -> stringResource(R.string.settings_page_money)
-                else -> hub
-            }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(
-                    top = my.hana.meena.theme.MeenaSpacing.l,
-                    bottom = my.hana.meena.theme.MeenaSpacing.s
-                )
-            )
+        val label = when (hub) {
+            "today" -> R.string.settings_page_today
+            "inbox" -> R.string.settings_page_inbox
+            "news" -> R.string.settings_page_news
+            "money" -> R.string.settings_page_money
+            else -> return@forEach
         }
+        settingsGroupLabel(label)
         ids.forEach { id ->
             item(key = id) {
                 val isOn = settingsState.widgetConfigs[id]?.isEnabled != false
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .metroClickable { open("widget:$id") }
-                        .padding(vertical = my.hana.meena.theme.MeenaSpacing.s),
+                    modifier = Modifier.fillMaxWidth().metroClickable { open("widget:$id") }
+                        .heightIn(min = 48.dp).padding(vertical = MeenaSpacing.s),
+                    horizontalArrangement = Arrangement.spacedBy(MeenaSpacing.m),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(SETTINGS_WIDGET_TITLES.getValue(id)),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = if (isOn) MeenaTextWhite else MeenaTextMuted
-                        )
-                    }
-                    MetroToggle(
-                        checked = isOn,
-                        onCheckedChange = { nowOn ->
-                            onUpdate { settings ->
-                                val map = settings.widgetConfigs.toMutableMap()
-                                val cfg = map[id] ?: MeenaUserSettings.defaultWidgetMap()[id] ?: return@onUpdate settings
-                                map[id] = cfg.copy(isEnabled = nowOn)
-                                settings.copy(widgetConfigs = map)
-                            }
-                        },
-                        modifier = Modifier.padding(start = my.hana.meena.theme.MeenaSpacing.m),
-                        showLabel = false
+                    Text(
+                        text = stringResource(SETTINGS_WIDGET_TITLES.getValue(id)),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MeenaTextWhite,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = stringResource(if (isOn) R.string.settings_widget_on else R.string.settings_widget_off),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (isOn) MaterialTheme.colorScheme.primary else MeenaTextMuted
                     )
                 }
             }
@@ -498,7 +513,7 @@ private fun LazyListScope.pagesTab(settingsState: MeenaUserSettings, onUpdate: (
 }
 
 private fun LazyListScope.connectionsTab(settingsState: MeenaUserSettings, context: android.content.Context, open: (String) -> Unit) {
-    // Permissions overview — all in one place
+    settingsGroupLabel(R.string.settings_group_access)
     item {
         SettingsPivotRow(
             title = stringResource(R.string.settings_permissions_title),
@@ -506,7 +521,7 @@ private fun LazyListScope.connectionsTab(settingsState: MeenaUserSettings, conte
             onClick = { open("account:permissions") }
         )
     }
-    settingsGroupLabel(R.string.settings_group_where)
+    settingsGroupLabel(R.string.settings_group_your_day)
     item {
         SettingsPivotRow(
             title = stringResource(R.string.settings_solat_title),
@@ -514,7 +529,6 @@ private fun LazyListScope.connectionsTab(settingsState: MeenaUserSettings, conte
             onClick = { open("account:solat") }
         )
     }
-    settingsGroupLabel(R.string.settings_group_your_day)
     item {
         val hasCalendar = my.hana.meena.data.system.DeviceCalendarRepository.hasCalendarPermission(context)
         SettingsPivotRow(
@@ -556,74 +570,7 @@ private fun LazyListScope.connectionsTab(settingsState: MeenaUserSettings, conte
     }
 }
 
-private fun LazyListScope.personalizeTab(settingsState: MeenaUserSettings, onUpdate: ((MeenaUserSettings) -> MeenaUserSettings) -> Unit, open: (String) -> Unit) {
-    // Quick toggles: the most-changed settings, immediately tappable
-    settingsGroupLabel(R.string.settings_group_quick)
-    item {
-        SettingToggleRow(
-            title = stringResource(R.string.settings_colorful_tiles),
-            subtitle = stringResource(R.string.settings_colorful_tiles_hint),
-            checked = settingsState.colorfulTiles,
-            onCheckedChange = { onUpdate { it.copy(colorfulTiles = !it.colorfulTiles) } }
-        )
-    }
-    item {
-        SettingToggleRow(
-            title = stringResource(R.string.settings_transparent_tiles),
-            subtitle = stringResource(R.string.settings_transparent_tiles_hint),
-            checked = settingsState.transparentTiles,
-            onCheckedChange = { onUpdate { it.copy(transparentTiles = !it.transparentTiles) } }
-        )
-    }
-    item {
-        SettingToggleRow(
-            title = stringResource(R.string.settings_small_tiles),
-            subtitle = stringResource(R.string.settings_small_tiles_hint),
-            checked = settingsState.smallFavouriteTiles,
-            onCheckedChange = { onUpdate { it.copy(smallFavouriteTiles = !it.smallFavouriteTiles) } }
-        )
-    }
-    item {
-        SettingToggleRow(
-            title = stringResource(R.string.widget_lines_toggle),
-            subtitle = stringResource(R.string.widget_lines_toggle_hint),
-            checked = settingsState.shortWidgets,
-            onCheckedChange = { onUpdate { it.copy(shortWidgets = !it.shortWidgets) } }
-        )
-    }
-    item {
-        SettingToggleRow(
-            title = stringResource(R.string.live_tiles_title),
-            subtitle = stringResource(if (settingsState.liveTiles) R.string.live_tiles_status_on else R.string.live_tiles_status_off),
-            checked = settingsState.liveTiles,
-            onCheckedChange = { onUpdate { it.copy(liveTiles = !it.liveTiles) } }
-        )
-    }
-    item {
-        SettingToggleRow(
-            title = stringResource(R.string.shake_hide_title),
-            subtitle = stringResource(R.string.shake_hide_status),
-            checked = settingsState.shakeToHide,
-            onCheckedChange = { onUpdate { it.copy(shakeToHide = !it.shakeToHide) } }
-        )
-    }
-    item {
-        SettingToggleRow(
-            title = stringResource(R.string.settings_business_card),
-            subtitle = stringResource(R.string.settings_business_card_hint),
-            checked = settingsState.showBusinessCard,
-            onCheckedChange = { onUpdate { it.copy(showBusinessCard = !it.showBusinessCard) } }
-        )
-    }
-    if (settingsState.showBusinessCard) {
-        item {
-            SettingsPivotRow(
-                title = stringResource(R.string.settings_card_title),
-                status = settingsState.cardName.ifBlank { stringResource(R.string.card_empty) },
-                onClick = { open("look:card") }
-            )
-        }
-    }
+private fun LazyListScope.personalizeTab(settingsState: MeenaUserSettings, open: (String) -> Unit) {
     // Look
     settingsGroupLabel(R.string.settings_group_look)
     item {
@@ -653,6 +600,20 @@ private fun LazyListScope.personalizeTab(settingsState: MeenaUserSettings, onUpd
             title = stringResource(R.string.settings_text_title),
             status = stringResource(R.string.settings_text_status, settingsState.fontScalePercent),
             onClick = { open("look:typography") }
+        )
+    }
+    item {
+        SettingsPivotRow(
+            title = stringResource(R.string.settings_tiles_title),
+            status = stringResource(R.string.settings_tiles_status),
+            onClick = { open("look:tiles") }
+        )
+    }
+    item {
+        SettingsPivotRow(
+            title = stringResource(R.string.live_tiles_title),
+            status = stringResource(if (settingsState.liveTiles) R.string.live_tiles_status_on else R.string.live_tiles_status_off),
+            onClick = { open("look:livetiles") }
         )
     }
     item {
@@ -696,15 +657,7 @@ private fun LazyListScope.personalizeTab(settingsState: MeenaUserSettings, onUpd
             onClick = { open("look:ergonomics") }
         )
     }
-    // Data section
-    settingsGroupLabel(R.string.settings_group_your_data)
-    item {
-        SettingsPivotRow(
-            title = stringResource(R.string.settings_privacy_title),
-            status = stringResource(R.string.privacy_status),
-            onClick = { open("look:privacy") }
-        )
-    }
+    settingsGroupLabel(R.string.settings_group_quick)
     item {
         SettingsPivotRow(
             title = stringResource(R.string.settings_quick_actions),
@@ -714,162 +667,14 @@ private fun LazyListScope.personalizeTab(settingsState: MeenaUserSettings, onUpd
     }
     item {
         SettingsPivotRow(
-            title = stringResource(R.string.settings_backup_title),
-            status = stringResource(R.string.settings_backup_status),
-            onClick = { open("look:backup") }
+            title = stringResource(R.string.settings_card_title),
+            status = stringResource(if (settingsState.showBusinessCard) R.string.settings_widget_on else R.string.settings_widget_off),
+            onClick = { open("look:card") }
         )
     }
 }
 
-private fun LazyListScope.aboutTab(settingsState: MeenaUserSettings, context: android.content.Context, open: (String) -> Unit) {
-    // Hero: app identity
-    item {
-        Column(
-            modifier = Modifier.padding(top = my.hana.meena.theme.MeenaSpacing.m),
-            verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)
-        ) {
-            Text(
-                text = "meena",
-                style = MaterialTheme.typography.displayLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
-            val version = remember {
-                runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.0"
-            }
-            Text(
-                text = "version $version",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MeenaTextSecondary
-            )
-        }
-    }
-
-    // What is meena
-    item {
-        Text(
-            text = "your daily companion launcher. inspired by windows phone.",
-            style = MaterialTheme.typography.headlineSmall,
-            color = MeenaTextWhite,
-            modifier = Modifier.padding(top = my.hana.meena.theme.MeenaSpacing.l)
-        )
-    }
-    item {
-        Text(
-            text = stringResource(R.string.about_intro),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MeenaTextSecondary
-        )
-    }
-
-    // Design language
-    settingsGroupLabel(R.string.settings_group_design)
-    item {
-        Text(
-            text = stringResource(R.string.about_charter),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MeenaTextWhite
-        )
-    }
-    item {
-        Column(verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)) {
-            listOf(
-                "live tiles that show real information",
-                "a briefing that tells you what matters",
-                "spending tracked from bank notifications",
-                "5 themes, 10 accent colours",
-                "no ads, no accounts, no tracking"
-            ).forEach { feature ->
-                Text(
-                    text = feature,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MeenaTextMuted
-                )
-            }
-        }
-    }
-
-    // Privacy promise
-    settingsGroupLabel(R.string.settings_group_privacy)
-    item {
-        Column(verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m)) {
-            Text(
-                text = "everything stays on your phone. meena doesn't phone home.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MeenaTextWhite
-            )
-            Text(
-                text = "notes, spending and holdings are encrypted with your phone's hardware key. weather uses your approximate location, never precise. backup is a json file you control.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MeenaTextMuted
-            )
-        }
-    }
-    item {
-        SettingsPivotRow(
-            title = stringResource(R.string.settings_privacy_title),
-            status = stringResource(R.string.privacy_status),
-            onClick = { open("look:privacy") }
-        )
-    }
-
-    // Open source
-    settingsGroupLabel(R.string.about_open_source_title)
-    item {
-        Text(
-            text = stringResource(R.string.about_open_source_body),
-            style = MaterialTheme.typography.bodySmall,
-            color = MeenaTextMuted
-        )
-    }
-    item {
-        Text(
-            text = stringResource(R.string.about_map_libraries),
-            style = MaterialTheme.typography.bodySmall,
-            color = MeenaTextMuted
-        )
-    }
-
-    // Made by
-    settingsGroupLabel(R.string.settings_group_meena)
-    item {
-        Text(
-            text = stringResource(R.string.about_made_by),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MeenaTextWhite
-        )
-    }
-    item {
-        val cardContext = LocalContext.current
-        SettingLinkRow(
-            title = stringResource(R.string.about_visit_card),
-            status = "manaphassan.github.io/cv",
-            onClick = {
-                runCatching {
-                    cardContext.startActivity(
-                        android.content.Intent(android.content.Intent.ACTION_VIEW, "https://manaphassan.github.io/cv".toUri())
-                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                }
-            }
-        )
-    }
-    item {
-        val ghContext = LocalContext.current
-        SettingLinkRow(
-            title = stringResource(R.string.about_github),
-            status = "github.com/manaphassan/meena-launcher",
-            onClick = {
-                runCatching {
-                    ghContext.startActivity(
-                        android.content.Intent(android.content.Intent.ACTION_VIEW, "https://github.com/manaphassan/Meena-Launcher".toUri())
-                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                }
-            }
-        )
-    }
-
-    // System
+private fun LazyListScope.systemTab(settingsState: MeenaUserSettings, context: android.content.Context, open: (String) -> Unit) {
     settingsGroupLabel(R.string.settings_group_system)
     item {
         val isHome = my.hana.meena.data.system.HomeRole.isDefault(context)
@@ -884,19 +689,36 @@ private fun LazyListScope.aboutTab(settingsState: MeenaUserSettings, context: an
         SettingsPivotRow(
             title = stringResource(R.string.lock_title),
             status = stringResource(if (isOn) R.string.lock_status_on else R.string.lock_status_off),
-            isDimmed = !isOn,
             onClick = { open("look:lock") }
         )
     }
+    settingsGroupLabel(R.string.settings_group_your_data)
     item {
-        val version = remember {
-            runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "1.0"
-        }
-        Text(
-            text = stringResource(R.string.about_version, version),
-            style = MaterialTheme.typography.labelSmall,
-            color = MeenaTextMuted,
-            modifier = Modifier.padding(top = my.hana.meena.theme.MeenaSpacing.l)
+        SettingsPivotRow(
+            title = stringResource(R.string.settings_privacy_title),
+            status = stringResource(R.string.privacy_status),
+            onClick = { open("look:privacy") }
+        )
+    }
+    item {
+        SettingsPivotRow(
+            title = stringResource(R.string.shake_hide_title),
+            status = stringResource(if (settingsState.shakeToHide) R.string.shake_hide_status else R.string.settings_widget_off),
+            onClick = { open("look:shake") }
+        )
+    }
+    item {
+        SettingsPivotRow(
+            title = stringResource(R.string.settings_backup_title),
+            status = stringResource(R.string.settings_backup_status),
+            onClick = { open("look:backup") }
+        )
+    }
+    item {
+        SettingsPivotRow(
+            title = stringResource(R.string.settings_about_title),
+            status = stringResource(R.string.settings_about_status),
+            onClick = { open("look:about") }
         )
     }
 }
@@ -1170,30 +992,25 @@ private fun PermissionRow(
 private fun SettingsPivotRow(
     title: String,
     status: String,
-    isDimmed: Boolean = false,
     onClick: () -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
             .metroClickable(onClick = onClick)
-            .padding(vertical = my.hana.meena.theme.MeenaSpacing.s)
+            .heightIn(min = 48.dp)
+            .padding(vertical = MeenaSpacing.s)
     ) {
         Text(
             text = title.lowercase(),
             style = MaterialTheme.typography.titleLarge,
-            color = if (isDimmed) MeenaTextMuted else MeenaTextWhite,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            color = MeenaTextWhite,
             modifier = Modifier.continuum(continuumTitleKey(title))
         )
         Text(
             text = status.lowercase(),
-            style = MaterialTheme.typography.bodySmall,
-            color = MeenaTextMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            style = MaterialTheme.typography.bodyMedium,
+            color = MeenaTextMuted
         )
     }
 }
@@ -1208,6 +1025,7 @@ private fun SubPageContainer(
     onUpdate: ((MeenaUserSettings) -> MeenaUserSettings) -> Unit,
     onBack: () -> Unit,
     onOpenSubPage: (String) -> Unit,
+    onSortStory: () -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onResetDefaults: () -> Unit
@@ -1759,6 +1577,40 @@ private fun SubPageContainer(
             }
         }
 
+        subPageId == "look:tiles" -> {
+            item {
+                MetroSubPageHeader(
+                    parentTitle = stringResource(R.string.settings_tab_personalize),
+                    pageTitle = stringResource(R.string.settings_tiles_title),
+                    onBack = onBack
+                )
+            }
+            item {
+                SettingToggleRow(
+                    title = stringResource(R.string.settings_colorful_tiles),
+                    subtitle = stringResource(R.string.settings_colorful_tiles_hint),
+                    checked = settingsState.colorfulTiles,
+                    onCheckedChange = { on -> onUpdate { it.copy(colorfulTiles = on) } }
+                )
+            }
+            item {
+                SettingToggleRow(
+                    title = stringResource(R.string.settings_transparent_tiles),
+                    subtitle = stringResource(R.string.settings_transparent_tiles_hint),
+                    checked = settingsState.transparentTiles,
+                    onCheckedChange = { on -> onUpdate { it.copy(transparentTiles = on) } }
+                )
+            }
+            item {
+                SettingToggleRow(
+                    title = stringResource(R.string.settings_small_tiles),
+                    subtitle = stringResource(R.string.settings_small_tiles_hint),
+                    checked = settingsState.smallFavouriteTiles,
+                    onCheckedChange = { on -> onUpdate { it.copy(smallFavouriteTiles = on) } }
+                )
+            }
+        }
+
         subPageId == "look:theme" -> {
             item {
                 MetroSubPageHeader(
@@ -1898,6 +1750,14 @@ private fun SubPageContainer(
                     parentTitle = stringResource(R.string.settings_tab_personalize),
                     pageTitle = stringResource(R.string.settings_card_title),
                     onBack = onBack
+                )
+            }
+            item {
+                SettingToggleRow(
+                    title = stringResource(R.string.settings_business_card),
+                    subtitle = stringResource(R.string.settings_business_card_hint),
+                    checked = settingsState.showBusinessCard,
+                    onCheckedChange = { on -> onUpdate { it.copy(showBusinessCard = on) } }
                 )
             }
             item {
@@ -2195,6 +2055,13 @@ private fun SubPageContainer(
                     color = MeenaTextMuted
                 )
             }
+            item {
+                SettingsPivotRow(
+                    title = stringResource(R.string.settings_story_title),
+                    status = stringResource(R.string.settings_story_status),
+                    onClick = onSortStory
+                )
+            }
             // Show enabled today widgets in current order, with move up/down
             val todayWidgets = settingsState.widgetConfigs.entries
                 .filter { it.value.hubId == "today" && it.value.isEnabled }
@@ -2340,7 +2207,7 @@ private fun SubPageContainer(
         subPageId == "look:shake" -> {
             item {
                 MetroSubPageHeader(
-                    parentTitle = stringResource(R.string.settings_tab_personalize),
+                    parentTitle = stringResource(R.string.settings_tab_system),
                     pageTitle = stringResource(R.string.shake_hide_title),
                     onBack = onBack
                 )
@@ -2366,7 +2233,7 @@ private fun SubPageContainer(
         subPageId == "look:lock" -> {
             item {
                 MetroSubPageHeader(
-                    parentTitle = stringResource(R.string.settings_tab_about),
+                    parentTitle = stringResource(R.string.settings_tab_system),
                     pageTitle = stringResource(R.string.lock_title),
                     onBack = onBack
                 )
@@ -2426,7 +2293,7 @@ private fun SubPageContainer(
         subPageId == "look:homeapp" -> {
             item {
                 MetroSubPageHeader(
-                    parentTitle = stringResource(R.string.settings_tab_about),
+                    parentTitle = stringResource(R.string.settings_tab_system),
                     pageTitle = stringResource(R.string.home_app_title),
                     onBack = onBack
                 )
@@ -2498,7 +2365,7 @@ private fun SubPageContainer(
         subPageId == "look:backup" -> {
             item {
                 MetroSubPageHeader(
-                    parentTitle = stringResource(R.string.settings_tab_personalize),
+                    parentTitle = stringResource(R.string.settings_tab_system),
                     pageTitle = stringResource(R.string.settings_backup_title),
                     onBack = onBack
                 )
@@ -2534,10 +2401,10 @@ private fun SubPageContainer(
 
         subPageId == "look:about" -> {
             val aboutVersion = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
-                .getOrNull() ?: "1.0"
+                .getOrNull()
             item {
                 MetroSubPageHeader(
-                    parentTitle = stringResource(R.string.settings_tab_about),
+                    parentTitle = stringResource(R.string.settings_tab_system),
                     pageTitle = stringResource(R.string.settings_about_title),
                     onBack = onBack
                 )
@@ -2622,8 +2489,48 @@ private fun SubPageContainer(
                     )
                 }
             }
+            // Made by
+            settingsGroupLabel(R.string.settings_group_meena)
             item {
-                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.about_made_by),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MeenaTextWhite
+                )
+            }
+            item {
+                val cardContext = LocalContext.current
+                SettingLinkRow(
+                    title = stringResource(R.string.about_visit_card),
+                    status = stringResource(R.string.about_card_address),
+                    onClick = {
+                        runCatching {
+                            cardContext.startActivity(
+                                android.content.Intent(android.content.Intent.ACTION_VIEW, "https://manaphassan.github.io/cv".toUri())
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    }
+                )
+            }
+            item {
+                val ghContext = LocalContext.current
+                SettingLinkRow(
+                    title = stringResource(R.string.about_github),
+                    status = stringResource(R.string.about_code_address),
+                    onClick = {
+                        runCatching {
+                            ghContext.startActivity(
+                                android.content.Intent(android.content.Intent.ACTION_VIEW, "https://github.com/manaphassan/Meena-Launcher".toUri())
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
+                    }
+                )
+            }
+
+            if (!aboutVersion.isNullOrBlank()) item {
+                Spacer(modifier = Modifier.height(MeenaSpacing.s))
                 Text(
                     text = stringResource(R.string.about_version, aboutVersion),
                     style = MaterialTheme.typography.labelSmall,
@@ -2636,7 +2543,7 @@ private fun SubPageContainer(
         subPageId == "look:privacy" -> {
             item {
                 MetroSubPageHeader(
-                    parentTitle = stringResource(R.string.settings_tab_personalize),
+                    parentTitle = stringResource(R.string.settings_tab_system),
                     pageTitle = stringResource(R.string.settings_privacy_title),
                     onBack = onBack
                 )
@@ -3164,13 +3071,19 @@ private fun FinanceAccountSettings(
             shape = RoundedCornerShape(0.dp)
         )
 
+        val invalidLink = stringResource(R.string.finance_invalid_sheet)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)
         ) {
             my.hana.meena.ui.components.MetroButton(
                 onClick = {
-                    FinanceRepository.setSheetUrl(context, sheetUrlInput)
+                    val link = sheetUrlInput.trim()
+                    if (my.hana.meena.data.preferences.validSheetLink(link)) {
+                        FinanceRepository.setSheetUrl(context, link)
+                    } else {
+                        my.hana.meena.ui.components.MetroMessage.show(invalidLink)
+                    }
                 },
                 containerColor = my.hana.meena.theme.MeenaAccentFill,
                 modifier = Modifier.weight(1f)
@@ -3692,9 +3605,7 @@ fun MetroSubPageHeader(
             text = pageTitle.lowercase(),
             style = MaterialTheme.typography.displayLarge,
             color = MeenaTextWhite,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.continuum(continuumTitleKey(pageTitle))
+            modifier = Modifier.semantics { heading() }.continuum(continuumTitleKey(pageTitle))
         )
     }
 }

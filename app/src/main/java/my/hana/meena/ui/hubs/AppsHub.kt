@@ -211,14 +211,26 @@ fun AppsHub(
     val alphabet = remember { listOf('#') + ('A'..'Z').toList() }
     var activeScrubLetter by remember { mutableStateOf<Char?>(null) }
 
-    val letterIndexMap = remember(sections) {
-        val map = mutableMapOf<Char, Int>()
-        var currentIndex = 3 // after top spacer (0), search box (1) and the sort line (2)
+    val showAlphaFilter = mode == my.hana.meena.data.model.AppsSort.GRID
+    var jumpGroupKey by remember(mode, sections, isLoadingApps) { mutableStateOf<String?>(null) }
+    val (letterIndexMap, groupIndexMap) = remember(sections, showAlphaFilter) {
+        val letters = mutableMapOf<Char, Int>()
+        val groups = mutableMapOf<String, Int>()
+        // Spacer, search, sort, then the optional grid filter.
+        var currentIndex = if (showAlphaFilter) 4 else 3
         sections.forEach { section ->
-            section.letter?.let { map[it] = currentIndex }
+            val letter = section.letter
+            if (letter == null) groups[section.key] = currentIndex else letters[letter] = currentIndex
             currentIndex += 1 + section.apps.size
         }
-        map
+        letters to groups
+    }
+
+    fun jumpTo(index: Int?) {
+        if (index == null) return
+        coroutineScope.launch {
+            if (reducedMotion) listState.scrollToItem(index) else listState.animateScrollToItem(index)
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -284,7 +296,7 @@ fun AppsHub(
             }
 
             // Alphabet filter bar for grid mode
-            if (mode == my.hana.meena.data.model.AppsSort.GRID) {
+            if (showAlphaFilter) {
                 item(key = "alpha-filter") {
                     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
                     androidx.compose.foundation.layout.FlowRow(
@@ -358,6 +370,12 @@ fun AppsHub(
                                 color = primaryColor,
                                 modifier = Modifier
                                     .metroFeatherIn(index = 0, reducedMotion = reducedMotion)
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .metroClickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        jumpGroupKey = section.key
+                                    }
                                     .padding(top = my.hana.meena.theme.MeenaSpacing.m, bottom = my.hana.meena.theme.MeenaSpacing.s)
                             )
                             return@item
@@ -557,18 +575,23 @@ fun AppsHub(
             }
         }
 
+        jumpGroupKey?.let { currentKey ->
+            my.hana.meena.ui.components.MetroListPicker(
+                title = stringResource(R.string.apps_jump_to),
+                items = sections.map { my.hana.meena.ui.components.MetroPickerItem(it.key, it.title) },
+                selectedKey = currentKey,
+                onSelect = { key -> jumpTo(groupIndexMap[key]) },
+                onDismiss = { jumpGroupKey = null }
+            )
+        }
+
         // FULL SCREEN JUMP LIST OVERLAY
         if (isJumpListOpen) {
             AlphabetJumpListOverlay(
                 activeLetters = activeLetters,
                 onSelectLetter = { char ->
                     isJumpListOpen = false
-                    val idx = letterIndexMap[char]
-                    if (idx != null) {
-                        coroutineScope.launch {
-                            listState.animateScrollToItem(idx)
-                        }
-                    }
+                    jumpTo(letterIndexMap[char])
                 },
                 onDismiss = { isJumpListOpen = false }
             )

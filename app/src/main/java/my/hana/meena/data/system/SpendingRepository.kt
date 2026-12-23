@@ -19,7 +19,9 @@ import my.hana.meena.ui.widgets.WidgetState
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
+import java.util.GregorianCalendar
 import java.util.Locale
+import java.util.UUID
 
 @Serializable
 data class SpendingTransaction(
@@ -103,20 +105,13 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
     override val defaultRefreshMinutes = 0
 
     private const val PREFS_NAME = "meena_spending"
-    private const val KEY_ENC = "spending_enc"
-    private const val KEY_PLAIN = "spending_plain"
-    private const val KEY_BUDGET_ENC = "budget_enc"
-    private const val KEY_BUDGET_PLAIN = "budget_plain"
-
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    private val timeFormat = SimpleDateFormat("hh:mm a", Locale.US)
     private val monthFormat = SimpleDateFormat("yyyy-MM", Locale.US)
     private val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-    private val weekFormat = SimpleDateFormat("yyyy-'W'ww", Locale.US)
+
     private val yearFormat = SimpleDateFormat("yyyy", Locale.US)
     private val dayLabelFormat = SimpleDateFormat("EEE, d MMM", Locale.US)
-    private val weekLabelFormat = SimpleDateFormat("d MMM", Locale.US)
+
     private val monthLabelFormat = SimpleDateFormat("MMM yyyy", Locale.US)
 
     // Allowed banking and payment apps (strictly allowlisted)
@@ -159,90 +154,28 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
         "com.ocbc.mobile.sg" to Triple("OCBC SG", "OS", "OCBC")
     )
 
-    var isOptedIn: Boolean = false
-        set(value) {
-            field = value
-            if (!value) {
-                _transactionsFlow.value = WidgetState.NeedsSetup
-            } else if (_transactionsFlow.value is WidgetState.NeedsSetup) {
-                _transactionsFlow.value = if (_allTransactions.isEmpty()) WidgetState.Empty
-                    else WidgetState.Ready(_allTransactions, System.currentTimeMillis())
-            }
-        }
+    private val storage = SpendingStorage(KeystoreSecretsManager.fieldCipher)
+    private val _allTransactions get() = storage.transactions
+    val state = storage.state
+    var isOptedIn: Boolean
+        get() = storage.isOptedIn
+        set(value) { storage.isOptedIn = value }
 
-    private val _transactionsFlow = MutableStateFlow<WidgetState<List<SpendingTransaction>>>(WidgetState.NeedsSetup)
-    val state: StateFlow<WidgetState<List<SpendingTransaction>>> = _transactionsFlow.asStateFlow()
-
-    /** All transactions ever recorded, newest first. Loaded from encrypted storage on init. */
-    private var _allTransactions: List<SpendingTransaction> = emptyList()
-
-    @Volatile private var loaded = false
-
-    override fun fetchInitialState(): WidgetState<List<SpendingTransaction>> = _transactionsFlow.value
-    override suspend fun refresh(): WidgetState<List<SpendingTransaction>> = _transactionsFlow.value
+    override fun fetchInitialState(): WidgetState<List<SpendingTransaction>> = state.value
+    override suspend fun refresh(): WidgetState<List<SpendingTransaction>> = state.value
 
     private fun store(context: Context) =
         SharedPrefsStore(context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
 
-    /** Load saved transactions from encrypted storage. Call once from the activity. */
     fun load(context: Context) {
-        if (loaded) return
-        scope.launch {
-            when (val read = SecureFields.read(store(context), KeystoreSecretsManager.fieldCipher, KEY_ENC, KEY_PLAIN)) {
-                is SecureRead.Value -> {
-                    val list = read.text?.let { decode(it) }.orEmpty()
-                    _allTransactions = list
-                    if (isOptedIn && list.isNotEmpty()) {
-                        _transactionsFlow.value = WidgetState.Ready(list, System.currentTimeMillis())
-                    }
-                }
-                SecureRead.Unreadable -> { /* can't decrypt; start fresh */ }
-            }
-            loaded = true
-        }
+        scope.launch { storage.load(store(context)) }
     }
 
-    private fun save(context: Context) {
-        scope.launch {
-            SecureFields.write(
-                store(context), KeystoreSecretsManager.fieldCipher,
-                KEY_ENC, KEY_PLAIN, encode(_allTransactions)
-            )
-        }
-    }
-
-    private fun encode(txs: List<SpendingTransaction>): String =
-        json.encodeToString(ListSerializer(SpendingTransaction.serializer()), txs)
-
-    private fun decode(saved: String): List<SpendingTransaction>? =
-        runCatching { json.decodeFromString(ListSerializer(SpendingTransaction.serializer()), saved) }.getOrNull()
-
-    /** Export all transactions as a JSON string for backup. */
-    fun exportJson(): String = encode(_allTransactions)
-
-    /** Import transactions from a JSON backup string, merging with existing. */
-    fun importJson(context: Context, jsonString: String) {
-        val imported = decode(jsonString) ?: return
-        val existingIds = _allTransactions.map { it.id }.toSet()
-        val newOnes = imported.filter { it.id !in existingIds }
-        if (newOnes.isEmpty()) return
-        _allTransactions = (_allTransactions + newOnes).sortedByDescending { it.timestamp }
-        _transactionsFlow.value = WidgetState.Ready(_allTransactions, System.currentTimeMillis())
-        save(context)
-    }
-
-    /** Export all transactions as CSV for spreadsheet import. */
-    fun exportCsv(): String {
-        val header = "date,time,bank,merchant,channel,category,amount"
-        val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        val rows = _allTransactions.map { tx ->
-            val date = dateFormat.format(Date(tx.timestamp))
-            val merchant = tx.merchant.replace(",", ";")
-            val channel = tx.channel.replace(",", ";")
-            "$date,${tx.formattedTime},${tx.bank},${merchant},${channel},${tx.category},${tx.amount}"
-        }
-        return (listOf(header) + rows).joinToString("\n")
-    }
+    fun validTransactionsJson(raw: String): Boolean = storage.validTransactionsJson(raw)
+    fun validBudgetsJson(raw: String): Boolean = storage.validBudgetsJson(raw)
+    fun exportJson(): String = storage.exportJson()
+    fun importJson(context: Context, jsonString: String): Boolean = storage.importJson(store(context), jsonString)
+    fun exportCsv(): String = storage.exportCsv()
 
     fun addTransaction(
         context: Context? = null,
@@ -250,49 +183,21 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
         bankCode: String,
         merchant: String,
         channel: String,
-        amount: Double
-    ) {
-        val now = System.currentTimeMillis()
-        val newTx = SpendingTransaction(
-            id = "tx-$now",
-            bank = bank,
-            bankCode = bankCode,
-            merchant = merchant,
-            channel = channel,
-            amount = amount,
-            timestamp = now,
-            formattedTime = timeFormat.format(Date(now)),
-            category = SpendingCategory.detect(merchant),
-            monthKey = monthFormat.format(Date(now))
-        )
-        _allTransactions = listOf(newTx) + _allTransactions
-        _transactionsFlow.value = WidgetState.Ready(_allTransactions, now)
-        if (context != null) save(context)
-    }
+        amount: Double,
+        transactionId: String? = null
+    ): Boolean = storage.add(context?.let(::store), bank, bankCode, merchant, channel, amount, transactionId)
 
-    /** Remove a transaction by ID. Returns true if found and removed. */
-    fun deleteTransaction(context: Context? = null, id: String): Boolean {
-        val before = _allTransactions.size
-        _allTransactions = _allTransactions.filter { it.id != id }
-        if (_allTransactions.size == before) return false
-        val now = System.currentTimeMillis()
-        _transactionsFlow.value = if (_allTransactions.isEmpty()) WidgetState.Empty
-            else WidgetState.Ready(_allTransactions, now)
-        if (context != null) save(context)
-        return true
-    }
+    fun deleteTransaction(context: Context? = null, id: String): Boolean =
+        storage.edit(context?.let(::store)) { rows ->
+            val index = rows.indexOfFirst { it.id == id }
+            if (index < 0) null else rows.toMutableList().apply { removeAt(index) }
+        }
 
-    /** Update the category of a transaction. Returns true if found. */
-    fun recategorise(context: Context? = null, id: String, newCategory: String): Boolean {
-        val idx = _allTransactions.indexOfFirst { it.id == id }
-        if (idx == -1) return false
-        val tx = _allTransactions[idx]
-        val updated = tx.copy(category = newCategory)
-        _allTransactions = _allTransactions.toMutableList().also { it[idx] = updated }
-        _transactionsFlow.value = WidgetState.Ready(_allTransactions, System.currentTimeMillis())
-        if (context != null) save(context)
-        return true
-    }
+    fun recategorise(context: Context? = null, id: String, newCategory: String): Boolean =
+        storage.edit(context?.let(::store)) { rows ->
+            val index = rows.indexOfFirst { it.id == id }
+            if (index < 0) null else rows.toMutableList().apply { this[index] = rows[index].copy(category = newCategory) }
+        }
 
     // --- Monthly summaries ---
 
@@ -337,7 +242,38 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
 
     fun todayKey(): String = dayFormat.format(Date())
 
-    fun thisWeekKey(): String = weekFormat.format(Date())
+    private fun weekCalendar() = GregorianCalendar(Locale.US).apply {
+        firstDayOfWeek = Calendar.MONDAY
+        minimalDaysInFirstWeek = 4
+    }
+
+    // ISO weeks belong to the year of their Thursday. Week one contains January 4.
+    private fun Calendar.weekKey(): String {
+        val daysSinceMonday = (get(Calendar.DAY_OF_WEEK) - Calendar.MONDAY + 7) % 7
+        add(Calendar.DAY_OF_MONTH, 3 - daysSinceMonday)
+        return "%04d-W%02d".format(Locale.US, get(Calendar.YEAR), get(Calendar.WEEK_OF_YEAR))
+    }
+
+    private fun weekStart(key: String): Calendar? {
+        val year = key.substringBefore("-W").toIntOrNull() ?: return null
+        val week = key.substringAfter("-W", "").toIntOrNull() ?: return null
+        if (week !in 1..53) return null
+        return weekCalendar().apply {
+            clear()
+            set(year, Calendar.JANUARY, 4)
+            val daysSinceMonday = (get(Calendar.DAY_OF_WEEK) - Calendar.MONDAY + 7) % 7
+            add(Calendar.DAY_OF_MONTH, 7 * (week - 1) - daysSinceMonday)
+        }
+    }
+
+    internal fun weekRange(key: String): LongRange {
+        val monday = weekStart(key) ?: return LongRange.EMPTY
+        val start = monday.timeInMillis
+        monday.add(Calendar.DAY_OF_MONTH, 7)
+        return start until monday.timeInMillis
+    }
+
+    fun thisWeekKey(): String = weekCalendar().weekKey()
 
     fun thisYearKey(): String = yearFormat.format(Date())
 
@@ -359,15 +295,9 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
                 return dayFormat.format(cal.time)
             }
             SpendingPeriod.WEEK -> {
-                // Parse "yyyy-Www" format
-                val parts = currentKey.replace("W", "").split("-")
-                if (parts.size == 2) {
-                    cal.set(Calendar.YEAR, parts[0].toIntOrNull() ?: cal.get(Calendar.YEAR))
-                    cal.set(Calendar.WEEK_OF_YEAR, parts[1].toIntOrNull() ?: 1)
-                    cal.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
-                }
-                cal.add(Calendar.WEEK_OF_YEAR, offset)
-                return weekFormat.format(cal.time)
+                val monday = weekStart(currentKey) ?: return currentKey
+                monday.add(Calendar.WEEK_OF_YEAR, offset)
+                return monday.weekKey()
             }
             SpendingPeriod.MONTH -> {
                 monthFormat.parse(currentKey)?.let { cal.time = it }
@@ -389,18 +319,10 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
                 dayFormat.parse(key)?.let { dayLabelFormat.format(it) } ?: key
             }
             SpendingPeriod.WEEK -> {
-                // Show "2 dec – 8 dec" style
-                val cal = Calendar.getInstance()
-                val parts = key.replace("W", "").split("-")
-                if (parts.size == 2) {
-                    cal.set(Calendar.YEAR, parts[0].toIntOrNull() ?: cal.get(Calendar.YEAR))
-                    cal.set(Calendar.WEEK_OF_YEAR, parts[1].toIntOrNull() ?: 1)
-                    cal.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
-                    val start = weekLabelFormat.format(cal.time).lowercase()
-                    cal.add(Calendar.DAY_OF_YEAR, 6)
-                    val end = weekLabelFormat.format(cal.time).lowercase()
-                    "$start – $end"
-                } else key
+                val range = weekRange(key)
+                if (range.isEmpty()) return key
+                val format = SimpleDateFormat("d MMM", Locale.US)
+                "${format.format(Date(range.first))} – ${format.format(Date(range.last))}".lowercase()
             }
             SpendingPeriod.MONTH -> {
                 monthFormat.parse(key)?.let { monthLabelFormat.format(it).lowercase() } ?: key
@@ -411,10 +333,11 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
 
     /** Filter transactions for a specific period key. */
     fun transactionsForPeriod(period: SpendingPeriod, key: String): List<SpendingTransaction> {
+        val week = if (period == SpendingPeriod.WEEK) weekRange(key) else LongRange.EMPTY
         return _allTransactions.filter { tx ->
             when (period) {
                 SpendingPeriod.DAY -> dayFormat.format(Date(tx.timestamp)) == key
-                SpendingPeriod.WEEK -> weekFormat.format(Date(tx.timestamp)) == key
+                SpendingPeriod.WEEK -> tx.timestamp in week
                 SpendingPeriod.MONTH -> tx.monthKey == key
                 SpendingPeriod.YEAR -> yearFormat.format(Date(tx.timestamp)) == key
             }
@@ -457,104 +380,66 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
         return if (previous > 0) ((current - previous) / previous) * 100.0 else 0.0
     }
 
-    fun parseAndRecordFromNotification(context: Context? = null, packageName: String, title: String, text: String): Boolean {
+    private val excluded = Regex(
+        """\b(?:balance|received|credited|refund\w*|revers\w*|declin\w*|denied|failed|unsuccessful|pending|request\w*|cancel\w*|otp|due|scheduled|reminder|cashback|not|attempt\w*|expired)\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val outgoing = Regex(
+        """\b(?:you (?:have )?(?:paid|spent|sent|transferred)|debited|payment (?:successful|completed|made)|successful (?:card )?purchase|purchase successful|paid (?:at|to)|anda (?:telah )?(?:membayar|memindahkan))\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val money = Regex(
+        """(?<![\p{L}\d])([a-z]{3}|rm|rp|[£€₹₩₱฿₺])\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(\.[0-9]{1,2})?(?![\d\p{L}]|[.,]\d)""",
+        RegexOption.IGNORE_CASE
+    )
+    private val currencies = mapOf("RM" to "MYR", "RP" to "IDR", "£" to "GBP", "€" to "EUR",
+        "₹" to "INR", "₩" to "KRW", "₱" to "PHP", "฿" to "THB", "₺" to "TRY")
+    private val merchantPattern = Regex("""\b(?:at|to)\s+([^.,\n]+)""", RegexOption.IGNORE_CASE)
+
+    fun parseAndRecordFromNotification(
+        context: Context? = null, packageName: String, title: String, text: String,
+        currencyCode: String = "MYR", transactionId: String? = null
+    ): Boolean {
         if (!isOptedIn) return false
-
-        val matchedBank = BANK_ALLOWLIST.entries.firstOrNull { (pkg, _) ->
-            packageName.equals(pkg, ignoreCase = true)
+        val (bank, bankCode, channel) = BANK_ALLOWLIST.entries.firstOrNull {
+            it.key.equals(packageName, ignoreCase = true)
         }?.value ?: return false
+        val message = "$title $text"
+        if (excluded.containsMatchIn(message) || !outgoing.containsMatchIn(message)) return false
+        // Never infer a currency from ambiguous dollar or yen symbols, or combine two amounts.
+        if ('$' in message || '¥' in message) return false
+        val match = money.findAll(message).singleOrNull() ?: return false
+        val unit = match.groupValues[1].uppercase(Locale.ROOT)
+        if (!currencyCode.equals(currencies[unit] ?: unit, ignoreCase = true)) return false
+        val amount = (match.groupValues[2].replace(",", "") + match.groupValues[3]).toDoubleOrNull() ?: return false
+        val merchant = merchantPattern.find(text)?.groupValues?.get(1)?.trim()?.take(32)
+            ?.takeIf { it.isNotBlank() } ?: bank
+        return addTransaction(context, bank, bankCode, merchant, channel, amount, transactionId)
+    }
 
-        // Match common currency symbols and codes worldwide
-        val regex = Regex("""(?:RM|MYR|USD|EUR|GBP|SGD|AUD|CAD|JPY|INR|IDR|THB|PHP|KRW|CNY|HKD|TWD|NZD|CHF|SEK|NOK|DKK|AED|SAR|QAR|BRL|ZAR|TRY|PLN|CZK|HUF|RON|BGN|\$|\u00a3|\u20ac|\u00a5|\u20b9|\u20a9|\u20ba|\u20b1)\s*([0-9,]+(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
-        val match = regex.find("$title $text") ?: return false
-        val amount = match.groupValues[1].replace(",", "").toDoubleOrNull() ?: return false
-
-        val (bank, bankCode, channel) = matchedBank
-
-        var merchant = "Card Transaction"
-        val atIndex = text.indexOf("at ", ignoreCase = true)
-        val toIndex = text.indexOf("to ", ignoreCase = true)
-        if (atIndex != -1) {
-            val candidate = text.substring(atIndex + 3).split(Regex("[.,\n]")).firstOrNull()?.trim()
-            if (!candidate.isNullOrBlank()) merchant = candidate.take(32)
-        } else if (toIndex != -1) {
-            val candidate = text.substring(toIndex + 3).split(Regex("[.,\n]")).firstOrNull()?.trim()
-            if (!candidate.isNullOrBlank()) merchant = candidate.take(32)
-        }
-
-        addTransaction(
-            context = context,
-            bank = bank,
-            bankCode = bankCode,
-            merchant = merchant,
-            channel = channel,
-            amount = amount
-        )
-        return true
+    internal fun loadForBackup(context: Context): Boolean {
+        val prefs = store(context)
+        return storage.load(prefs) && storage.loadBudgets(prefs)
     }
 
     // --- Budget ---
 
-    /** Category budgets: category name → monthly limit. Stored encrypted. */
-    private var _budgets: Map<String, Double> = emptyMap()
-    @Volatile private var budgetsLoaded = false
+    internal val budgetSerializer = storage.budgetSerializer
+    val budgetsFlow: StateFlow<Map<String, Double>> = storage.budgetsFlow
+    fun budgets(): Map<String, Double> = budgetsFlow.value
 
     fun loadBudgets(context: Context) {
-        if (budgetsLoaded) return
-        scope.launch {
-            when (val read = SecureFields.read(store(context), KeystoreSecretsManager.fieldCipher, KEY_BUDGET_ENC, KEY_BUDGET_PLAIN)) {
-                is SecureRead.Value -> {
-                    val text = read.text
-                    if (!text.isNullOrBlank()) {
-                        _budgets = runCatching {
-                            json.decodeFromString(budgetSerializer, text)
-                        }.getOrDefault(emptyMap())
-                    }
-                }
-                SecureRead.Unreadable -> { /* start fresh */ }
-            }
-            budgetsLoaded = true
-        }
+        scope.launch { storage.loadBudgets(store(context)) }
     }
 
-    internal val budgetSerializer = MapSerializer(String.serializer(), Double.serializer())
+    fun importBudgets(context: Context, jsonString: String): Boolean = storage.importBudgets(store(context), jsonString)
 
-    private fun saveBudgets(context: Context) {
-        scope.launch {
-            SecureFields.write(
-                store(context), KeystoreSecretsManager.fieldCipher,
-                KEY_BUDGET_ENC, KEY_BUDGET_PLAIN,
-                json.encodeToString(budgetSerializer, _budgets)
-            )
-        }
-    }
-
-    /** Get all budgets. */
-    fun budgets(): Map<String, Double> = _budgets
-
-    /** Import budgets from a JSON backup string, merging with existing. */
-    fun importBudgets(context: Context, jsonString: String) {
-        val imported = runCatching {
-            json.decodeFromString(budgetSerializer, jsonString)
-        }.getOrNull() ?: return
-        _budgets = _budgets + imported
-        budgetsLoaded = true
-        saveBudgets(context)
-    }
-
-    /** Set a monthly budget for a category. 0 or negative removes it. */
-    fun setBudget(context: Context, category: String, limit: Double) {
-        _budgets = if (limit > 0) {
-            _budgets + (category to limit)
-        } else {
-            _budgets - category
-        }
-        saveBudgets(context)
-    }
+    fun setBudget(context: Context, category: String, limit: Double): Boolean =
+        storage.setBudget(store(context), category, limit)
 
     /** Get remaining budget for a category in the current month. Null if no budget set. */
     fun budgetRemaining(category: String): Double? {
-        val limit = _budgets[category] ?: return null
+        val limit = budgets()[category] ?: return null
         val monthKey = thisMonthKey()
         val spent = _allTransactions
             .filter { it.monthKey == monthKey && it.category == category }
@@ -564,7 +449,7 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
 
     /** Get budget progress for a category: Pair(spent, limit). Null if no budget set. */
     fun budgetProgress(category: String): Pair<Double, Double>? {
-        val limit = _budgets[category] ?: return null
+        val limit = budgets()[category] ?: return null
         val monthKey = thisMonthKey()
         val spent = _allTransactions
             .filter { it.monthKey == monthKey && it.category == category }
@@ -627,3 +512,199 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
     }
 }
 
+/** One monitor covers the initial read, merge, encrypted commit and publication. */
+internal class SpendingStorage(private val cipher: FieldCipher) {
+    private companion object {
+        const val KEY_ENC = "spending_enc"
+        const val KEY_PLAIN = "spending_plain"
+        const val KEY_BUDGET_ENC = "budget_enc"
+        const val KEY_BUDGET_PLAIN = "budget_plain"
+    }
+
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val timeFormat = SimpleDateFormat("hh:mm a", Locale.US)
+    private val monthFormat = SimpleDateFormat("yyyy-MM", Locale.US)
+    private val txSerializer = ListSerializer(SpendingTransaction.serializer())
+    val budgetSerializer = MapSerializer(String.serializer(), Double.serializer())
+    private val budgetState = MutableStateFlow<Map<String, Double>>(emptyMap())
+    val budgetsFlow = budgetState.asStateFlow()
+    private val budgetField = SavedField(KEY_BUDGET_ENC, KEY_BUDGET_PLAIN, emptyMap<String, Double>(), ::decodeBudgets)
+    private val transactionField = SavedField(KEY_ENC, KEY_PLAIN, emptyList<SpendingTransaction>(), ::decode)
+
+    @Volatile
+    var isOptedIn: Boolean = false
+        @Synchronized set(value) {
+            if (field == value) return
+            field = value
+            publish(transactions)
+        }
+
+    private val _transactionsFlow = MutableStateFlow<WidgetState<List<SpendingTransaction>>>(WidgetState.NeedsSetup)
+    val state: StateFlow<WidgetState<List<SpendingTransaction>>> = _transactionsFlow.asStateFlow()
+
+    /** All transactions ever recorded, newest first. Loaded from encrypted storage on init. */
+    @Volatile var transactions: List<SpendingTransaction> = emptyList()
+        private set
+
+    // Old releases used tx-<millisecond>. Preserve different purchases made in the same
+    // millisecond, but keep the same identity across re-imports and category changes.
+    private fun uniqueRows(rows: List<SpendingTransaction>): List<SpendingTransaction> {
+        val byId = linkedMapOf<String, SpendingTransaction>()
+        for (row in rows) {
+            val existing = byId[row.id]
+            if (existing == null) {
+                byId[row.id] = row
+            } else if (row.id == "tx-${row.timestamp}" && existing.copy(category = row.category) != row) {
+                val identity = json.encodeToString(SpendingTransaction.serializer(), row.copy(category = ""))
+                val id = "legacy-${UUID.nameUUIDFromBytes(identity.toByteArray())}"
+                byId.putIfAbsent(id, row.copy(id = id))
+            }
+        }
+        return byId.values.toList()
+    }
+
+    private fun decode(raw: String): List<SpendingTransaction>? = runCatching {
+        val rows = json.decodeFromString(txSerializer, raw)
+        require(rows.all { it.id.isNotBlank() && it.amount.isFinite() && it.amount >= 0 })
+        uniqueRows(rows)
+    }.getOrNull()
+
+    private fun decodeBudgets(raw: String): Map<String, Double>? = runCatching {
+        json.decodeFromString(budgetSerializer, raw)
+    }.getOrNull()?.takeIf { limits -> limits.all { (key, value) -> key.isNotBlank() && value.isFinite() && value > 0 } }
+
+    fun validTransactionsJson(raw: String): Boolean = decode(raw) != null
+    fun validBudgetsJson(raw: String): Boolean = decodeBudgets(raw) != null
+    fun exportJson(): String = json.encodeToString(txSerializer, transactions)
+
+    private inner class SavedField<T : Any>(
+        private val enc: String,
+        private val plain: String,
+        private val empty: T,
+        private val decode: (String) -> T?
+    ) {
+        private var lastEncrypted: String? = null
+
+        fun read(store: PlainStore, current: T): T? {
+            return try {
+                val encrypted = store.get(enc)
+                if (encrypted != null) {
+                    if (encrypted == lastEncrypted) return current
+                    val saved = cipher.decryptOrNull(encrypted)?.let(decode) ?: return null
+                    lastEncrypted = encrypted
+                    return saved
+                }
+                // Validate before SecureFields.read can migrate and erase the plain copy.
+                val legacy = store.get(plain) ?: return if (lastEncrypted == null) empty else null
+                val saved = decode(legacy) ?: return null
+                SecureFields.read(store, cipher, enc, plain)
+                lastEncrypted = store.get(enc)
+                saved
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        fun write(store: PlainStore, encoded: String): Boolean {
+            if (!SecureFields.write(store, cipher, enc, plain, encoded)) return false
+            lastEncrypted = store.get(enc)
+            return true
+        }
+    }
+
+    @Synchronized fun load(store: PlainStore): Boolean {
+        val saved = transactionField.read(store, transactions) ?: return false
+        if (saved != transactions) publish(saved)
+        return true
+    }
+
+    private fun publish(rows: List<SpendingTransaction>) {
+        transactions = rows
+        _transactionsFlow.value = when {
+            !isOptedIn -> WidgetState.NeedsSetup
+            rows.isEmpty() -> WidgetState.Empty
+            else -> WidgetState.Ready(rows, System.currentTimeMillis())
+        }
+    }
+
+    @Synchronized fun edit(
+        store: PlainStore?,
+        change: (List<SpendingTransaction>) -> List<SpendingTransaction>?
+    ): Boolean {
+        if (store != null && !load(store)) return false
+        val next = change(transactions) ?: return false
+        if (next == transactions) return true
+        if (store != null && !transactionField.write(store, json.encodeToString(txSerializer, next))) return false
+        publish(next)
+        return true
+    }
+
+    fun importJson(store: PlainStore, raw: String): Boolean {
+        val imported = decode(raw) ?: return false
+        return edit(store) { rows ->
+            val merged = uniqueRows(rows + imported)
+            if (merged.size == rows.size) rows else merged.sortedByDescending { it.timestamp }
+        }
+    }
+
+    fun add(
+        store: PlainStore?, bank: String, bankCode: String, merchant: String, channel: String,
+        amount: Double, transactionId: String? = null
+    ): Boolean = edit(store) { rows ->
+        val id = transactionId ?: "tx-${UUID.randomUUID()}"
+        if (id.isBlank() || !amount.isFinite() || amount <= 0 || rows.any { it.id == id }) return@edit null
+        val now = System.currentTimeMillis()
+        val newTx = SpendingTransaction(
+            id = id,
+            bank = bank,
+            bankCode = bankCode,
+            merchant = merchant,
+            channel = channel,
+            amount = amount,
+            timestamp = now,
+            formattedTime = timeFormat.format(Date(now)),
+            category = SpendingCategory.detect(merchant),
+            monthKey = monthFormat.format(Date(now))
+        )
+        listOf(newTx) + rows
+    }
+
+    @Synchronized fun loadBudgets(store: PlainStore): Boolean {
+        budgetState.value = budgetField.read(store, budgetState.value) ?: return false
+        return true
+    }
+
+    @Synchronized private fun editBudgets(store: PlainStore, change: (Map<String, Double>) -> Map<String, Double>): Boolean {
+        if (!loadBudgets(store)) return false
+        val next = change(budgetState.value)
+        if (next == budgetState.value) return true
+        val encoded = json.encodeToString(budgetSerializer, next)
+        if (!budgetField.write(store, encoded)) return false
+        budgetState.value = next
+        return true
+    }
+
+    fun importBudgets(store: PlainStore, raw: String): Boolean {
+        val imported = decodeBudgets(raw) ?: return false
+        return editBudgets(store) { it + imported }
+    }
+
+    fun setBudget(store: PlainStore, category: String, limit: Double): Boolean {
+        if (category.isBlank() || !limit.isFinite()) return false
+        return editBudgets(store) { if (limit > 0) it + (category to limit) else it - category }
+    }
+
+    /** Export all transactions as CSV for spreadsheet import. */
+    fun exportCsv(): String {
+        val header = "date,time,bank,merchant,channel,category,amount"
+        val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val rows = transactions.map { tx ->
+            val date = dateFormat.format(Date(tx.timestamp))
+            listOf(date, tx.formattedTime, tx.bank, tx.merchant, tx.channel, tx.category, tx.amount.toString())
+                .joinToString(",") { field ->
+                    if (field.any { it in ",\"\r\n" }) "\"${field.replace("\"", "\"\"")}\"" else field
+                }
+        }
+        return (listOf(header) + rows).joinToString("\r\n")
+    }
+}

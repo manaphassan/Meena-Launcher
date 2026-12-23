@@ -7,6 +7,7 @@ import my.hana.meena.ui.settings.SETTINGS_TAB_PAGES
 import my.hana.meena.ui.settings.SETTINGS_TAB_PERSONALIZE
 import my.hana.meena.ui.settings.SETTINGS_TAB_SYSTEM
 import my.hana.meena.ui.settings.SETTINGS_TAB_ABOUT
+import my.hana.meena.ui.settings.SETTINGS_TABS
 import my.hana.meena.ui.settings.SETTINGS_WIDGET_TITLES
 import my.hana.meena.ui.settings.groupWidgetsByPage
 import my.hana.meena.ui.settings.normalizeSettingsTab
@@ -17,11 +18,18 @@ import org.junit.Test
 class SettingsLayoutTest {
 
     @Test
+    fun settingsSections_haveOneDestinationForEachTask() {
+        assertEquals(listOf("pages", "connections", "personalize", "system"), SETTINGS_TABS)
+        SETTINGS_TABS.forEach { assertEquals(it, normalizeSettingsTab(it)) }
+        assertEquals(SETTINGS_TAB_SYSTEM, normalizeSettingsTab(SETTINGS_TAB_ABOUT))
+    }
+
+    @Test
     fun oldTabNames_mapToNewPivots() {
         assertEquals(SETTINGS_TAB_PAGES, normalizeSettingsTab("widgets"))
         assertEquals(SETTINGS_TAB_CONNECTIONS, normalizeSettingsTab("accounts"))
         assertEquals(SETTINGS_TAB_PERSONALIZE, normalizeSettingsTab("look & feel"))
-        assertEquals(SETTINGS_TAB_ABOUT, normalizeSettingsTab("system"))
+        assertEquals(SETTINGS_TAB_SYSTEM, normalizeSettingsTab("system"))
         assertEquals(SETTINGS_TAB_PERSONALIZE, normalizeSettingsTab("something else"))
     }
 

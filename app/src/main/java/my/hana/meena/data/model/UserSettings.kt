@@ -362,7 +362,7 @@ data class MeenaUserSettings(
             "widget-markets" to WidgetConfig("money", 0, isEnabled = true),
             "widget-finance-charts" to WidgetConfig("money", 1, isEnabled = true),
             "widget-exchange-rates" to WidgetConfig("money", 2, isEnabled = true),
-            "widget-spending-summary" to WidgetConfig("money", 4, isEnabled = true)
+            "widget-spending-summary" to WidgetConfig("money", 4, isEnabled = false)
         )
     }
 }

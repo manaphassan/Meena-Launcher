@@ -36,7 +36,7 @@ val LocalContinuumPage: ProvidableCompositionLocal<AnimatedVisibilityScope?> = c
 
 private data class ContinuumKey(val key: Any)
 
-private const val CONTINUUM_MS = 320
+private const val CONTINUUM_MS = 220
 
 private val continuumBounds = BoundsTransform { _, _ -> tween(CONTINUUM_MS, easing = FastOutSlowInEasing) }
 

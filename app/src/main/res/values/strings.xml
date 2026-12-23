@@ -93,7 +93,9 @@
     <!-- Backups -->
     <string name="backup_shared">backup saved</string>
     <string name="backup_share_failed">couldn\'t save backup</string>
-    <string name="backup_restored">settings restored from your backup</string>
+    <string name="backup_restored">backup restored</string>
+    <string name="backup_skip_sheet">the sheet link is invalid. restore the rest without changing your link?</string>
+    <string name="finance_invalid_sheet">invalid link. paste the full spreadsheet or csv link.</string>
     <string name="backup_parse_failed">couldn\'t read that file. pick a backup you shared from meena.</string>
     <string name="backup_import_failed">couldn\'t import backup</string>
 
@@ -140,23 +142,28 @@
     <string name="devices_signal_weak">weak signal</string>
     <string name="devices_kind_with_signal">%1$s · %2$s</string>
     <string name="map_title">nearby</string>
-    <string name="settings_caption">meena · settings</string>
+    <string name="settings_caption">settings</string>
     <string name="settings_back">back</string>
     <string name="settings_tab_pages">pages</string>
     <string name="settings_tab_connections">connections</string>
     <string name="settings_tab_personalize">personalize</string>
-    <string name="settings_tab_about">about</string>
-    <string name="settings_pages_intro">what shows on each page. tap something to turn it on, move it or change it.</string>
-    <string name="settings_story_title">sort as a story</string>
-    <string name="settings_story_status">now, weather, your week, prayer times, then apps</string>
-    <string name="settings_story_question">put today\'s sections back in story order? what\'s on or off stays the same.</string>
+    <string name="settings_tab_system">system</string>
+    <string name="settings_sections">all sections</string>
+    <string name="sections_pages">home pages, widgets and layout</string>
+    <string name="sections_connections">app access, calendar, news and money</string>
+    <string name="sections_personalize">colours, tiles, text and touch</string>
+    <string name="sections_system">home app, privacy, backup and about</string>
+    <string name="settings_pages_intro">layout</string>
+    <string name="settings_story_title">restore section order</string>
+    <string name="settings_story_status">use the original order on today</string>
+    <string name="settings_story_question">restore the original order on today?</string>
     <string name="settings_page_today">today</string>
     <string name="settings_page_inbox">inbox</string>
     <string name="settings_page_news">news</string>
     <string name="settings_page_money">money</string>
     <string name="settings_widget_on">on</string>
     <string name="settings_widget_off">off</string>
-    <string name="settings_group_where">where you are</string>
+    <string name="settings_group_access">access</string>
     <string name="settings_group_your_day">your day</string>
     <string name="settings_group_reading_money">reading and money</string>
     <string name="settings_solat_title">prayer times</string>
@@ -166,9 +173,9 @@
         <item quantity="one">showing the next %1$d day</item>
         <item quantity="other">showing the next %1$d days</item>
     </plurals>
-    <string name="settings_needs_okay">needs a quick okay</string>
+    <string name="settings_needs_okay">access off</string>
     <string name="settings_notifications_title">notifications</string>
-    <string name="settings_notifications_on">alerts, chats and spending are on</string>
+    <string name="settings_notifications_on">access on</string>
     <string name="settings_health_title">health</string>
     <string name="settings_health_status">steps, sleep and heart rate</string>
     <string name="settings_money_title">money</string>
@@ -185,7 +192,7 @@
     <string name="settings_text_title">text size</string>
     <string name="settings_text_status">%1$d%%</string>
     <string name="settings_datetime_title">date and time</string>
-    <string name="settings_hand_title">hand and touch</string>
+    <string name="settings_hand_title">touch and motion</string>
     <string name="settings_hand_left">left hand</string>
     <string name="settings_hand_right">right hand</string>
     <string name="settings_haptics_on">vibration on</string>
@@ -222,18 +229,21 @@
     <string name="settings_transparent_tiles">transparent tiles</string>
     <string name="settings_transparent_tiles_hint">wallpaper shows through the tiles</string>
     <string name="settings_small_tiles">small tiles</string>
-    <string name="settings_small_tiles_hint">4 per row, icon only, room for 8 favourites</string>
+    <string name="settings_small_tiles_hint">show smaller tiles with icons only</string>
     <string name="settings_business_card">digital card</string>
     <string name="settings_business_card_hint">show your personal card on today</string>
     <string name="settings_group_quick">shortcuts</string>
+    <string name="settings_tiles_title">tile style</string>
+    <string name="settings_tiles_status">colour, transparency and size</string>
     <string name="settings_group_your_data">your data</string>
     <string name="settings_group_meena">made by</string>
-    <string name="settings_group_design">design</string>
-    <string name="settings_group_privacy">privacy</string>
-    <string name="settings_group_system">system</string>
+    <string name="settings_group_system">home screen</string>
+    <string name="settings_about_status">version, credits and licences</string>
+    <string name="about_card_address">manaphassan.github.io/cv</string>
+    <string name="about_code_address">github.com/manaphassan/meena-launcher</string>
     <string name="settings_privacy_title">privacy</string>
     <string name="settings_backup_title">backup and restore</string>
-    <string name="settings_backup_status">save or bring back your settings</string>
+    <string name="settings_backup_status">save or restore your settings and data</string>
     <string name="settings_about_title">about meena</string>
     <string name="news_title">news</string>
     <string name="news_from">from %1$s</string>
@@ -370,6 +380,9 @@
     <string name="rates_source_saved">%1$s · daily rates · saved copy</string>
     <string name="finance_delay_notice">prices from google sheets can be up to 20 minutes behind</string>
     <string name="finance_hide_amounts">hide amounts</string>
+    <string name="finance_show_amounts">show amounts</string>
+    <string name="focus_enter">focus on today</string>
+    <string name="focus_exit">show all sections</string>
 
     <!-- Milestone 3: Health Connect & Air Quality -->
     <string name="health_connect_notice">your health stats, straight from your phone.</string>
@@ -587,8 +600,8 @@
     <string name="solat_loading">loading prayer times</string>
     <string name="solat_load_failed">couldn\'t load prayer times. check your connection, then tap to retry.</string>
     <string name="solat_no_times">finding your prayer zone from your location. if it takes a while, pick it in settings, connections, prayer times.</string>
-    <string name="calendar_allow_prompt">want your schedule here? tap to allow calendar access.</string>
-    <string name="action_allow">allow</string>
+
+
     <string name="agenda_empty">all quiet, nothing coming up</string>
     <string name="notes_empty_short">empty</string>
     <string name="notes_empty">no notes yet. write one below.</string>
@@ -689,7 +702,7 @@
     <string name="finance_portfolio_loading">checking your prices</string>
     <string name="finance_amount">%1$s %2$s</string>
     <string name="finance_amount_hidden">%1$s ·····</string>
-    <string name="finance_hidden_short">··.··</string>
+
     <string name="finance_change">%1$s (%2$s)</string>
     <string name="finance_signed_amount">%1$s%2$s %3$s</string>
     <string name="finance_signed_percent">%1$s%%</string>
@@ -787,6 +800,7 @@
     <string name="spending_delete_title">delete transaction</string>
     <string name="spending_delete_question">remove this %1$s %2$s payment at %3$s?</string>
     <string name="spending_deleted">transaction removed</string>
+    <string name="spending_write_failed">couldn\'t save that change. check your storage and try again.</string>
     <string name="spending_export_csv">export as csv</string>
     <string name="spending_export_json">export as json</string>
     <string name="spending_recategorise">change category</string>
@@ -797,9 +811,10 @@
     <string name="spending_budget_over">%1$s %2$s over budget</string>
     <string name="spending_budget_none">no budget set</string>
     <string name="spending_budget_clear">remove budget</string>
-    <string name="spending_budget_hint">monthly limit for %1$s</string>
-    <string name="settings_permissions_title">permissions</string>
-    <string name="settings_permissions_hint">everything meena needs, in one place</string>
+    <string name="spending_budget_hint">what is the monthly limit for %1$s?</string>
+    <string name="spending_budget_invalid">enter an amount greater than zero</string>
+    <string name="settings_permissions_title">what meena can use</string>
+    <string name="settings_permissions_hint">check or change access on your phone</string>
     <string name="permission_granted">on</string>
     <string name="permission_not_granted">off</string>
     <string name="permission_location_title">location</string>
@@ -913,7 +928,8 @@
     <string name="favourites_pick_shortcut">pick a shortcut</string>
     <string name="favourites_no_shortcuts">this app has no shortcuts right now</string>
     <string name="favourites_shortcuts_unavailable">shortcuts need android 7.1 or later</string>
-    <string name="inbox_alerts_prompt">want your alerts here? turn on notification access. meena reads them on your phone only.</string>
+    <string name="inbox_notification_setup">see your updates in one place. meena reads notifications only on your phone.</string>
+    <string name="inbox_connect">connect notifications</string>
     <string name="inbox_chats_prompt">want your conversations here? turn on notification access. meena reads them on your phone only.</string>
     <string name="weather_near_you">near you</string>
     <string name="news_nsfw_title">nsfw</string>
@@ -1030,7 +1046,7 @@
 
     <!-- Inbox: email and grouped alerts -->
     <string name="widget_name_email">email</string>
-    <string name="inbox_email_prompt">want your email here? turn on notification access. meena reads it on your phone only.</string>
+
     <string name="inbox_more" tools:ignore="PluralsCandidate">%1$d more</string>
     <string name="inbox_less">less</string>
     <string name="inbox_reply">reply</string>

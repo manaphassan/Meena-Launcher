@@ -21,7 +21,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.input.pointer.pointerInput
@@ -79,10 +84,18 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.edit
 import androidx.core.graphics.drawable.toDrawable
-import androidx.compose.ui.text.font.FontWeight
+import my.hana.meena.ui.navigation.QuickPanelDrag
+import my.hana.meena.ui.navigation.QuickPanelGrid
+import my.hana.meena.ui.components.QuickActionIcon
+import my.hana.meena.ui.components.QuickActionKind
+import androidx.compose.foundation.verticalScroll
+import my.hana.meena.ui.navigation.quickPanelDrag
+import my.hana.meena.theme.MeenaSpacing
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import my.hana.meena.data.preferences.SettingsRepository
+import my.hana.meena.data.preferences.BackupPlan
+import my.hana.meena.data.preferences.parseBackup
 import my.hana.meena.data.system.NotificationRepository
 import my.hana.meena.data.system.QuickPanelHardwareHelper
 import my.hana.meena.theme.MeenaBorderSubtle
@@ -264,6 +277,7 @@ class MainActivity : ComponentActivity() {
 
             val systemHaptics = LocalHapticFeedback.current
             CompositionLocalProvider(
+                my.hana.meena.ui.components.LocalReducedPressMotion provides userSettings.reducedMotion,
                 LocalHapticFeedback provides if (userSettings.isHapticEnabled) systemHaptics else SilentHaptics
             ) {
                 MeenaLauncherTheme(
@@ -549,19 +563,41 @@ fun MeenaHomeScreen(
     val exportBackupLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
     ) { uri: Uri? ->
-        if (uri == null || pendingBackupJson == null) return@rememberLauncherForActivityResult
+        val content = pendingBackupJson ?: return@rememberLauncherForActivityResult
+        pendingBackupJson = null
+        if (uri == null) return@rememberLauncherForActivityResult
         coroutineScope.launch {
             try {
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(pendingBackupJson!!.toByteArray())
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    checkNotNull(context.contentResolver.openOutputStream(uri)).use { out ->
+                        out.write(content.toByteArray())
+                    }
                 }
                 my.hana.meena.ui.components.MetroMessage.show(backupSavedMsg)
             } catch (e: Exception) {
                 my.hana.meena.ui.components.MetroMessage.show(backupSaveFailedMsg)
-            } finally {
-                pendingBackupJson = null
             }
         }
+    }
+
+    var recoveryPlan by remember { mutableStateOf<BackupPlan?>(null) }
+    fun restore(plan: BackupPlan) {
+        coroutineScope.launch {
+            val success = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                settingsRepository.applyBackup(plan)
+            }
+            my.hana.meena.ui.components.MetroMessage.show(if (success) backupRestoredMsg else backupImportFailedMsg)
+        }
+    }
+    recoveryPlan?.let { plan ->
+        MetroDialog(
+            title = stringResource(R.string.backup_import),
+            message = stringResource(R.string.backup_skip_sheet),
+            confirmText = stringResource(R.string.action_yes),
+            dismissText = stringResource(R.string.action_no),
+            onConfirm = { recoveryPlan = null; restore(plan) },
+            onDismiss = { recoveryPlan = null }
+        )
     }
 
     val importBackupLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -570,17 +606,21 @@ fun MeenaHomeScreen(
         if (uri == null) return@rememberLauncherForActivityResult
         coroutineScope.launch {
             try {
-                val jsonText = context.contentResolver.openInputStream(uri)
-                    ?.bufferedReader()?.use { it.readText() }
+                val jsonText = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                }
                 if (jsonText.isNullOrBlank()) {
                     my.hana.meena.ui.components.MetroMessage.show(backupImportFailedMsg)
                     return@launch
                 }
-                val success = settingsRepository.importFullBackup(jsonText)
-                if (success) {
-                    my.hana.meena.ui.components.MetroMessage.show(backupRestoredMsg)
+                val plan = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { parseBackup(jsonText) }
+                if (plan != null) {
+                    restore(plan)
                 } else {
-                    my.hana.meena.ui.components.MetroMessage.show(backupParseFailedMsg)
+                    recoveryPlan = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        parseBackup(jsonText, skipInvalidSheet = true)
+                    }
+                    if (recoveryPlan == null) my.hana.meena.ui.components.MetroMessage.show(backupParseFailedMsg)
                 }
             } catch (e: Exception) {
                 my.hana.meena.ui.components.MetroMessage.show(backupImportFailedMsg)
@@ -659,7 +699,10 @@ fun MeenaHomeScreen(
         }
     }
 
-    val hubTodayListState = rememberLazyListState()
+    var focusToday by remember { mutableStateOf(false) }
+    val fullTodayListState = rememberLazyListState()
+    val focusListState = rememberLazyListState()
+    val hubTodayListState = if (focusToday) focusListState else fullTodayListState
     val hubInboxListState = rememberLazyListState()
     val hubNewsListState = rememberLazyListState()
     val hubMoneyListState = rememberLazyListState()
@@ -785,11 +828,15 @@ fun MeenaHomeScreen(
             val headerScrollState = rememberScrollState()
             val localDensity = LocalDensity.current
             val screenWidthPx = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width
-            val startMarginDp = 24.dp
+            val startMarginDp = MeenaSpacing.l
             val startMarginPx = with(localDensity) { startMarginDp.roundToPx() }
             val peekWidthDp = 68.dp
             val peekWidthPx = with(localDensity) { peekWidthDp.roundToPx() }
             val titleSpanPx = ParallaxHelper.calculateTitleSpan(screenWidthPx, startMarginPx, peekWidthPx)
+
+            val maxTitleWidth = with(localDensity) { titleSpanPx.toDp() } - MeenaSpacing.m
+            val activeTitleColor = MeenaTextWhite
+            val adjacentTitleColor = MeenaTextMuted
 
             // Continuous real-time header sync with pager drag position
             LaunchedEffect(pagerState, titleSpanPx) {
@@ -816,35 +863,22 @@ fun MeenaHomeScreen(
                     .fillMaxWidth()
                     .statusBarsPadding()
                     .padding(top = my.hana.meena.theme.MeenaSpacing.s)
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures { _, dragAmount ->
-                            if (dragAmount > 20f) {
-                                isActionCenterOpen = true
-                            }
-                        }
-                    }
+                    .quickPanelDrag(opening = true) { isActionCenterOpen = true }
             ) {
                 // Layer 1: Ultra-wide Brand Header ("meena") - slow background parallax canvas layer
                 Text(
                     text = my.hana.meena.data.model.HomeTitle.display(userSettings.homeTitle),
-                    style = MaterialTheme.typography.displayLarge,
-                    fontSize = 44.sp,
-                    fontWeight = FontWeight.Light,
-                    letterSpacing = (-1).sp,
-                    // A faint ghost on black; on light pages and e-ink a faint grey disappears, so use solid grey.
-                    color = if (my.hana.meena.theme.LocalMeenaPalette.current.isLight) MeenaTextMuted else MeenaTextWhite.copy(alpha = 0.22f),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MeenaTextMuted,
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier
                         .graphicsLayer {
-                            val currentContinuousPage = pagerState.currentPage + pagerState.currentPageOffsetFraction
-                            translationX = ParallaxHelper.calculateBrandParallaxOffset(
-                                continuousPage = currentContinuousPage,
-                                screenWidthPx = screenWidthPx,
-                                speedRatio = 0.32f
-                            )
+                            val progress = (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
+                            translationX = if (userSettings.reducedMotion) 0f else -progress * MeenaSpacing.m.toPx()
+                            alpha = 1f - progress
                         }
-                        .padding(start = my.hana.meena.theme.MeenaSpacing.l)
+                        .padding(start = startMarginDp)
                         .pointerInput(Unit) {
                             detectTapGestures(
                                 onLongPress = {
@@ -853,30 +887,28 @@ fun MeenaHomeScreen(
                                 }
                             )
                         }
+                        .heightIn(min = 48.dp)
+                        .wrapContentHeight(Alignment.Bottom)
                 )
 
                 // Layer 2: Hub Section Titles - continuous parallax with guaranteed right-edge peek affordance
                 Layout(
                     content = {
                         hubs.forEachIndexed { index, title ->
-                            Text(
+                            val style = MaterialTheme.typography.displaySmall
+                            BasicText(
                                 text = title,
-                                style = MaterialTheme.typography.displayLarge,
-                                fontSize = 56.sp,
-                                lineHeight = 60.sp,
-                                fontWeight = FontWeight.Light,
+                                style = style.copy(lineHeight = 1.1.em),
+                                autoSize = TextAutoSize.StepBased(20.sp, style.fontSize, 1.sp),
                                 softWrap = false,
                                 maxLines = 1,
-                                color = MeenaTextWhite,
+                                color = {
+                                    val distance = kotlin.math.abs(pagerState.currentPage + pagerState.currentPageOffsetFraction - index)
+                                    lerp(activeTitleColor, adjacentTitleColor, distance.coerceAtMost(1f))
+                                },
                                 modifier = Modifier
-                                    // Read the swipe position in the draw phase so swiping doesn't recompose the titles.
-                                    .graphicsLayer {
-                                        val dist = kotlin.math.abs(pagerState.currentPage + pagerState.currentPageOffsetFraction - index)
-                                        alpha = (1f - dist * 0.58f).coerceIn(0.42f, 1f)
-                                        val titleScale = (1f - dist * 0.05f).coerceIn(0.95f, 1f)
-                                        scaleX = titleScale
-                                        scaleY = titleScale
-                                    }
+                                    .widthIn(max = maxTitleWidth)
+                                    .heightIn(min = 48.dp)
                                     .pointerInput(index) {
                                         detectTapGestures(
                                             onTap = {
@@ -951,7 +983,7 @@ fun MeenaHomeScreen(
             }
             // Swipe down from top of pager to open action center.
             // Uses Initial pass so events still reach child LazyColumns.
-            val swipeDownToActionCenter = Modifier.pointerInput(Unit) {
+            val swipeDownToActionCenter = Modifier.pointerInput(activeHubs) {
                 val topThresholdPx = 100.dp.toPx()
                 val triggerPx = 80.dp.toPx()
                 awaitEachGesture {
@@ -971,21 +1003,18 @@ fun MeenaHomeScreen(
                     }?.let { it.firstVisibleItemIndex == 0 && it.firstVisibleItemScrollOffset == 0 } ?: true
                     if (!listAtTop) return@awaitEachGesture
 
-                    var totalDrag = 0f
-                    var triggered = false
-                    do {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        event.changes.forEach { change ->
-                            if (change.pressed) {
-                                val dy = (change.position - change.previousPosition).y
-                                if (dy > 0f) totalDrag += dy
-                            }
-                        }
-                        if (totalDrag > triggerPx && !triggered) {
-                            triggered = true
+                    val drag = QuickPanelDrag(triggerPx)
+                    while (true) {
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: break
+                        if (!change.pressed || change.id != firstDown.id) break
+                        val travel = change.position - firstDown.position
+                        if (kotlin.math.abs(travel.x) > viewConfiguration.touchSlop &&
+                            kotlin.math.abs(travel.x) > kotlin.math.abs(travel.y)) break
+                        if (drag.move(change.position.y - change.previousPosition.y)) {
                             isActionCenterOpen = true
+                            break
                         }
-                    } while (event.changes.any { it.pressed })
+                    }
                 }
             }
 
@@ -996,6 +1025,14 @@ fun MeenaHomeScreen(
                     .weight(1f)
                     .then(swipeDownToActionCenter)
             ) { page ->
+                val pauseTiles = pagerState.isScrollInProgress || hubTodayListState.isScrollInProgress ||
+                    activeHubs.getOrNull(pagerState.currentPage) != "today" || isSettingsOpen ||
+                    isActionCenterOpen || isWeatherDetailOpen || isHealthDetailOpen || isNearbyMapOpen ||
+                    isScannerOpen || isNowPlayingOpen
+                CompositionLocalProvider(
+                    my.hana.meena.ui.components.LocalLiveTilePaused provides pauseTiles,
+                    my.hana.meena.ui.components.LocalHubEnteredAt provides remember(page) { System.nanoTime() }
+                ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1009,9 +1046,9 @@ fun MeenaHomeScreen(
                                 alpha = 0f
                             } else if (!isReduced) {
                                 // Signature Metro UI Turnstile Parallax & 3D Depth
-                                translationX = pageOffset * 36.dp.toPx()
-                                alpha = (1f - kotlin.math.abs(pageOffset) * 0.55f).coerceIn(0.20f, 1f)
-                                rotationY = (pageOffset * -6.5f).coerceIn(-16f, 16f)
+                                translationX = pageOffset * 12.dp.toPx()
+                                alpha = (1f - kotlin.math.abs(pageOffset) * 0.3f).coerceIn(0f, 1f)
+                                rotationY = (pageOffset * -3f).coerceIn(-3f, 3f)
                                 cameraDistance = 16f * density
                             } else {
                                 alpha = (1f - kotlin.math.abs(pageOffset)).coerceIn(0f, 1f)
@@ -1021,6 +1058,8 @@ fun MeenaHomeScreen(
                     when (activeHubs.getOrNull(page)) {
                         "today" -> TodayHub(
                             settings = userSettings,
+                            focusToday = focusToday,
+                            onLeaveFocus = { focusToday = false },
                             listState = hubTodayListState,
                             onUpdateSolatZone = { zone ->
                                 coroutineScope.launch {
@@ -1165,6 +1204,7 @@ fun MeenaHomeScreen(
                         )
                     }
                 }
+                }
             }
         }
 
@@ -1300,8 +1340,15 @@ fun MeenaHomeScreen(
                 },
                 onExportBackup = {
                     coroutineScope.launch {
-                        pendingBackupJson = settingsRepository.exportFullBackup(userSettings)
-                        exportBackupLauncher.launch("meena-backup.json")
+                        try {
+                            pendingBackupJson = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                settingsRepository.exportFullBackup(userSettings)
+                            }
+                            exportBackupLauncher.launch("meena-backup.json")
+                        } catch (_: Exception) {
+                            pendingBackupJson = null
+                            my.hana.meena.ui.components.MetroMessage.show(backupSaveFailedMsg)
+                        }
                     }
                 },
                 onImportBackup = {
@@ -1322,6 +1369,12 @@ fun MeenaHomeScreen(
         ) {
             ActionCenterSheet(
                 isLeftHanded = userSettings.isLeftHanded,
+                focusToday = focusToday,
+                onToggleFocus = {
+                    focusToday = !focusToday
+                    isActionCenterOpen = false
+                    coroutineScope.launch { pagerState.scrollToPage(activeHubs.indexOf("today").coerceAtLeast(0)) }
+                },
                 onClose = { isActionCenterOpen = false },
                 onOpenSettings = {
                     isActionCenterOpen = false
@@ -1478,6 +1531,8 @@ fun MeenaHomeScreen(
 @Composable
 fun ActionCenterSheet(
     isLeftHanded: Boolean = false,
+    focusToday: Boolean,
+    onToggleFocus: () -> Unit,
     onClose: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
@@ -1512,13 +1567,7 @@ fun ActionCenterSheet(
                 }
                 .statusBarsPadding()
                 .padding(horizontal = my.hana.meena.theme.MeenaSpacing.l, vertical = my.hana.meena.theme.MeenaSpacing.m)
-                .pointerInput(Unit) {
-                    detectVerticalDragGestures { _, dragAmount ->
-                        if (dragAmount < -20f) {
-                            onClose()
-                        }
-                    }
-                }
+                .quickPanelDrag(opening = false, onTrigger = onClose)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -1533,8 +1582,8 @@ fun ActionCenterSheet(
             ) {
                 Text(
                     text = stringResource(R.string.quick_panel_title),
-                    style = MaterialTheme.typography.displayLarge,
-                    fontSize = 32.sp,
+                    style = MaterialTheme.typography.headlineLarge,
+                    modifier = Modifier.weight(1f),
                     color = MeenaTextWhite
                 )
                 Text(
@@ -1542,57 +1591,59 @@ fun ActionCenterSheet(
                     style = MaterialTheme.typography.labelSmall,
                     color = MeenaTextMuted,
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
                         .metroClickable(onClick = onClose)
+                        .widthIn(min = 48.dp)
+                        .heightIn(min = 48.dp)
                         .padding(top = my.hana.meena.theme.MeenaSpacing.m)
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(MeenaSpacing.m))
 
-            // 4 Quick Action Tiles (WP8.1 Style with Live Android Hardware State)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)
-            ) {
+            QuickPanelGrid {
                 ActionTile(
+                    icon = QuickActionKind.WIFI,
                     title = stringResource(R.string.quick_panel_wifi),
                     state = wifiState.label,
-                    isActive = wifiState.isConnected,
-                    modifier = Modifier.weight(1f),
+
                     onClick = { QuickPanelHardwareHelper.openWifiPanel(context) }
                 )
                 ActionTile(
+                    icon = QuickActionKind.BLUETOOTH,
                     title = stringResource(R.string.quick_panel_bluetooth),
                     state = bluetoothState.label,
-                    isActive = bluetoothState.isEnabled,
-                    modifier = Modifier.weight(1f),
+
                     onClick = { QuickPanelHardwareHelper.openBluetoothPanel(context) }
                 )
                 ActionTile(
+                    icon = QuickActionKind.FLASHLIGHT,
                     title = stringResource(R.string.quick_panel_torch),
                     state = if (isTorchActive) stringResource(R.string.quick_panel_torch_on) else stringResource(R.string.quick_panel_torch_off),
-                    isActive = isTorchActive,
-                    modifier = Modifier.weight(1f),
+
                     onClick = { QuickPanelHardwareHelper.toggleTorch(context) }
                 )
                 ActionTile(
+                    icon = QuickActionKind.SETTINGS,
                     title = stringResource(R.string.quick_panel_settings),
                     state = stringResource(R.string.quick_panel_settings_all),
-                    isActive = true,
-                    modifier = Modifier.weight(1f),
                     onClick = onOpenSettings
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = stringResource(if (focusToday) R.string.focus_exit else R.string.focus_enter),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth().metroClickable(onClick = onToggleFocus)
+                    .heightIn(min = 48.dp).wrapContentHeight()
+            )
 
             // Notifications bar (mirrors based on handedness per §2.5)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(my.hana.meena.theme.MeenaAccentFill)
-                    .padding(horizontal = my.hana.meena.theme.MeenaSpacing.m, vertical = my.hana.meena.theme.MeenaSpacing.m),
+                    .padding(horizontal = MeenaSpacing.m),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1602,6 +1653,7 @@ fun ActionCenterSheet(
                         style = MaterialTheme.typography.labelSmall,
                         color = my.hana.meena.theme.MeenaOnAccent,
                         modifier = Modifier.metroClickable(onClick = onOpenSettings)
+                            .heightIn(min = 48.dp).wrapContentHeight()
                     )
                     Text(stringResource(R.string.quick_panel_notifications), style = MaterialTheme.typography.labelSmall, color = my.hana.meena.theme.MeenaOnAccent)
                 } else {
@@ -1611,15 +1663,16 @@ fun ActionCenterSheet(
                         style = MaterialTheme.typography.labelSmall,
                         color = my.hana.meena.theme.MeenaOnAccent,
                         modifier = Modifier.metroClickable(onClick = onOpenSettings)
+                            .heightIn(min = 48.dp).wrapContentHeight()
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(MeenaSpacing.s))
 
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(MeenaSpacing.s)
             ) {
                 if (liveNotifications.isNotEmpty()) {
                     liveNotifications.take(4).forEach { item ->
@@ -1638,31 +1691,30 @@ fun ActionCenterSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(MeenaSpacing.m))
         }
     }
 }
 
 @Composable
 private fun ActionTile(
+    icon: QuickActionKind,
     title: String,
     state: String,
-    isActive: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit = {}
+    onClick: () -> Unit
 ) {
-    Box(
-        modifier = modifier
-            .heightIn(min = 52.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val ink = my.hana.meena.theme.MeenaOnAccent
+    Column(
+        modifier = Modifier
             .background(my.hana.meena.theme.MeenaAccentFill)
-            .metroClickable(onClick = onClick)
-            .padding(my.hana.meena.theme.MeenaSpacing.m)
+            .metroClickable(interactionSource = interaction, onClick = onClick)
+            .padding(MeenaSpacing.m)
     ) {
-        Column {
-            Text(title, style = MaterialTheme.typography.labelSmall, color = my.hana.meena.theme.MeenaOnAccent)
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(state, style = MaterialTheme.typography.bodySmall, color = my.hana.meena.theme.MeenaOnAccent, fontSize = 12.sp)
-        }
+        QuickActionIcon(icon, ink, interaction, index = 0, reducedMotion = true, size = 20.dp)
+        Spacer(Modifier.height(MeenaSpacing.s))
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = ink)
+        Text(state, style = MaterialTheme.typography.bodyMedium, color = ink)
     }
 }
 

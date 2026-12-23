@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,6 +42,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -244,6 +246,7 @@ fun NewsHub(
                                 article = article,
                                 nowMs = nowMs,
                                 separator = separator,
+                                isLead = index == 0,
                                 blurPicture = article.feedUrl in settings.nsfwFeeds,
                                 modifier = if (index < FEATHER_ROWS) {
                                     Modifier.metroFeatherIn(index = index, reducedMotion = settings.reducedMotion)
@@ -326,57 +329,78 @@ private fun NewsRow(
     article: NewsArticle,
     nowMs: Long,
     separator: String,
+    isLead: Boolean,
     blurPicture: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val thumbPx = with(LocalDensity.current) { ThumbSize.roundToPx() }
-    val thumb = rememberNewsImage(article.imageUrl, thumbPx, fillSquare = true)
     val meta = rowMetaParts(article, newsAgeText(article.pubDateMs, nowMs)).joinToString(separator)
+    val rowModifier = modifier
+        .fillMaxWidth()
+        .heightIn(min = 48.dp)
+        .metroClickable(onClick = onClick)
+        .padding(vertical = MeenaSpacing.s)
+    val density = LocalDensity.current
+    if (isLead) {
+        Column(rowModifier, verticalArrangement = Arrangement.spacedBy(MeenaSpacing.m)) {
+            val margins = with(density) { (MeenaSpacing.l * 2).roundToPx() }
+            NewsRowImage(
+                article.imageUrl, blurPicture,
+                targetPx = (LocalWindowInfo.current.containerSize.width - margins).coerceAtLeast(1),
+                fillSquare = false,
+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+            )
+            NewsHeadline(article.title, meta, isLead = true)
+        }
+    } else {
+        Row(rowModifier, horizontalArrangement = Arrangement.spacedBy(MeenaSpacing.m)) {
+            NewsHeadline(article.title, meta, isLead = false, modifier = Modifier.weight(1f))
+            NewsRowImage(
+                article.imageUrl, blurPicture,
+                targetPx = with(density) { ThumbSize.roundToPx() },
+                fillSquare = true,
+                modifier = Modifier.size(ThumbSize)
+            )
+        }
+    }
+}
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .metroClickable(onClick = onClick)
-            .padding(vertical = MeenaSpacing.s),
-        horizontalArrangement = Arrangement.spacedBy(MeenaSpacing.m),
-        verticalAlignment = Alignment.Top
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(MeenaSpacing.s)
-        ) {
-            if (meta.isNotBlank()) {
-                Text(
-                    text = meta,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MeenaTextMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+@Composable
+private fun NewsHeadline(title: String, meta: String, isLead: Boolean, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(MeenaSpacing.s)) {
+        if (meta.isNotBlank()) {
             Text(
-                text = article.title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MeenaTextWhite,
-                maxLines = 3,
+                text = meta,
+                style = MaterialTheme.typography.labelSmall,
+                color = MeenaTextMuted,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
-        // Space is kept only while the picture loads; no address or a failed load gives the title the full width.
-        when (thumb) {
-            NewsImageState.Loading -> if (article.imageUrl != null) Spacer(modifier = Modifier.size(ThumbSize))
-            is NewsImageState.Ready -> Image(
-                bitmap = remember(thumb.image, blurPicture) {
-                    if (blurPicture) my.hana.meena.ui.news.blurredCopy(thumb.image) else thumb.image
-                },
-                filterQuality = androidx.compose.ui.graphics.FilterQuality.Low,
-                contentDescription = null,
-                modifier = Modifier.size(ThumbSize),
-                contentScale = ContentScale.Crop
-            )
-            NewsImageState.Failed -> Unit
-        }
+        Text(
+            text = title,
+            style = if (isLead) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.titleMedium,
+            color = MeenaTextWhite,
+            maxLines = if (isLead) 5 else 3,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun NewsRowImage(url: String?, blurPicture: Boolean, targetPx: Int, fillSquare: Boolean, modifier: Modifier) {
+    if (url.isNullOrBlank()) return
+    when (val picture = rememberNewsImage(url, targetPx, fillSquare)) {
+        NewsImageState.Loading -> Spacer(modifier)
+        is NewsImageState.Ready -> Image(
+            bitmap = remember(picture.image, blurPicture) {
+                if (blurPicture) my.hana.meena.ui.news.blurredCopy(picture.image) else picture.image
+            },
+            filterQuality = androidx.compose.ui.graphics.FilterQuality.Low,
+            contentDescription = null,
+            modifier = modifier,
+            contentScale = ContentScale.Crop
+        )
+        NewsImageState.Failed -> Unit
     }
 }

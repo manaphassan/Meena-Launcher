@@ -2,6 +2,7 @@
 
 import my.hana.meena.data.model.MeenaUserSettings
 import my.hana.meena.data.system.JakimSolatRepository
+import my.hana.meena.data.system.SpendingPeriod
 import my.hana.meena.data.system.SpendingRepository
 import androidx.compose.ui.graphics.Color
 import my.hana.meena.theme.Meena10AccentSwatches
@@ -14,6 +15,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Calendar
+import java.util.GregorianCalendar
 
 class MeenaLauncherLogicTest {
 
@@ -182,6 +185,11 @@ class MeenaLauncherLogicTest {
     }
 
     @Test
+    fun newInstall_requiresSpendingOptIn() {
+        assertEquals(false, MeenaUserSettings().widgetConfigs.getValue("widget-spending-summary").isEnabled)
+    }
+
+    @Test
     fun spendingRepository_recordsTransactionsCorrectly() {
         SpendingRepository.isOptedIn = true
         val initialCount = (SpendingRepository.state.value as? my.hana.meena.ui.widgets.WidgetState.Ready)?.data?.size ?: 0
@@ -233,6 +241,43 @@ class MeenaLauncherLogicTest {
     }
 
     @Test
+    fun spendingRepository_ignoresNonPaymentsAndOtherCurrencies() {
+        SpendingRepository.isOptedIn = true
+        try {
+            for (text in listOf(
+                "Balance RM 500", "Received RM 40", "Refund RM 45", "You paid USD 40 at Cafe",
+                "Payment failed RM 12", "Payment pending RM 8", "You paid RM 10.123 at Cafe",
+                "You paid RM 10 at Cafe. Payment reversed", "Payment request RM 30",
+                "You paid RM 1,2 at Cafe", "You paid RM 0 at Cafe", "You paid RM 2 and USD 3"
+            )) {
+                assertFalse(text, SpendingRepository.parseAndRecordFromNotification(
+                    packageName = "com.maybank2u.life", title = "Bank", text = text
+                ))
+            }
+        } finally {
+            SpendingRepository.isOptedIn = false
+        }
+    }
+
+    @Test
+    fun spendingRepository_acceptsOnlyConfiguredCurrencyOncePerEvent() {
+        val id = "event-test-01"
+        SpendingRepository.isOptedIn = true
+        try {
+            fun record(code: String) = SpendingRepository.parseAndRecordFromNotification(
+                packageName = "com.maybank2u.life", title = "Payment successful",
+                text = "USD 1,205.25 at Cafe", currencyCode = code, transactionId = id
+            )
+            assertFalse(record("MYR"))
+            assertTrue(record("USD"))
+            assertFalse(record("USD"))
+        } finally {
+            SpendingRepository.deleteTransaction(id = id)
+            SpendingRepository.isOptedIn = false
+        }
+    }
+
+    @Test
     fun spendingPeriod_currentKeyFormats() {
         val dayKey = SpendingRepository.todayKey()
         // Format: yyyy-MM-dd
@@ -274,6 +319,37 @@ class MeenaLauncherLogicTest {
         val nextWeek = SpendingRepository.navigatePeriod(my.hana.meena.data.system.SpendingPeriod.WEEK, thisWeek, 1)
         val backToThisWeek = SpendingRepository.navigatePeriod(my.hana.meena.data.system.SpendingPeriod.WEEK, nextWeek, -1)
         assertEquals("navigating +1 then -1 returns to this week", thisWeek, backToThisWeek)
+    }
+
+    @Test
+    fun spendingPeriod_weekNavigationCrossesNewYear() {
+        for ((from, to) in listOf(
+            "2025-W52" to "2026-W01",
+            "2026-W52" to "2026-W53",
+            "2026-W53" to "2027-W01"
+        )) {
+            assertEquals(to, SpendingRepository.navigatePeriod(SpendingPeriod.WEEK, from, 1))
+            assertEquals(from, SpendingRepository.navigatePeriod(SpendingPeriod.WEEK, to, -1))
+        }
+    }
+
+    @Test
+    fun spendingPeriod_weekRangeChangesAtLocalMondayMidnight() {
+        val start = GregorianCalendar(2026, Calendar.DECEMBER, 28).timeInMillis
+        val next = GregorianCalendar(2027, Calendar.JANUARY, 4).timeInMillis
+        val week = SpendingRepository.weekRange("2026-W53")
+        assertFalse(start - 1 in week)
+        assertTrue(start in week)
+        assertTrue(next - 1 in week)
+        assertFalse(next in week)
+        assertTrue(next in SpendingRepository.weekRange("2027-W01"))
+    }
+
+    @Test
+    fun spendingPeriod_weekLabelsSpanMondayToSunday() {
+        assertEquals("29 dec – 4 jan", SpendingRepository.periodLabel(SpendingPeriod.WEEK, "2026-W01"))
+        assertEquals("28 dec – 3 jan", SpendingRepository.periodLabel(SpendingPeriod.WEEK, "2026-W53"))
+        assertEquals("4 jan – 10 jan", SpendingRepository.periodLabel(SpendingPeriod.WEEK, "2027-W01"))
     }
 
     @Test
@@ -468,8 +544,7 @@ class MeenaLauncherLogicTest {
         val csv = SpendingRepository.exportCsv()
         val lines = csv.lines()
         assertEquals("header is correct", "date,time,bank,merchant,channel,category,amount", lines.first())
-        // Commas in merchant should be replaced with semicolons
-        assertTrue("merchant comma escaped", lines.any { it.contains("CSV; Shop") })
+        assertTrue("merchant comma preserved in quotes", lines.any { it.contains("\"CSV, Shop\"") })
     }
 
     @Test

@@ -44,8 +44,8 @@ private fun DrawScope.u() = size.minDimension / 24f
 private fun DrawScope.p(x: Float, y: Float) = Offset(x * u(), y * u())
 private fun DrawScope.thin() = Stroke(width = (1.6f * u()).coerceIn(1.dp.toPx(), 2.dp.toPx()), cap = StrokeCap.Round, join = StrokeJoin.Round)
 
-/** The quick actions on today. */
-enum class QuickActionKind { PHONE, MESSAGES, EMAIL, CAMERA, CALCULATOR, SCANNER, SETTINGS, FLASHLIGHT }
+/** Quick actions on Today and in the quick panel. */
+enum class QuickActionKind { PHONE, MESSAGES, EMAIL, CAMERA, CALCULATOR, SCANNER, SETTINGS, FLASHLIGHT, WIFI, BLUETOOTH }
 
 /**
  * A quick action icon. It settles in when today opens ([index] staggers them) and acts out its
@@ -177,6 +177,26 @@ fun QuickActionIcon(
                 // Scan line
                 val scanY = 12f + 4f * press.coerceIn(-1f, 1f)
                 drawLine(color, p(6f, scanY), p(18f, scanY), stroke.width, StrokeCap.Round)
+            }
+
+            QuickActionKind.WIFI -> {
+                for (radius in listOf(5f, 9f, 13f)) {
+                    drawArc(color, 225f, 90f, false, p(12f - radius, 19f - radius),
+                        Size(2 * radius * u(), 2 * radius * u()), style = stroke)
+                }
+                drawCircle(color, u(), p(12f, 19f))
+            }
+
+            QuickActionKind.BLUETOOTH -> {
+                val mark = Path().apply {
+                    moveTo(6f * u(), 6f * u())
+                    lineTo(17f * u(), 17f * u())
+                    lineTo(12f * u(), 22f * u())
+                    lineTo(12f * u(), 2f * u())
+                    lineTo(17f * u(), 7f * u())
+                    lineTo(6f * u(), 18f * u())
+                }
+                drawPath(mark, color, style = stroke)
             }
 
             QuickActionKind.SETTINGS -> {

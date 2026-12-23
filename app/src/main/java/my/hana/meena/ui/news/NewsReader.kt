@@ -6,13 +6,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,6 +27,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -126,12 +131,14 @@ private fun NewsReaderContent(article: NewsArticle, blurPictures: Boolean, onClo
         }
     }
 
+    val listState = rememberLazyListState()
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MeenaBlack)
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = MeenaSpacing.l,
@@ -194,6 +201,22 @@ private fun NewsReaderContent(article: NewsArticle, blurPictures: Boolean, onClo
                     }
                 }
             }
+        }
+        if (body != null) {
+            Spacer(Modifier.fillMaxWidth().height(2.dp).drawBehind {
+                if (!listState.canScrollBackward) return@drawBehind
+                val layout = listState.layoutInfo
+                val first = layout.visibleItemsInfo.firstOrNull() ?: return@drawBehind
+                val last = layout.visibleItemsInfo.last()
+                // Estimate by blocks, including the clipped portion of each edge block.
+                val before = first.index + ((layout.viewportStartOffset - first.offset).toFloat() /
+                    first.size.coerceAtLeast(1)).coerceIn(0f, 1f)
+                val after = layout.totalItemsCount - last.index - 1 +
+                    ((last.offset + last.size - layout.viewportEndOffset).toFloat() /
+                        last.size.coerceAtLeast(1)).coerceIn(0f, 1f)
+                val progress = if (listState.canScrollForward) before / (before + after).coerceAtLeast(0.001f) else 1f
+                drawRect(linkColor, size = Size(size.width * progress, size.height), alpha = 0.7f)
+            })
         }
         // The home screen's message bar sits behind this dialog, so show messages here too.
         MetroMessageContainer()

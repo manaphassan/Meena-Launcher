@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import my.hana.meena.ui.components.metroClickable
 import my.hana.meena.ui.components.metroFeatherIn
 import my.hana.meena.ui.components.sensitive
@@ -30,6 +32,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +60,7 @@ import my.hana.meena.data.finance.Markets
 import my.hana.meena.data.finance.MarketsData
 import my.hana.meena.data.finance.MarketsRepository
 import my.hana.meena.data.model.MeenaUserSettings
+import my.hana.meena.data.system.PrivacyVeil
 import my.hana.meena.data.system.SpendingPeriod
 import my.hana.meena.data.system.SpendingRepository
 import my.hana.meena.data.system.SpendingSummary
@@ -62,6 +69,7 @@ import my.hana.meena.theme.MeenaTextMuted
 import my.hana.meena.theme.MeenaTextSecondary
 import my.hana.meena.theme.MeenaTextWhite
 import my.hana.meena.ui.components.CollapsibleWidget
+import my.hana.meena.ui.components.MetroButton
 import my.hana.meena.ui.components.MetroDialog
 import my.hana.meena.ui.widgets.WidgetState
 import my.hana.meena.ui.widgets.updatedAgoText
@@ -84,7 +92,33 @@ fun FinanceHub(
     onToggleWidgetCollapse: (String, Boolean) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
+    val spendingEdits = rememberCoroutineScope()
+    val writeFailed = stringResource(R.string.spending_write_failed)
+    val removed = stringResource(R.string.spending_deleted)
+    fun editSpending(success: String? = null, write: () -> Boolean) {
+        spendingEdits.launch {
+            val saved = withContext(Dispatchers.IO) { write() }
+            val message = if (saved) success else writeFailed
+            if (message != null) my.hana.meena.ui.components.MetroMessage.show(message)
+        }
+    }
     var localShowAmounts by remember(settings.showFinanceAmounts) { mutableStateOf(settings.showFinanceAmounts) }
+    val veiled by PrivacyVeil.hidden.collectAsState()
+    val showAmounts = localShowAmounts && !veiled
+    val amountAction: @Composable () -> Unit = {
+        if (!veiled) {
+            MetroButton(
+                onClick = { localShowAmounts = !localShowAmounts },
+                containerColor = androidx.compose.ui.graphics.Color.Transparent
+            ) {
+                Text(
+                    text = stringResource(if (showAmounts) R.string.finance_hide_amounts else R.string.finance_show_amounts),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MeenaTextWhite
+                )
+            }
+        }
+    }
     var holdingToDelete by remember { mutableStateOf<FinanceHolding?>(null) }
     var showResetPortfolioDialog by remember { mutableStateOf(false) }
     var isSpendingDetailOpen by remember { mutableStateOf(false) }
@@ -172,7 +206,12 @@ fun FinanceHub(
             .padding(horizontal = my.hana.meena.theme.MeenaSpacing.l),
         verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.l)
     ) {
-        item { Spacer(modifier = Modifier.height(my.hana.meena.theme.MeenaSpacing.m)) }
+        item {
+            Spacer(modifier = Modifier.height(my.hana.meena.theme.MeenaSpacing.m))
+            if (!isSpendingDetailOpen && financeWidgets.any { it.key == "widget-finance-charts" || it.key == "widget-spending-summary" }) {
+                amountAction()
+            }
+        }
 
         items(financeWidgets.size, key = { financeWidgets[it].key }) { index ->
             val (widgetId, _) = financeWidgets[index]
@@ -210,7 +249,7 @@ fun FinanceHub(
                         }
                     }
 
-                    "widget-finance-charts" -> androidx.compose.foundation.layout.Box(Modifier.sensitive()) {
+                    "widget-finance-charts" -> {
                         CollapsibleWidget(
                             title = stringResource(R.string.widget_name_portfolio),
                             isCollapsed = settings.widgetConfigs[widgetId]?.isCollapsed ?: false,
@@ -219,6 +258,7 @@ fun FinanceHub(
                                 val ready = financeState as? WidgetState.Ready
                                 if (ready != null) {
                                     Text(
+                                        modifier = Modifier.sensitive(),
                                         text = "${ready.data.holdings.size} items",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MeenaTextMuted
@@ -228,9 +268,8 @@ fun FinanceHub(
                         ) {
                             PortfolioSection(
                                 state = financeState,
-                                showAmounts = localShowAmounts,
+                                showAmounts = showAmounts,
                                 currencySymbol = settings.currencySymbol,
-                                onToggleShowAmounts = { localShowAmounts = !localShowAmounts },
                                 onDeleteHolding = { holding -> holdingToDelete = holding },
                                 onOpenSettings = onOpenSettings,
                                 errorHint = if (FinanceRepository.isStorageLocked) stringResource(R.string.finance_unlock_failed_hint) else "tap to retry",
@@ -273,8 +312,9 @@ fun FinanceHub(
                         }
                     }
 
-                    "widget-spending-summary" -> androidx.compose.foundation.layout.Box(Modifier.sensitive()) {
+                    "widget-spending-summary" -> {
                         SpendingSection(
+                            showAmounts = showAmounts,
                             state = spendingState,
                             currencySymbol = settings.currencySymbol,
                             transactions = liveTransactions,
@@ -296,6 +336,8 @@ fun FinanceHub(
     // Spending detail sub-page overlay
     if (isSpendingDetailOpen) {
         SpendingDetailPage(
+            showAmounts = showAmounts,
+            amountAction = amountAction,
             currencySymbol = settings.currencySymbol,
             allTransactions = liveTransactions,
             onBack = { isSpendingDetailOpen = false },
@@ -322,13 +364,13 @@ fun FinanceHub(
                 } catch (_: Exception) {}
             },
             onDeleteTransaction = { txId ->
-                SpendingRepository.deleteTransaction(context, txId)
+                editSpending(removed) { SpendingRepository.deleteTransaction(context, txId) }
             },
             onRecategorise = { txId, newCat ->
-                SpendingRepository.recategorise(context, txId, newCat)
+                editSpending { SpendingRepository.recategorise(context, txId, newCat) }
             },
             onSetBudget = { category, limit ->
-                SpendingRepository.setBudget(context, category, limit)
+                editSpending { SpendingRepository.setBudget(context, category, limit) }
             }
         )
     }
@@ -345,7 +387,7 @@ private fun PortfolioSection(
     state: WidgetState<my.hana.meena.data.finance.FinanceData>,
     showAmounts: Boolean,
     currencySymbol: String,
-    onToggleShowAmounts: () -> Unit,
+
     onDeleteHolding: (FinanceHolding) -> Unit,
     onOpenSettings: () -> Unit,
     errorHint: String,
@@ -397,8 +439,7 @@ private fun PortfolioSection(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .metroClickable { onToggleShowAmounts() },
+                        .heightIn(min = 48.dp),
                     verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)
                 ) {
                     Row(
@@ -416,14 +457,9 @@ private fun PortfolioSection(
                             color = MeenaTextWhite,
                             modifier = Modifier.weight(1f).alignByBaseline()
                         )
-                        if (totalChange != null && changePct != null) {
-                            val changeText = if (showAmounts) {
-                                stringResource(R.string.finance_change, signedAmount(totalChange, currencySymbol), signedPercent(changePct))
-                            } else {
-                                stringResource(R.string.finance_change, stringResource(R.string.finance_hidden_short), signedPercent(changePct))
-                            }
+                        if (showAmounts && totalChange != null && changePct != null) {
                             Text(
-                                text = changeText,
+                                text = stringResource(R.string.finance_change, signedAmount(totalChange, currencySymbol), signedPercent(changePct)),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = if (isProfit) MeenaProfitGreen else MaterialTheme.colorScheme.error,
                                 modifier = Modifier.alignByBaseline()
@@ -469,7 +505,7 @@ private fun PortfolioSection(
                 // Holdings, grouped by account when there is more than one ("luno", "malacca securities cds").
                 if (data.holdings.isNotEmpty()) {
                     val groups = data.holdings.groupBy { it.groupName.trim().lowercase() }
-                    Column {
+                    Column(modifier = Modifier.sensitive()) {
                         groups.entries.forEachIndexed { index, (groupName, holdings) ->
                             if (groups.size > 1) {
                                 val subtotal = my.hana.meena.data.finance.portfolioTotals(holdings)
@@ -725,6 +761,7 @@ private fun ExchangeRatesSection(
  */
 @Composable
 private fun SpendingSection(
+    showAmounts: Boolean,
     state: WidgetState<List<my.hana.meena.data.system.SpendingTransaction>>,
     currencySymbol: String,
     transactions: List<my.hana.meena.data.system.SpendingTransaction>,
@@ -739,11 +776,12 @@ private fun SpendingSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .metroClickable(onClick = onOpenDetail),
             horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m)
         ) {
             SectionTitle(stringResource(R.string.widget_name_spending), Modifier.weight(1f).alignByBaseline())
-            if (totalSpentToday > 0 && state is WidgetState.Ready) {
+            if (showAmounts && totalSpentToday > 0 && state is WidgetState.Ready) {
                 Text(
                     text = stringResource(R.string.spending_today, currencySymbol, "%.2f".format(totalSpentToday)),
                     style = MaterialTheme.typography.bodyLarge,
@@ -793,6 +831,13 @@ private fun SpendingSection(
                         color = MeenaTextMuted
                     )
                 }
+            }
+            !showAmounts -> {
+                Text(
+                    text = stringResource(R.string.finance_amount_hidden, currencySymbol),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MeenaTextWhite
+                )
             }
             else -> {
                 // Monthly total
@@ -1043,7 +1088,7 @@ private fun MarketsSection(
                     val change = quote?.dayChangePercent
                     val perOunce = code == "XAU" || code == "XAG" || code == "XPT" || code == "XPD"
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = my.hana.meena.theme.MeenaSpacing.s),
                         horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1061,12 +1106,12 @@ private fun MarketsSection(
                                 perOunce -> stringResource(R.string.markets_price_ounce, currencySymbol, Markets.formatPrice(quote.price))
                                 else -> stringResource(R.string.finance_amount, currencySymbol, Markets.formatPrice(quote.price))
                             },
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
                             color = if (quote == null) MeenaTextMuted else MeenaTextWhite
                         )
                         Text(
                             text = if (change == null) stringResource(R.string.finance_no_price) else signedPercent(change),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                             color = when {
                                 change == null -> MeenaTextMuted
                                 change >= 0 -> MeenaProfitGreen
@@ -1175,6 +1220,8 @@ private fun RateTableRow(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SpendingDetailPage(
+    showAmounts: Boolean,
+    amountAction: @Composable () -> Unit,
     currencySymbol: String,
     allTransactions: List<my.hana.meena.data.system.SpendingTransaction>,
     onBack: () -> Unit,
@@ -1186,7 +1233,6 @@ private fun SpendingDetailPage(
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val gap = my.hana.meena.theme.MeenaSpacing.s
-    val context = LocalContext.current
 
     // Period state
     var selectedPeriod by remember { mutableStateOf(SpendingPeriod.MONTH) }
@@ -1198,7 +1244,7 @@ private fun SpendingDetailPage(
     var txToRecategorise by remember { mutableStateOf<my.hana.meena.data.system.SpendingTransaction?>(null) }
     // Budget dialog state
     var budgetCategory by remember { mutableStateOf<String?>(null) }
-    var budgetInput by remember { mutableStateOf("") }
+
 
     // Recompute summary and transactions when period or key changes
     val summary = remember(allTransactions, selectedPeriod, selectedKey) {
@@ -1222,77 +1268,36 @@ private fun SpendingDetailPage(
             SpendingRepository.periodSummary(selectedPeriod, key)
         }
     }
-    val budgets = remember(allTransactions) { SpendingRepository.budgets() }
+    val budgets by SpendingRepository.budgetsFlow.collectAsState()
     val recurring = remember(allTransactions) { SpendingRepository.detectRecurring() }
     val fixedSpending = remember(allTransactions) { SpendingRepository.fixedMonthlySpending() }
     val variableSpending = remember(allTransactions) { SpendingRepository.variableMonthlySpending() }
 
-    // Metrics that adapt per period — using stringResource for all labels
-    val cal = java.util.Calendar.getInstance()
-    val metrics = when (selectedPeriod) {
-        SpendingPeriod.DAY -> {
-            val hour = cal.get(java.util.Calendar.HOUR_OF_DAY).coerceAtLeast(1)
-            val avgHourly = summary.total / hour
-            SpendingMetrics(
-                avgLabel = stringResource(R.string.spending_avg_hourly),
-                avgValue = "$currencySymbol %.2f".format(avgHourly),
-                forecastLabel = "",
-                forecastValue = "",
-                progressLabel = stringResource(R.string.spending_hour_of_day),
-                progressValue = "$hour / 24"
-            )
-        }
-        SpendingPeriod.WEEK -> {
-            val dayOfWeek = cal.get(java.util.Calendar.DAY_OF_WEEK).let {
-                if (it == java.util.Calendar.SUNDAY) 7 else it - 1
-            }.coerceAtLeast(1)
-            val avgDaily = summary.total / dayOfWeek
-            val forecast = avgDaily * 7
-            SpendingMetrics(
-                avgLabel = stringResource(R.string.spending_avg_daily),
-                avgValue = "$currencySymbol %.2f".format(avgDaily),
-                forecastLabel = stringResource(R.string.spending_forecast_week),
-                forecastValue = "$currencySymbol %.0f".format(forecast),
-                progressLabel = stringResource(R.string.spending_day_of_week),
-                progressValue = "$dayOfWeek / 7"
-            )
-        }
-        SpendingPeriod.MONTH -> {
-            val dayOfMonth = cal.get(java.util.Calendar.DAY_OF_MONTH).coerceAtLeast(1)
-            val daysInMonth = cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
-            val avgDaily = summary.total / dayOfMonth
-            val forecast = avgDaily * daysInMonth
-            SpendingMetrics(
-                avgLabel = stringResource(R.string.spending_avg_daily),
-                avgValue = "$currencySymbol %.2f".format(avgDaily),
-                forecastLabel = stringResource(R.string.spending_forecast),
-                forecastValue = "$currencySymbol %.0f".format(forecast),
-                progressLabel = stringResource(R.string.spending_day_of_month),
-                progressValue = "$dayOfMonth / $daysInMonth"
-            )
-        }
-        SpendingPeriod.YEAR -> {
-            val monthOfYear = cal.get(java.util.Calendar.MONTH) + 1
-            val avgMonthly = if (monthOfYear > 0) summary.total / monthOfYear else 0.0
-            val forecast = avgMonthly * 12
-            SpendingMetrics(
-                avgLabel = stringResource(R.string.spending_avg_monthly),
-                avgValue = "$currencySymbol %.2f".format(avgMonthly),
-                forecastLabel = stringResource(R.string.spending_forecast_year),
-                forecastValue = "$currencySymbol %.0f".format(forecast),
-                progressLabel = stringResource(R.string.spending_month_of_year),
-                progressValue = "$monthOfYear / 12"
-            )
-        }
-    }
-    val (avgLabel, avgValue, forecastLabel, forecastValue, progressLabel, progressValue) = metrics
-
     val isCurrentPeriod = selectedKey == SpendingRepository.currentKey(selectedPeriod)
+    val metrics = spendingMetrics(selectedPeriod, selectedKey, summary.total, isCurrentPeriod)
+    val avgLabel = when (selectedPeriod) {
+        SpendingPeriod.DAY -> R.string.spending_avg_hourly
+        SpendingPeriod.WEEK, SpendingPeriod.MONTH -> R.string.spending_avg_daily
+        SpendingPeriod.YEAR -> R.string.spending_avg_monthly
+    }
+    val progressLabel = when (selectedPeriod) {
+        SpendingPeriod.DAY -> R.string.spending_hour_of_day
+        SpendingPeriod.WEEK -> R.string.spending_day_of_week
+        SpendingPeriod.MONTH -> R.string.spending_day_of_month
+        SpendingPeriod.YEAR -> R.string.spending_month_of_year
+    }
+    val forecastLabel = when (selectedPeriod) {
+        SpendingPeriod.DAY -> null
+        SpendingPeriod.WEEK -> R.string.spending_forecast_week
+        SpendingPeriod.MONTH -> R.string.spending_forecast
+        SpendingPeriod.YEAR -> R.string.spending_forecast_year
+    }
     val canGoNext = !isCurrentPeriod
 
     // Delete confirmation dialog
-    if (txToDelete != null) {
+    if (showAmounts && txToDelete != null) {
         val tx = txToDelete!!
+
         MetroDialog(
             title = stringResource(R.string.spending_delete_title),
             message = stringResource(R.string.spending_delete_question, currencySymbol, "%.2f".format(tx.amount), tx.merchant.lowercase()),
@@ -1300,9 +1305,7 @@ private fun SpendingDetailPage(
             dismissText = stringResource(R.string.action_no),
             onConfirm = {
                 onDeleteTransaction(tx.id)
-                my.hana.meena.ui.components.MetroMessage.show(
-                    context.getString(R.string.spending_deleted)
-                )
+
                 txToDelete = null
             },
             onDismiss = { txToDelete = null }
@@ -1310,7 +1313,7 @@ private fun SpendingDetailPage(
     }
 
     // Category picker dialog
-    if (txToRecategorise != null) {
+    if (showAmounts && txToRecategorise != null) {
         val tx = txToRecategorise!!
         val categories = listOf("food", "transport", "shopping", "transfer", "bills", "other")
         Box(
@@ -1362,20 +1365,19 @@ private fun SpendingDetailPage(
     }
 
     // Budget setting dialog
-    if (budgetCategory != null) {
+    if (showAmounts && budgetCategory != null) {
         val cat = budgetCategory!!
         val currentLimit = budgets[cat]
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(my.hana.meena.theme.MeenaBlack.copy(alpha = 0.9f))
-                .metroClickable { budgetCategory = null }
-        ) {
+        var budgetInput by remember(cat, currentLimit) {
+            mutableStateOf(currentLimit?.toBigDecimal()?.stripTrailingZeros()?.toPlainString().orEmpty())
+        }
+        var showError by remember(cat, currentLimit) { mutableStateOf(false) }
+        androidx.compose.ui.window.Dialog(onDismissRequest = { budgetCategory = null }) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(my.hana.meena.theme.MeenaSpacing.l)
-                    .align(Alignment.Center),
+                    .background(my.hana.meena.theme.MeenaBlack)
+                    .padding(my.hana.meena.theme.MeenaSpacing.l),
                 verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m)
             ) {
                 Text(
@@ -1383,62 +1385,65 @@ private fun SpendingDetailPage(
                     style = MaterialTheme.typography.headlineSmall,
                     color = accent
                 )
-                Text(
-                    text = stringResource(R.string.spending_budget_hint, cat),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MeenaTextMuted
-                )
-                androidx.compose.material3.OutlinedTextField(
+                val hint = stringResource(R.string.spending_budget_hint, cat)
+                Text(text = hint, style = MaterialTheme.typography.bodyMedium, color = MeenaTextMuted)
+                androidx.compose.foundation.text.BasicTextField(
                     value = budgetInput,
-                    onValueChange = { v -> budgetInput = v.filter { it.isDigit() || it == '.' } },
+                    onValueChange = {
+                        budgetInput = it
+                        showError = false
+                    },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
+                    ),
                     textStyle = MaterialTheme.typography.headlineMedium.copy(color = MeenaTextWhite),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(accent),
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = hint }
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.l)
-                ) {
+                if (showError) {
+                    Text(
+                        text = stringResource(R.string.spending_budget_invalid),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MeenaTextWhite
+                    )
+                }
+                if (currentLimit != null) {
+                    Text(
+                        text = stringResource(R.string.spending_budget_clear),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                            .metroClickable {
+                                onSetBudget(cat, 0.0)
+                                budgetCategory = null
+                            }
+                            .padding(vertical = my.hana.meena.theme.MeenaSpacing.m)
+                    )
+                }
+                Row(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = stringResource(R.string.action_yes),
                         style = MaterialTheme.typography.bodyMedium,
                         color = accent,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                             .metroClickable {
-                                val limit = budgetInput.toDoubleOrNull() ?: 0.0
-                                onSetBudget(cat, limit)
-                                budgetCategory = null
-                                budgetInput = ""
+                                val limit = parseBudgetLimit(budgetInput)
+                                if (limit == null) {
+                                    showError = true
+                                } else {
+                                    onSetBudget(cat, limit)
+                                    budgetCategory = null
+                                }
                             }
                             .padding(vertical = my.hana.meena.theme.MeenaSpacing.m)
                     )
-                    if (currentLimit != null) {
-                        Text(
-                            text = stringResource(R.string.spending_budget_clear),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .metroClickable {
-                                    onSetBudget(cat, 0.0)
-                                    budgetCategory = null
-                                    budgetInput = ""
-                                }
-                                .padding(vertical = my.hana.meena.theme.MeenaSpacing.m)
-                        )
-                    }
-                    Spacer(modifier = Modifier.weight(1f))
                     Text(
                         text = stringResource(R.string.action_no),
                         style = MaterialTheme.typography.bodyMedium,
                         color = accent,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .metroClickable {
-                                budgetCategory = null
-                                budgetInput = ""
-                            }
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            .metroClickable { budgetCategory = null }
                             .padding(vertical = my.hana.meena.theme.MeenaSpacing.m)
                     )
                 }
@@ -1466,6 +1471,8 @@ private fun SpendingDetailPage(
                     color = accent
                 )
             }
+
+            item { amountAction() }
 
             // Period pivot: day  week  month  year
             item {
@@ -1537,6 +1544,20 @@ private fun SpendingDetailPage(
                 }
             }
 
+            if (!showAmounts) {
+                item {
+                    Text(
+                        text = stringResource(R.string.finance_amount_hidden, currencySymbol),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MeenaTextWhite
+                    )
+                    MetroButton(onClick = onBack, containerColor = androidx.compose.ui.graphics.Color.Transparent) {
+                        Text(text = stringResource(R.string.action_back), color = accent)
+                    }
+                }
+                return@LazyColumn
+            }
+
             // Hero: big period total as an accent tile
             item {
                 Box(
@@ -1583,14 +1604,14 @@ private fun SpendingDetailPage(
                     horizontalArrangement = Arrangement.spacedBy(gap)
                 ) {
                     MetricTile(
-                        label = avgLabel,
-                        value = avgValue,
+                        label = stringResource(avgLabel),
+                        value = "$currencySymbol %.2f".format(metrics.average),
                         modifier = Modifier.weight(1f)
                     )
-                    if (forecastLabel.isNotEmpty()) {
+                    if (metrics.forecast != null && forecastLabel != null) {
                         MetricTile(
-                            label = forecastLabel,
-                            value = forecastValue,
+                            label = stringResource(forecastLabel),
+                            value = "$currencySymbol %.0f".format(metrics.forecast),
                             modifier = Modifier.weight(1f)
                         )
                     } else {
@@ -1607,7 +1628,7 @@ private fun SpendingDetailPage(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(gap)
                 ) {
-                    if (forecastLabel.isNotEmpty()) {
+                    if (metrics.forecast != null) {
                         MetricTile(
                             label = stringResource(R.string.spending_transactions),
                             value = summary.count.toString(),
@@ -1615,8 +1636,8 @@ private fun SpendingDetailPage(
                         )
                     }
                     MetricTile(
-                        label = progressLabel,
-                        value = progressValue,
+                        label = stringResource(progressLabel),
+                        value = "${metrics.elapsed} / ${metrics.length}",
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -1724,10 +1745,7 @@ private fun SpendingDetailPage(
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .metroClickable {
-                                                budgetInput = "%.0f".format(limit)
-                                                budgetCategory = cat
-                                            },
+                                            .metroClickable { budgetCategory = cat },
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Row(
@@ -1768,10 +1786,7 @@ private fun SpendingDetailPage(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .heightIn(min = 48.dp)
-                                            .metroClickable {
-                                                budgetInput = ""
-                                                budgetCategory = cat
-                                            },
+                                            .metroClickable { budgetCategory = cat },
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -1805,7 +1820,6 @@ private fun SpendingDetailPage(
                                     val catToSet = summary.byCategory.keys.firstOrNull { it !in budgets }
                                         ?: summary.byCategory.keys.firstOrNull()
                                         ?: "other"
-                                    budgetInput = ""
                                     budgetCategory = catToSet
                                 }
                                 .padding(vertical = my.hana.meena.theme.MeenaSpacing.s)
@@ -2208,15 +2222,6 @@ private fun trendLabel(period: SpendingPeriod, key: String): String {
     }
 }
 
-/** Holds the adaptive metric tile labels and values per spending period. */
-private data class SpendingMetrics(
-    val avgLabel: String,
-    val avgValue: String,
-    val forecastLabel: String,
-    val forecastValue: String,
-    val progressLabel: String,
-    val progressValue: String
-)
 
 /** A single metric shown as an accent-tinted tile with big value and small label. */
 @Composable
@@ -2358,11 +2363,11 @@ private fun HoldingRow(
                 color = if (holding.hasPrice || !showAmounts) MeenaTextWhite else MeenaTextMuted
             )
             // Gain or loss only when both a cost and a price are known.
-            if (holding.hasCost && holding.hasPrice) {
+            if (showAmounts && holding.hasCost && holding.hasPrice) {
                 Text(
                     text = stringResource(
                         R.string.finance_change,
-                        if (showAmounts) signedAmount(holding.profitLoss, currencySymbol) else stringResource(R.string.finance_hidden_short),
+                        signedAmount(holding.profitLoss, currencySymbol),
                         signedPercent(holding.profitLossPercent)
                     ),
                     style = MaterialTheme.typography.labelSmall,

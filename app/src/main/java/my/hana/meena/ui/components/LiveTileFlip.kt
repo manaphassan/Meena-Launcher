@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,18 +39,25 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
+import kotlin.math.abs
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import my.hana.meena.data.system.LiveFace
 import my.hana.meena.data.system.MediaPlayerRepository
 import my.hana.meena.data.system.PrivacyVeil
 import my.hana.meena.theme.MeenaTextWhite
 
-/** Seconds a face stays up, and how long before the first turn (staggered per tile). */
+/** Provide true while Today or the home pager is scrolling. */
+val LocalLiveTilePaused = compositionLocalOf { false }
+
+// Favourites and games share the same screen but use separate grids.
+private val faceTransition = Mutex()
 private const val FRONT_HOLD_MS = 7_000L
 private const val BACK_HOLD_MS = 4_000L
 private const val STAGGER_MS = 1_300L
-private const val HALF_TURN_MS = 220
-private const val PEEK_MS = 420
+private const val HALF_TURN_MS = 180
+private const val PEEK_MS = 350
 
 /** Quick start, long settle: the next face slides up and comes to rest gently. */
 private val PeekEasing = CubicBezierEasing(0.05f, 0.9f, 0.15f, 1f)
@@ -78,44 +86,40 @@ fun LiveTileFlip(
     // Shake to hide covers names and subjects everywhere, so tiles go back to their front.
     val veiled by PrivacyVeil.hidden.collectAsState()
     val canShow = animate && faces.isNotEmpty() && !veiled
-    val running = canShow && !isPressed && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    val paused = LocalLiveTilePaused.current
+    val running = canShow && !paused && !isPressed && lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
     var shown by remember { mutableIntStateOf(-1) } // -1 = front
     val rotation = remember { Animatable(0f) }
-    val flipScale = remember { Animatable(1f) }
+
     // Peek: the face leaving and how far the next one has come up (0 = just starting, 1 = in place).
     var leaving by remember { mutableIntStateOf(-1) }
     var peeking by remember { mutableStateOf(false) }
     val rise = remember { Animatable(1f) }
 
-    LaunchedEffect(running, faces, wide) {
-        if (!running) {
-            if (!canShow) shown = -1
-            peeking = false
-            rise.snapTo(1f)
-            // Finish any half turn on the face already showing instead of jumping.
-            rotation.animateTo(0f, tween(HALF_TURN_MS, easing = LinearOutSlowInEasing))
-            return@LaunchedEffect
-        }
-        if (shown >= faces.size) shown = -1
+    LaunchedEffect(running, canShow, faces, wide, index) {
+        // A pause or content change can interrupt either half of a transition.
+        peeking = false
+        rotation.snapTo(0f)
+        rise.snapTo(1f)
+        if (!canShow || shown >= faces.size) shown = -1
+        if (!running) return@LaunchedEffect
         delay(FRONT_HOLD_MS / 2 + index * STAGGER_MS)
         while (true) {
-            val next = if (shown + 1 < faces.size) shown + 1 else -1
-            if (wide) {
-                leaving = shown
-                shown = next
-                rise.snapTo(0f)
-                peeking = true
-                rise.animateTo(1f, tween(PEEK_MS, easing = PeekEasing))
-                peeking = false
-            } else {
-                // Scale down slightly during the flip for a physical feel
-                flipScale.animateTo(0.93f, tween(HALF_TURN_MS / 2))
-                rotation.animateTo(90f, tween(HALF_TURN_MS, easing = FastOutLinearInEasing))
-                shown = next
-                rotation.snapTo(-90f)
-                flipScale.snapTo(0.93f)
-                rotation.animateTo(0f, tween(HALF_TURN_MS, easing = LinearOutSlowInEasing))
-                flipScale.animateTo(1f, tween(HALF_TURN_MS, easing = LinearOutSlowInEasing))
+            faceTransition.withLock {
+                val next = if (shown + 1 < faces.size) shown + 1 else -1
+                if (wide) {
+                    leaving = shown
+                    shown = next
+                    rise.snapTo(0f)
+                    peeking = true
+                    rise.animateTo(1f, tween(PEEK_MS, easing = PeekEasing))
+                    peeking = false
+                } else {
+                    rotation.animateTo(90f, tween(HALF_TURN_MS, easing = FastOutLinearInEasing))
+                    shown = next
+                    rotation.snapTo(-90f)
+                    rotation.animateTo(0f, tween(HALF_TURN_MS, easing = LinearOutSlowInEasing))
+                }
             }
             delay(if (shown == -1) FRONT_HOLD_MS else BACK_HOLD_MS)
         }
@@ -130,13 +134,16 @@ fun LiveTileFlip(
                 .fillMaxSize()
                 .graphicsLayer {
                     rotationX = rotation.value
-                    scaleX = flipScale.value
-                    scaleY = flipScale.value
+                    val scale = 1f - 0.07f * abs(rotationX) / 90f
+                    scaleX = scale
+                    scaleY = scale
                     cameraDistance = 12f * density
                 }
                 .clipToBounds()
         ) {
-            if (peeking) {
+            if (!canShow) {
+                front()
+            } else if (peeking) {
                 Box(modifier = Modifier.fillMaxSize().graphicsLayer { translationY = -rise.value * size.height }) {
                     FaceOrFront(faces.getOrNull(leaving), wide, front)
                 }

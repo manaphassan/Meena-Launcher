@@ -25,23 +25,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.Dp
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
+
 
 /**
  * Windows Phone Metro UI authentic motion system (Charter §2, §7 Phase 4.5):
  * 1. Turnstile: pages turn around their left edge like a door.
- *    - Enter: the new page turns in from 30 degrees to flat, fading in
- *    - Exit: the old page turns away to -45 degrees, fading out (mirrored when going back)
+ *    - The exit direction mirrors when going back.
  * 2. Staggered Feather-In: List items cascade in with progressive delays and subtle perspective rise.
  * 3. Reduced Motion: Strict override when settings.reducedMotion == true, snapping with zero lag.
  */
 
-private const val TURNSTILE_ENTER_MS = 300
-private const val TURNSTILE_EXIT_MS = 240
-private const val TURNSTILE_ENTER_DEGREES = 30f
-private const val TURNSTILE_EXIT_DEGREES = 45f
+private const val TURNSTILE_ENTER_MS = 220
+private const val TURNSTILE_EXIT_MS = 180
+private const val TURNSTILE_ENTER_DEGREES = 20f
+private const val TURNSTILE_EXIT_DEGREES = 28f
 
 /** Fade timing for the turnstile; the turn itself comes from [turnstile]. */
 fun metroTurnstileTransition(
@@ -124,42 +123,27 @@ fun <T> MetroTurnstileContainer(
     }
 }
 
-/**
- * Staggered feather-in modifier for list items, cards, and tiles.
- * Cascades element into view with a progressive delay, slight vertical rise, and subtle 3D pitch.
- * When reducedMotion is true, immediately returns without delay or translation.
- */
-fun Modifier.metroFeatherIn(
-    index: Int,
-    reducedMotion: Boolean = false,
-    delayPerItemMs: Int = 25,
-    durationMs: Int = 220,
-    slideOffsetDp: Dp = 20.dp
-): Modifier = composed {
+internal val LocalHubEnteredAt = compositionLocalOf<Long?> { null }
+
+internal fun featherDelay(index: Int, elapsedMs: Long): Int? {
+    if (index !in 0..5 || elapsedMs !in 0L until 120L) return null
+    return (index * 24 - elapsedMs.toInt()).coerceAtLeast(0)
+}
+
+fun Modifier.metroFeatherIn(index: Int, reducedMotion: Boolean = false): Modifier = composed {
     if (reducedMotion) return@composed this
-
-    val animatable = remember { Animatable(0f) }
-
-    LaunchedEffect(Unit) {
-        val totalDelay = (index * delayPerItemMs).toLong().coerceAtMost(350L)
-        if (totalDelay > 0) {
-            delay(totalDelay)
-        }
-        animatable.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(
-                durationMillis = durationMs,
-                easing = FastOutSlowInEasing
-            )
-        )
+    val entered = LocalHubEnteredAt.current ?: return@composed this
+    val delay = remember(entered) {
+        featherDelay(index, (System.nanoTime() - entered) / 1_000_000)
+    } ?: return@composed this
+    val animatable = remember(entered) { Animatable(0f) }
+    LaunchedEffect(entered) {
+        animatable.animateTo(1f, tween(120, delayMillis = delay, easing = FastOutSlowInEasing))
     }
 
     this.graphicsLayer {
         val progress = animatable.value
         alpha = progress
-        translationY = (1f - progress) * slideOffsetDp.toPx()
-        transformOrigin = TransformOrigin(0f, 0.5f)
-        rotationY = (1f - progress) * 8f
-        cameraDistance = 20f * density
+        translationY = (1f - progress) * 12.dp.toPx()
     }
 }

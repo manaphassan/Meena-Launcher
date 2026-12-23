@@ -3,10 +3,19 @@ package my.hana.meena.service
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import my.hana.meena.data.preferences.SettingsRepository
 import my.hana.meena.data.system.NotificationRepository
 import my.hana.meena.data.system.SpendingRepository
 
 class MeenaNotificationListenerService : NotificationListenerService() {
+    private val spendingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     companion object {
         private const val TAG = "MeenaNotifListener"
@@ -54,19 +63,21 @@ class MeenaNotificationListenerService : NotificationListenerService() {
                 val title = extras.getCharSequence("android.title")?.toString() ?: ""
                 val text = extras.getCharSequence("android.text")?.toString() ?: ""
 
-                if (title.isNotBlank() || text.isNotBlank()) {
-                    val recorded = SpendingRepository.parseAndRecordFromNotification(
-                        context = applicationContext,
-                        packageName = packageName,
-                        title = title,
-                        text = text
-                    )
-                    if (recorded) {
-                        val latest = (SpendingRepository.state.value as? my.hana.meena.ui.widgets.WidgetState.Ready)?.data?.firstOrNull()
-                        if (latest != null) {
-                            my.hana.meena.ui.components.MetroMessage.show(
-                                "${latest.amount.let { "%.2f".format(it) }} at ${latest.merchant.lowercase()} tracked"
-                            )
+                if (SpendingRepository.isOptedIn && packageName in SpendingRepository.BANK_ALLOWLIST &&
+                    (title.isNotBlank() || text.isNotBlank())) {
+                    val app = applicationContext
+                    val eventTime = sbn.notification.`when`.takeIf { it > 0 } ?: sbn.postTime
+                    val eventId = UUID.nameUUIDFromBytes("${sbn.key}:$eventTime".toByteArray()).toString()
+                    spendingScope.launch {
+                        try {
+                            val settings = SettingsRepository(app).userSettingsFlow.first()
+                            if (settings.widgetConfigs[SpendingRepository.id]?.isEnabled == true) {
+                                SpendingRepository.parseAndRecordFromNotification(
+                                    app, packageName, title, text, settings.currencyCode, eventId
+                                )
+                            }
+                        } catch (_: java.io.IOException) {
+                            Log.w(TAG, "Could not read spending settings")
                         }
                     }
                 }
@@ -88,6 +99,7 @@ class MeenaNotificationListenerService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        spendingScope.cancel()
         super.onDestroy()
         if (instance == this) {
             instance = null

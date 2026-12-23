@@ -9,7 +9,10 @@ import androidx.datastore.preferences.preferencesDataStore
 import my.hana.meena.data.model.MeenaUserSettings
 import my.hana.meena.data.system.KeystoreSecretsManager
 import my.hana.meena.data.system.SpendingRepository
+import my.hana.meena.data.finance.FinanceHolding
 import my.hana.meena.data.finance.FinanceRepository
+import my.hana.meena.data.finance.parseHoldingsJson
+import java.net.URI
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
@@ -17,17 +20,84 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "meena_settings")
 
-class SettingsRepository(private val context: Context) {
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-        prettyPrint = true
+private val json = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+    prettyPrint = true
+}
+
+internal class BackupPlan(
+    val settings: MeenaUserSettings? = null,
+    val transactions: String? = null,
+    val budgets: String? = null,
+    val holdings: List<FinanceHolding>? = null,
+    val sheetUrl: String? = null,
+)
+
+private val backupKeys = setOf(
+    "meena_backup_version", "settings", "spending_transactions", "spending_budgets", "finance_holdings", "finance_sheet_url",
+)
+
+private fun parseSettings(input: JsonObject): MeenaUserSettings {
+    // A damaged envelope must not fall back to a legacy settings-only restore.
+    require(input.keys.none { it in backupKeys })
+    val settings = json.decodeFromString<MeenaUserSettings>(input.toString())
+    // All fields have defaults. Ignore retired fields, but never restore defaults from unrelated JSON.
+    val encoded = json.encodeToJsonElement(settings).jsonObject
+    require(input.keys.any { it in encoded })
+    for ((key, value) in input) {
+        val field = encoded[key] ?: continue
+        if (field is JsonPrimitive) require(value.jsonPrimitive.isString == field.isString)
     }
+    return settings.migrate()
+}
+
+internal fun validSheetLink(link: String): Boolean = runCatching {
+    val uri = URI(link)
+    (uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) &&
+        uri.host != null && uri.port in -1..65535 && uri.port != 0
+}.getOrDefault(false)
+
+internal fun parseBackup(raw: String, skipInvalidSheet: Boolean = false): BackupPlan? {
+    return try {
+        val root = json.parseToJsonElement(raw).jsonObject
+        val version = root["meena_backup_version"]
+        if (version == null) return BackupPlan(settings = parseSettings(root))
+        require(version == JsonPrimitive(1))
+
+        fun stringSection(key: String): String? = root[key]?.jsonPrimitive?.let {
+            require(it.isString)
+            it.content
+        }
+
+        val settings = root["settings"]?.let { parseSettings(it.jsonObject) }
+        val transactions = stringSection("spending_transactions")?.also {
+            require(SpendingRepository.validTransactionsJson(it))
+        }
+        val budgets = stringSection("spending_budgets")?.also {
+            require(SpendingRepository.validBudgetsJson(it))
+        }
+        val holdings = stringSection("finance_holdings")?.let { parseHoldingsJson(it) }
+        val sheetUrl = stringSection("finance_sheet_url")?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            if (validSheetLink(it)) it else {
+                require(skipInvalidSheet)
+                null
+            }
+        }
+        require(settings != null || transactions != null || budgets != null || holdings != null || sheetUrl != null)
+        BackupPlan(settings, transactions, budgets, holdings, sheetUrl)
+    } catch (_: Exception) {
+        null
+    }
+}
+
+class SettingsRepository(private val context: Context) {
 
     private val KEY_SETTINGS_JSON = stringPreferencesKey("key_user_settings_json")
 
@@ -57,9 +127,7 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun importFromJson(jsonString: String): Boolean {
         return try {
-            // Old backups may carry gemini fields; they are not in MeenaUserSettings, so decoding drops them.
-            val parsed = json.decodeFromString<MeenaUserSettings>(jsonString)
-            saveSettings(parsed.migrate())
+            saveSettings(parseSettings(json.parseToJsonElement(jsonString).jsonObject))
             true
         } catch (e: Exception) {
             false
@@ -74,6 +142,8 @@ class SettingsRepository(private val context: Context) {
      * so each can be restored independently.
      */
     fun exportFullBackup(settings: MeenaUserSettings): String {
+        FinanceRepository.ensureLoaded(context)
+        check(!FinanceRepository.isStorageLocked && SpendingRepository.loadForBackup(context))
         val backup = buildJsonObject {
             put("meena_backup_version", JsonPrimitive(1))
             put("settings", json.parseToJsonElement(json.encodeToString(settings)))
@@ -91,47 +161,15 @@ class SettingsRepository(private val context: Context) {
      * Import a full backup. Detects whether the JSON is a full backup (has
      * "meena_backup_version") or a legacy settings-only backup, and handles both.
      */
-    suspend fun importFullBackup(jsonString: String): Boolean {
+    internal suspend fun applyBackup(plan: BackupPlan): Boolean {
         return try {
-            val root = json.parseToJsonElement(jsonString).jsonObject
-
-            // Detect: full backup has "meena_backup_version", legacy is just settings
-            if (!root.containsKey("meena_backup_version")) {
-                // Legacy settings-only backup
-                return importFromJson(jsonString)
+            if ((plan.transactions != null || plan.budgets != null) && !SpendingRepository.loadForBackup(context)) return false
+            if (plan.holdings != null || plan.sheetUrl != null) {
+                if (!FinanceRepository.restoreFinance(context, plan.holdings, plan.sheetUrl)) return false
             }
-
-            // 1. Restore settings
-            val settingsElement = root["settings"]
-            if (settingsElement != null) {
-                val parsed = json.decodeFromString<MeenaUserSettings>(settingsElement.toString())
-                saveSettings(parsed.migrate())
-            }
-
-            // 2. Restore spending transactions
-            val spendingJson = root["spending_transactions"]?.jsonPrimitive?.content
-            if (!spendingJson.isNullOrBlank()) {
-                SpendingRepository.importJson(context, spendingJson)
-            }
-
-            // 3. Restore budgets
-            val budgetsJson = root["spending_budgets"]?.jsonPrimitive?.content
-            if (!budgetsJson.isNullOrBlank()) {
-                SpendingRepository.importBudgets(context, budgetsJson)
-            }
-
-            // 4. Restore finance holdings
-            val holdingsJson = root["finance_holdings"]?.jsonPrimitive?.content
-            if (!holdingsJson.isNullOrBlank()) {
-                FinanceRepository.importHoldingsJson(context, holdingsJson)
-            }
-
-            // 5. Restore sheet URL
-            val sheetUrl = root["finance_sheet_url"]?.jsonPrimitive?.content
-            if (!sheetUrl.isNullOrBlank()) {
-                FinanceRepository.setSheetUrl(context, sheetUrl)
-            }
-
+            plan.settings?.let { saveSettings(it) }
+            if (plan.transactions != null && !SpendingRepository.importJson(context, plan.transactions)) return false
+            if (plan.budgets != null && !SpendingRepository.importBudgets(context, plan.budgets)) return false
             true
         } catch (e: Exception) {
             false

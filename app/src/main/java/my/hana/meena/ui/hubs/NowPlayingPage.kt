@@ -7,9 +7,12 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +21,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,7 +47,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -82,12 +95,13 @@ fun NowPlayingPage(reducedMotion: Boolean, onNavigateBack: () -> Unit) {
     val background = MaterialTheme.colorScheme.background
     val accent = MaterialTheme.colorScheme.primary
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .background(background)
             .clipToBounds()
     ) {
+        val artSize = minOf(maxHeight * 0.35f, 360.dp)
         val art = track?.art
         if (art != null) {
             Image(
@@ -105,13 +119,15 @@ fun NowPlayingPage(reducedMotion: Boolean, onNavigateBack: () -> Unit) {
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = MeenaSpacing.l, vertical = MeenaSpacing.l)
+                .verticalScroll(rememberScrollState())
+                .padding(MeenaSpacing.l)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .metroClickable(onClick = onNavigateBack)
+                    .semantics { role = Role.Button }
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_thin_back),
@@ -133,7 +149,7 @@ fun NowPlayingPage(reducedMotion: Boolean, onNavigateBack: () -> Unit) {
                 modifier = Modifier.padding(top = MeenaSpacing.m)
             )
 
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(MeenaSpacing.l))
 
             if (track == null) {
                 Text(
@@ -141,8 +157,17 @@ fun NowPlayingPage(reducedMotion: Boolean, onNavigateBack: () -> Unit) {
                     style = MaterialTheme.typography.headlineMedium,
                     color = MeenaTextMuted
                 )
-                Spacer(modifier = Modifier.weight(1f))
                 return@Column
+            }
+
+            if (art != null) {
+                Image(
+                    bitmap = art,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.widthIn(max = artSize).fillMaxWidth().aspectRatio(1f)
+                )
+                Spacer(modifier = Modifier.height(MeenaSpacing.m))
             }
 
             // A title that has drifted along must start from its first letter when it flies back.
@@ -152,9 +177,9 @@ fun NowPlayingPage(reducedMotion: Boolean, onNavigateBack: () -> Unit) {
                 text = track.title.lowercase(),
                 style = MaterialTheme.typography.displayMedium,
                 color = MeenaTextWhite,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Clip,
+                maxLines = if (reducedMotion) 2 else 1,
+                softWrap = reducedMotion,
+                overflow = if (reducedMotion) TextOverflow.Ellipsis else TextOverflow.Clip,
                 modifier = Modifier
                     .continuum(NOW_PLAYING_TITLE_KEY)
                     .then(if (reducedMotion || leaving) Modifier else Modifier.basicMarquee(initialDelayMillis = 1500))
@@ -184,12 +209,13 @@ fun NowPlayingPage(reducedMotion: Boolean, onNavigateBack: () -> Unit) {
 
             Row(
                 modifier = Modifier
+                    .widthIn(max = 264.dp)
                     .fillMaxWidth()
                     .padding(top = MeenaSpacing.l),
-                horizontalArrangement = Arrangement.spacedBy(MeenaSpacing.l),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ControlButton(R.drawable.ic_thin_skip_prev, stringResource(R.string.now_playing_previous), nudge = -1f) {
+                ControlButton(R.drawable.ic_thin_skip_prev, stringResource(R.string.now_playing_previous), nudge = if (reducedMotion) 0f else -1f) {
                     MediaPlayerRepository.previous()
                 }
                 PlayPauseButton(
@@ -197,7 +223,7 @@ fun NowPlayingPage(reducedMotion: Boolean, onNavigateBack: () -> Unit) {
                     description = stringResource(if (track.isPlaying) R.string.now_playing_pause else R.string.now_playing_play),
                     animate = !reducedMotion
                 ) { MediaPlayerRepository.playPause() }
-                ControlButton(R.drawable.ic_thin_skip_next, stringResource(R.string.now_playing_next), nudge = 1f) {
+                ControlButton(R.drawable.ic_thin_skip_next, stringResource(R.string.now_playing_next), nudge = if (reducedMotion) 0f else 1f) {
                     MediaPlayerRepository.next()
                 }
             }
@@ -217,6 +243,7 @@ fun NowPlayingPage(reducedMotion: Boolean, onNavigateBack: () -> Unit) {
                         .padding(top = MeenaSpacing.m)
                         .heightIn(min = 48.dp)
                         .metroClickable { MediaPlayerRepository.openPlayer(context) }
+                        .semantics { role = Role.Button }
                         .padding(vertical = MeenaSpacing.m)
                 )
             }
@@ -226,16 +253,20 @@ fun NowPlayingPage(reducedMotion: Boolean, onNavigateBack: () -> Unit) {
 
 /** Skip buttons lean the way they skip while pressed. */
 @Composable
-private fun ControlButton(icon: Int, description: String, nudge: Float, onClick: () -> Unit) {
+private fun RowScope.ControlButton(icon: Int, description: String, nudge: Float, onClick: () -> Unit) {
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val shift by androidx.compose.animation.core.animateFloatAsState(if (pressed) nudge else 0f, label = "skipNudge")
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
+            .weight(1f, fill = false)
             .size(72.dp)
-            .metroClickable(onClickLabel = description, interactionSource = source, onClick = onClick)
-            .semantics { contentDescription = description }
+            .metroClickable(interactionSource = source, onClick = onClick)
+            .semantics {
+                role = Role.Button
+                contentDescription = description
+            }
     ) {
         Icon(
             painter = painterResource(icon),
@@ -249,13 +280,17 @@ private fun ControlButton(icon: Int, description: String, nudge: Float, onClick:
 }
 
 @Composable
-private fun PlayPauseButton(isPlaying: Boolean, description: String, animate: Boolean, onClick: () -> Unit) {
+private fun RowScope.PlayPauseButton(isPlaying: Boolean, description: String, animate: Boolean, onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
+            .weight(1f, fill = false)
             .size(72.dp)
-            .metroClickable(onClickLabel = description, onClick = onClick)
-            .semantics { contentDescription = description }
+            .metroClickable(onClick = onClick)
+            .semantics {
+                role = Role.Button
+                contentDescription = description
+            }
     ) {
         my.hana.meena.ui.components.AnimatedPlayPause(isPlaying = isPlaying, color = MeenaTextWhite, size = 36.dp, animate = animate)
     }
@@ -309,7 +344,17 @@ private fun TrackProgress(track: NowPlaying, accent: androidx.compose.ui.graphic
     val durationText = trackTime(track.durationMs)
     val description = stringResource(R.string.now_playing_position, positionText, durationText)
 
-    Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = description }) {
+    fun seekToFraction(value: Float): Boolean {
+        if (!track.canSeek || !value.isFinite()) return false
+        MediaPlayerRepository.seekTo((value.coerceIn(0f, 1f) * track.durationMs.toDouble()).toLong())
+        return true
+    }
+
+    Column(modifier = Modifier.fillMaxWidth().clearAndSetSemantics {
+        stateDescription = description
+        progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+        if (track.canSeek) setProgress { seekToFraction(it) }
+    }) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -317,8 +362,7 @@ private fun TrackProgress(track: NowPlaying, accent: androidx.compose.ui.graphic
                 .then(
                     if (track.canSeek) Modifier.pointerInput(track.durationMs) {
                         detectTapGestures { offset ->
-                            val at = (offset.x / size.width).coerceIn(0f, 1f)
-                            MediaPlayerRepository.seekTo((at * track.durationMs).toLong())
+                            seekToFraction(offset.x / size.width)
                         }
                     } else Modifier
                 )
@@ -328,7 +372,7 @@ private fun TrackProgress(track: NowPlaying, accent: androidx.compose.ui.graphic
                     drawRect(muted.copy(alpha = 0.4f), Offset(0f, y), Size(size.width, line))
                     drawRect(accent, Offset(0f, y), Size(size.width * fraction, line))
                     // A small square marks where the track is.
-                    val mark = 6.dp.toPx()
+                    val mark = minOf(6.dp.toPx(), size.width)
                     drawRect(accent, Offset((size.width * fraction - mark / 2f).coerceIn(0f, size.width - mark), size.height / 2f - mark / 2f), Size(mark, mark))
                 }
         )
