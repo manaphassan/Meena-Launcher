@@ -4,7 +4,7 @@ Status on 24 December 2026. Plan of record: [`meena-ui-fix-plan.md`](meena-ui-fi
 
 ## Where we are
 
-**1.1.0 (15)** targets GitHub distribution. See [1.0.0 release checks](../tasks/todo.md) and [changes and upgrade notes](../CHANGELOG.md). Google Play is a separate rollout.
+**1.1.1 (16)** targets GitHub distribution. See [1.0.0 release checks](../tasks/todo.md) and [changes and upgrade notes](../CHANGELOG.md). Google Play is a separate rollout.
 
 ## Previous builds
 

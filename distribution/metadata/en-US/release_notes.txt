@@ -1,7 +1,5 @@
-meena 1.1.0 — meena core
-- open tools in apps, or search for settings and calculations
-- check battery trends and review selected files by size
-- calculate discounts, split bills and save unit pairs
-- search, pin, archive and restore notes
-- review recorded app use without automatic removal
-- export notes separately before switching builds. keep exported files private.
+meena core 1.1.1
+- clock seconds no longer refresh unrelated widgets every second
+- the briefing updates spending at midnight
+- the optional sun path follows the time without a constant pulse
+- install over 1.1.0 without uninstalling. no new permissions.

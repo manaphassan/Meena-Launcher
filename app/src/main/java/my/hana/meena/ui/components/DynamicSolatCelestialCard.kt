@@ -5,12 +5,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import android.graphics.Paint
 import android.graphics.Typeface
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -69,13 +62,13 @@ import my.hana.meena.theme.MeenaBlack
 import my.hana.meena.theme.MeenaSurface
 import my.hana.meena.theme.MeenaTextMuted
 import my.hana.meena.theme.MeenaTextWhite
-import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
 @Composable
 fun DynamicSolatCelestialCard(
+    currentMinutesOfDay: Int,
     schedule: JakimSchedule,
     onZoneChanged: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -84,20 +77,8 @@ fun DynamicSolatCelestialCard(
 ) {
     val haptic = LocalHapticFeedback.current
 
-    var currentMinutesOfDay by remember {
-        val now = Calendar.getInstance()
-        mutableIntStateOf(now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE))
-    }
     var isZonePickerOpen by remember { mutableStateOf(false) }
     var isMonthlyScheduleOpen by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            val now = Calendar.getInstance()
-            currentMinutesOfDay = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
-            delay(30_000)
-        }
-    }
 
     // Imsak marks the start of the fast, not a prayer, so the row shows the six JAKIM times.
     val shown = schedule.timelineItems.filter { it.name != "imsak" && (showSyuruk || it.name != "syuruk") }
@@ -105,7 +86,12 @@ fun DynamicSolatCelestialCard(
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (showSunPath) {
-            AnimatedSunPath(schedule = schedule, currentMinutesOfDay = currentMinutesOfDay, nextName = nextId ?: "")
+            CelestialSkyCanvas(
+                modifier = Modifier.fillMaxWidth().height(160.dp).clipToBounds(),
+                schedule = schedule,
+                currentMinutesOfDay = currentMinutesOfDay,
+                nextName = nextId ?: ""
+            )
         }
 
         Row(modifier = Modifier.fillMaxWidth()) {
@@ -196,48 +182,11 @@ fun DynamicSolatCelestialCard(
     }
 }
 
-/** Optional sun path (off by default). The pulse only runs while it is on screen. */
-@Composable
-private fun AnimatedSunPath(schedule: JakimSchedule, currentMinutesOfDay: Int, nextName: String) {
-    val infiniteTransition = rememberInfiniteTransition(label = "celestialAnim")
-    val sunPulseRadius by infiniteTransition.animateFloat(
-        initialValue = 18f,
-        targetValue = 28f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "sunPulse"
-    )
-    val sunGlowAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.75f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "sunAlpha"
-    )
-    CelestialSkyCanvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(160.dp)
-            .clipToBounds(),
-        schedule = schedule,
-        currentMinutesOfDay = currentMinutesOfDay,
-        sunPulseRadius = sunPulseRadius,
-        sunGlowAlpha = sunGlowAlpha,
-        nextName = nextName
-    )
-}
-
 @Composable
 private fun CelestialSkyCanvas(
     modifier: Modifier,
     schedule: JakimSchedule,
     currentMinutesOfDay: Int,
-    sunPulseRadius: Float,
-    sunGlowAlpha: Float,
     nextName: String
 ) {
     val items = schedule.timelineItems.filter { it.name != "imsak" }
@@ -415,19 +364,18 @@ private fun CelestialSkyCanvas(
             style = Stroke(width = 1.3.dp.toPx())
         )
 
-        // Draw the Animated Glowing Sun at (sunX, sunY)
-        // Outer pulsing halo
+        // Position follows the shared minute tick; a steady halo needs no frame loop.
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    primaryColor.copy(alpha = sunGlowAlpha * 0.60f),
-                    primaryColor.copy(alpha = sunGlowAlpha * 0.22f),
+                    primaryColor.copy(alpha = 0.33f),
+                    primaryColor.copy(alpha = 0.12f),
                     Color.Transparent
                 ),
                 center = Offset(sunX, sunY),
-                radius = sunPulseRadius.dp.toPx()
+                radius = 23.dp.toPx()
             ),
-            radius = sunPulseRadius.dp.toPx(),
+            radius = 23.dp.toPx(),
             center = Offset(sunX, sunY)
         )
 

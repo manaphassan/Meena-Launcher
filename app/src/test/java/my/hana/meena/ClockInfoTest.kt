@@ -18,6 +18,31 @@ class ClockInfoTest {
     private val now = at("2026-11-12 23:30") // a thursday
 
     @Test
+    fun ticksAlignToTheNextBoundaryEvenAfterADelayedFrame() {
+        assertEquals(1_000L, ClockInfo.nextTickDelay(now, seconds = true))
+        assertEquals(60_000L, ClockInfo.nextTickDelay(now, seconds = false))
+        assertEquals(750L, ClockInfo.nextTickDelay(now + 2_250, seconds = true))
+        assertEquals(57_750L, ClockInfo.nextTickDelay(now + 2_250, seconds = false))
+        assertEquals(1L, ClockInfo.nextTickDelay(now + 59_999, seconds = false))
+    }
+
+    @Test
+    fun minuteConsumersStayStableDuringSecondsAndAdvanceAtMidnight() {
+        val lastMinute = at("2026-11-12 23:59")
+        val keys = (0 until 60).map { ClockInfo.minuteKey(lastMinute + it * 1_000L) }
+        assertEquals(1, keys.distinct().size)
+        assertEquals(keys.first() + 1, ClockInfo.minuteKey(at("2026-11-13 00:00")))
+    }
+
+    @Test
+    fun prayerClockUsesTheLocalMinuteAndResetsAtMidnight() {
+        val minute = ClockInfo.minuteKey(at("2026-11-12 23:59"))
+        assertEquals(1439, ClockInfo.localMinuteOfDay(minute, tz))
+        assertEquals(0, ClockInfo.localMinuteOfDay(minute + 1, tz))
+        assertEquals(16 * 60, ClockInfo.localMinuteOfDay(minute + 1, TimeZone.getTimeZone("UTC")))
+    }
+
+    @Test
     fun alarmSoon_saysTodayOrTomorrow() {
         assertEquals("tomorrow 3:30 am", ClockInfo.formatAlarm(at("2026-11-13 03:30"), now, false, tz))
         assertEquals("tomorrow 03:30", ClockInfo.formatAlarm(at("2026-11-13 03:30"), now, true, tz))

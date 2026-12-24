@@ -3,6 +3,12 @@
 All notable changes to Meena. Dates are when the work landed on `main`.
 Versions follow `versionName` in `app/build.gradle.kts`.
 
+## 1.1.1 (24 December 2026)
+
+- Clock seconds refresh only the visible clock. Time-based briefing, forecast, alarm and favourite updates now follow minute boundaries. The briefing refreshes its spending day at midnight.
+- The optional sun path keeps its moving position with a steady halo instead of continuously redrawing a pulse.
+- Install over 1.1.0. No new permissions or data migration.
+
 ## 1.1.0 (24 December 2026) — Meena Core
 
 - Open Apps → Tools for phone health, storage review, app usage filters, calculator, conversions and notes. Search Apps for tools and settings or enter a calculation.

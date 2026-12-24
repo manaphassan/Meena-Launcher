@@ -146,13 +146,7 @@ fun TodayHub(
 ) {
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
-    val initialDate = remember { Date() }
-    var currentTime by remember {
-        mutableStateOf(SimpleDateFormat("HH:mm", Locale.getDefault()).format(initialDate))
-    }
-    var currentDate by remember {
-        mutableStateOf(SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(initialDate).lowercase())
-    }
+    var minute by remember { androidx.compose.runtime.mutableLongStateOf(ClockInfo.minuteKey(System.currentTimeMillis())) }
 
 
     val solatState by JakimSolatRepository.state.collectAsState()
@@ -233,6 +227,25 @@ fun TodayHub(
         }
     }
 
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val isOnScreen = pageVisible && !isCalendarDetailOpen && !isBusinessCardOpen &&
+        lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+    val dateFormat = remember(settings.dateFormatPattern, isOnScreen) {
+        SimpleDateFormat(settings.dateFormatPattern, Locale.getDefault())
+    }
+    val currentDate = remember(minute, dateFormat) {
+        dateFormat.format(Date(minute * 60_000L)).lowercase()
+    }
+    // Both the clock and favourites can show the same alarm. Read it once on demand.
+    val nextAlarm by remember(context, minute, isOnScreen) {
+        lazy(LazyThreadSafetyMode.NONE) {
+            if (!isOnScreen) null else context.getSystemService(android.app.AlarmManager::class.java)
+                ?.nextAlarmClock?.let {
+                    my.hana.meena.data.system.NextAlarm(it.triggerTime, it.showIntent?.creatorPackage)
+                }
+        }
+    }
+
     val hijriDateStr = remember(currentDate, settings.showHijriDate, settings.hijriDayOffset) {
         if (settings.showHijriDate) {
             try {
@@ -250,10 +263,6 @@ fun TodayHub(
         } else null
     }
 
-    // Loops below only run while home is on screen, so a dark or covered launcher does no work.
-    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val isOnScreen = pageVisible && !isCalendarDetailOpen && !isBusinessCardOpen &&
-        lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
 
     // Connection changes have no callback here, so poll gently while the widget is on screen.
     LaunchedEffect(isBluetoothWidgetOn, isOnScreen) {
@@ -263,23 +272,14 @@ fun TodayHub(
         }
     }
 
-    LaunchedEffect(settings.is24HourFormat, settings.dateFormatPattern, settings.showClockSeconds, isOnScreen) {
+    // Only the visible clock needs seconds. Other widgets consume the same minute boundary.
+    LaunchedEffect(isOnScreen) {
         if (!isOnScreen) return@LaunchedEffect
-        val timePattern = when {
-            settings.is24HourFormat && settings.showClockSeconds -> "HH:mm:ss"
-            settings.is24HourFormat -> "HH:mm"
-            settings.showClockSeconds -> "h:mm:ss a"
-            else -> "h:mm a"
-        }
-        val timeFormat = SimpleDateFormat(timePattern, Locale.getDefault())
-        val dateFormat = SimpleDateFormat(settings.dateFormatPattern, Locale.getDefault())
         WeatherRepository.refresh(context)
         while (true) {
-            val now = Date()
-            currentTime = timeFormat.format(now).lowercase()
-            currentDate = dateFormat.format(now).lowercase()
-
-            delay(if (settings.showClockSeconds) 1000L else 10000L)
+            val now = System.currentTimeMillis()
+            minute = ClockInfo.minuteKey(now)
+            delay(ClockInfo.nextTickDelay(now, seconds = false))
         }
     }
 
@@ -343,21 +343,11 @@ fun TodayHub(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.Bottom
                         ) {
-                            val clockStyle = MaterialTheme.typography.displayMedium
-                            BasicText(
-                                text = currentTime,
-                                style = clockStyle.copy(
-                                    color = MeenaTextWhite,
-                                    lineHeight = 1.08.em,
-                                    letterSpacing = (-0.03).em
-                                ),
-                                autoSize = TextAutoSize.StepBased(
-                                    minFontSize = 16.sp,
-                                    maxFontSize = clockStyle.fontSize * 1.125f,
-                                    stepSize = 1.sp
-                                ),
-                                maxLines = 1,
-                                softWrap = false,
+                            TodayClock(
+                                minute = minute,
+                                active = isOnScreen,
+                                is24Hour = settings.is24HourFormat,
+                                seconds = settings.showClockSeconds,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
                             Column(
@@ -459,22 +449,18 @@ fun TodayHub(
                                 modifier = Modifier.padding(top = my.hana.meena.theme.MeenaSpacing.s)
                             )
                         }
-                        val nextAlarm = remember(currentTime) {
-                            (context.getSystemService(android.content.Context.ALARM_SERVICE) as? android.app.AlarmManager)
-                                ?.nextAlarmClock?.triggerTime
-                        }
-                        if (nextAlarm != null) {
+                        nextAlarm?.let { alarm ->
                             Text(
                                 text = stringResource(
                                     R.string.clock_next_alarm,
-                                    ClockInfo.formatAlarm(nextAlarm, System.currentTimeMillis(), settings.is24HourFormat)
+                                    ClockInfo.formatAlarm(alarm.triggerMillis, System.currentTimeMillis(), settings.is24HourFormat)
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MeenaTextMuted
                             )
                         }
                         // Next line: the sooner of the next event or prayer. Hidden when there is no data.
-                        val nextUp = remember(currentTime, calendarState, jakimSchedule) {
+                        val nextUp = remember(minute, calendarState, jakimSchedule) {
                             val events = (calendarState as? my.hana.meena.data.system.CalendarState.Ready)?.events ?: emptyList()
                             my.hana.meena.data.system.NextUpCalculator.compute(System.currentTimeMillis(), events, jakimSchedule.slots)
                         }
@@ -503,7 +489,6 @@ fun TodayHub(
                     val weatherData = (weatherState as? WidgetState.Ready)?.data
                         ?: (weatherState as? WidgetState.Stale)?.data
                     val calEvents = (calendarState as? CalendarState.Ready)?.events ?: emptyList()
-                    val notifs by my.hana.meena.data.system.NotificationRepository.notificationsFlow.collectAsState(initial = emptyList())
                     // Screen time (may not have access)
                     val briefScreenTime by androidx.compose.runtime.produceState<Long?>(null, isOnScreen) {
                         while (isOnScreen) {
@@ -516,7 +501,7 @@ fun TodayHub(
                     }
                     // Today's spending
                     val briefSpending by my.hana.meena.data.system.SpendingRepository.state.collectAsState()
-                    val todayTxs = remember(briefSpending) {
+                    val todayTxs = remember(briefSpending, currentDate) {
                         val txs = (briefSpending as? WidgetState.Ready)?.data ?: emptyList()
                         val todayStart = java.util.Calendar.getInstance().apply {
                             set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
@@ -532,7 +517,8 @@ fun TodayHub(
                         else todayTxs.groupBy { it.category }.mapValues { (_, v) -> v.sumOf { it.amount } }
                     }
                     val briefing = remember(
-                        currentTime, weatherData, calEvents, notifs, briefScreenTime, spentToday, fitTelemetry
+                        minute, weatherData, calEvents, notifications, briefScreenTime, spentToday, spendingByCategory, fitTelemetry,
+                        settings.stepGoal, settings.is24HourFormat, settings.currencySymbol
                     ) {
                         // Birthday events: all-day events in the next 7 days with "birthday" in title
                         val allEvents = (calendarState as? CalendarState.Ready)?.events ?: emptyList()
@@ -552,7 +538,7 @@ fun TodayHub(
                             weatherCondition = weatherData?.current?.condition,
                             rainExpected = rainExpected,
                             events = calEvents,
-                            unreadCount = notifs.size,
+                            unreadCount = notifications.size,
                             steps = fitTelemetry.stepsToday.takeIf { it > 0 },
                             stepGoal = settings.stepGoal,
                             spentToday = spentToday,
@@ -617,7 +603,7 @@ fun TodayHub(
                         // Rain in the next few hours, from the forecast.
                         val rainData =
                             (weatherState as? WidgetState.Ready)?.data ?: (weatherState as? WidgetState.Stale)?.data
-                        val rainOutlook = remember(rainData, currentTime) {
+                        val rainOutlook = remember(rainData, minute) {
                             rainData?.let {
                                 my.hana.meena.data.system.RainOutlookCalculator.compute(
                                     it.rainHours,
@@ -757,15 +743,7 @@ fun TodayHub(
                                 .map { it.activityInfo.packageName }.toSet()
                         }.getOrDefault(emptySet())
                     }
-                    val nextAlarm = remember(currentTime) {
-                        (context.getSystemService(android.content.Context.ALARM_SERVICE) as? android.app.AlarmManager)
-                            ?.nextAlarmClock?.let {
-                                my.hana.meena.data.system.NextAlarm(
-                                    it.triggerTime,
-                                    it.showIntent?.creatorPackage
-                                )
-                            }
-                    }
+                    val tileAlarm = if (liveOn) nextAlarm else null
                     val calEvents = (calendarState as? CalendarState.Ready)?.events ?: emptyList()
                     // One set of faces for one-cell tiles and a fuller one for wide tiles.
                     val liveFacesBoth = remember(
@@ -775,8 +753,8 @@ fun TodayHub(
                         settings.largeFavouriteIds,
                         notifications,
                         calEvents,
-                        nextAlarm,
-                        currentTime,
+                        tileAlarm,
+                        minute,
                         settings.liveTileNames,
                         settings.is24HourFormat,
                         playing
@@ -795,7 +773,7 @@ fun TodayHub(
                                 notifications = notifications,
                                 calendarPackages = calendarPackages,
                                 events = calEvents,
-                                alarm = nextAlarm,
+                                alarm = tileAlarm,
                                 nowMillis = System.currentTimeMillis(),
                                 showNames = settings.liveTileNames,
                                 is24Hour = settings.is24HourFormat,
@@ -1133,7 +1111,7 @@ fun TodayHub(
                         onMoveUp = moveUp,
                         onMoveDown = moveDown,
                         collapsedSummary = {
-                            val nextPrayer = remember(currentTime, jakimSchedule) {
+                            val nextPrayer = remember(minute, jakimSchedule) {
                                 my.hana.meena.data.system.NextUpCalculator.compute(System.currentTimeMillis(), emptyList(), jakimSchedule.slots)
                             }
                             Text(
@@ -1164,6 +1142,7 @@ fun TodayHub(
                         } else {
                             DynamicSolatCelestialCard(
                                 schedule = jakimSchedule,
+                                currentMinutesOfDay = remember(minute, isOnScreen) { ClockInfo.localMinuteOfDay(minute) },
                                 onZoneChanged = onUpdateSolatZone,
                                 showSunPath = solatConfig?.customSettings?.get("show_celestial_arc") == "true",
                                 showSyuruk = solatConfig?.customSettings?.get("show_syuruk_imsak") != "false"
@@ -2436,6 +2415,46 @@ fun TodayHub(
             onBack = { isBusinessCardOpen = false }
         )
     }
+}
+
+@Composable
+private fun TodayClock(minute: Long, active: Boolean, is24Hour: Boolean, seconds: Boolean, modifier: Modifier) {
+    val format = remember(is24Hour, seconds, active) {
+        val pattern = when {
+            is24Hour && seconds -> "HH:mm:ss"
+            is24Hour -> "HH:mm"
+            seconds -> "h:mm:ss a"
+            else -> "h:mm a"
+        }
+        SimpleDateFormat(pattern, Locale.getDefault())
+    }
+    val time = if (seconds) {
+        var tick by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+        LaunchedEffect(active) {
+            while (active) {
+                tick = System.currentTimeMillis()
+                delay(ClockInfo.nextTickDelay(tick, seconds = true))
+            }
+        }
+        tick
+    } else minute * 60_000L
+    val clockStyle = MaterialTheme.typography.displayMedium
+    BasicText(
+        text = format.format(Date(time)).lowercase(),
+        style = clockStyle.copy(
+            color = MeenaTextWhite,
+            lineHeight = 1.08.em,
+            letterSpacing = (-0.03).em
+        ),
+        autoSize = TextAutoSize.StepBased(
+            minFontSize = 16.sp,
+            maxFontSize = clockStyle.fontSize * 1.125f,
+            stepSize = 1.sp
+        ),
+        maxLines = 1,
+        softWrap = false,
+        modifier = modifier
+    )
 }
 
 @Composable
