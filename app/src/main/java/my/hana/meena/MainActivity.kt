@@ -105,6 +105,12 @@ import my.hana.meena.theme.MeenaTextWhite
 import my.hana.meena.theme.MeenaProfitGreen
 import my.hana.meena.theme.MeenaTextMuted
 import my.hana.meena.ui.hubs.AppsHub
+import my.hana.meena.ui.hubs.CoreTool
+import my.hana.meena.ui.hubs.AppReviewPage
+import my.hana.meena.ui.hubs.CalculatorPage
+import my.hana.meena.ui.hubs.NotesPage
+import my.hana.meena.ui.hubs.PhoneTools
+import my.hana.meena.ui.hubs.coreRates
 import my.hana.meena.ui.hubs.FinanceHub
 import my.hana.meena.ui.hubs.InboxHub
 import my.hana.meena.ui.hubs.NewsHub
@@ -717,6 +723,34 @@ fun MeenaHomeScreen(
     var isScannerOpen by remember { mutableStateOf(false) }
     var isNowPlayingOpen by remember { mutableStateOf(false) }
     var focusAppsSearch by remember { mutableStateOf(false) }
+    var tool by remember { mutableStateOf<CoreTool?>(null) }
+    var toolForward by remember { mutableStateOf(true) }
+    var returnTool by remember { mutableStateOf<CoreTool?>(null) }
+    var mathQuery by remember { mutableStateOf("") }
+    var settingsDestination by remember { mutableStateOf<String?>(null) }
+    fun closeTool() {
+        toolForward = false
+        tool = returnTool
+        returnTool = null
+        mathQuery = ""
+    }
+    fun openTool(target: CoreTool, query: String = "") {
+        when (target) {
+            CoreTool.SCAN -> isScannerOpen = true
+            CoreTool.MAP -> isNearbyMapOpen = true
+            CoreTool.WEATHER -> isWeatherDetailOpen = true
+            CoreTool.PHONE, CoreTool.STORAGE, CoreTool.REVIEW, CoreTool.NOTES, CoreTool.CALCULATOR -> {
+                toolForward = true
+                mathQuery = query
+                tool = target
+            }
+            else -> {
+                settingsInitialTab = if (target == CoreTool.BACKUP || target == CoreTool.PRIVACY) "system" else "personalize"
+                settingsDestination = target.setting
+                isSettingsOpen = true
+            }
+        }
+    }
 
     // Shake to hide private content. The accelerometer needs no permission and is only read while
     // Meena is in front. Hidden stays hidden until the next shake (or Meena restarts).
@@ -756,6 +790,9 @@ fun MeenaHomeScreen(
     // Home pressed while already on Meena: close what's open and go back to today.
     LaunchedEffect(homePresses) {
         if (homePresses > 0) {
+            returnTool = null
+            closeTool()
+            settingsDestination = null
             isNearbyMapOpen = false
             isScannerOpen = false
             isWeatherDetailOpen = false
@@ -774,7 +811,7 @@ fun MeenaHomeScreen(
             isNearbyMapOpen -> isNearbyMapOpen = false
             isHealthDetailOpen -> isHealthDetailOpen = false
             isWeatherDetailOpen -> isWeatherDetailOpen = false
-            isSettingsOpen -> isSettingsOpen = false
+            isSettingsOpen -> { isSettingsOpen = false; settingsDestination = null }
             isActionCenterOpen -> isActionCenterOpen = false
             pagerState.currentPage != 0 -> {
                 coroutineScope.launch {
@@ -1025,7 +1062,7 @@ fun MeenaHomeScreen(
                     .weight(1f)
                     .then(swipeDownToActionCenter)
             ) { page ->
-                val todayVisible = activeHubs.getOrNull(pagerState.currentPage) == "today" &&
+                val todayVisible = tool == null && activeHubs.getOrNull(pagerState.currentPage) == "today" &&
                     !isSettingsOpen && !isActionCenterOpen && !isWeatherDetailOpen && !isHealthDetailOpen &&
                     !isNearbyMapOpen && !isScannerOpen && !isNowPlayingOpen
                 val pauseTiles = !todayVisible || pagerState.isScrollInProgress || hubTodayListState.isScrollInProgress
@@ -1075,7 +1112,9 @@ fun MeenaHomeScreen(
                             onOpenMessages = onOpenMessages,
                             onOpenEmail = onOpenEmail,
                             onOpenCamera = onOpenCamera,
-                            onOpenCalculator = onOpenCalculator,
+                            onOpenCalculator = { openTool(CoreTool.CALCULATOR) },
+                            onOpenPhone = { openTool(CoreTool.PHONE) },
+                            onOpenNotes = { openTool(CoreTool.NOTES) },
                             onRequestCalendarPermission = { showCalendarDisclosure = true },
                             onRequestLocationPermission = { showLocationDisclosure = true },
                             onRequestBluetoothPermission = {
@@ -1189,6 +1228,9 @@ fun MeenaHomeScreen(
                         )
                         "apps" -> AppsHub(
                             listState = hubAppsListState,
+                            rateCodes = userSettings.rateCurrencies,
+                            currencyCode = userSettings.currencyCode,
+                            onOpenTool = ::openTool,
                             pinnedAppIds = userSettings.pinnedAppIds,
                             focusSearch = focusAppsSearch,
                             reducedMotion = userSettings.reducedMotion,
@@ -1223,12 +1265,41 @@ fun MeenaHomeScreen(
                         if (inwardDrag > 20f) {
                             focusAppsSearch = true
                             coroutineScope.launch {
-                                pagerState.animateScrollToPage(4)
+                                val apps = activeHubs.indexOf("apps")
+                                if (apps >= 0) pagerState.animateScrollToPage(apps)
                             }
                         }
                     }
                 }
         )
+
+        my.hana.meena.ui.components.MetroTurnstileContainer(
+            targetState = tool,
+            isForward = toolForward,
+            reducedMotion = userSettings.reducedMotion
+        ) { page ->
+            if (page != null) {
+                // Keep touches in the tool even over blank space between controls.
+                Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope {
+                    while (true) awaitPointerEvent()
+                } })
+            }
+            when (page) {
+                CoreTool.PHONE, CoreTool.STORAGE -> PhoneTools(page == CoreTool.STORAGE, ::closeTool) {
+                    toolForward = true
+                    returnTool = page
+                    tool = CoreTool.REVIEW
+                }
+                CoreTool.REVIEW -> AppReviewPage(::closeTool)
+                CoreTool.NOTES -> NotesPage(::closeTool)
+                CoreTool.CALCULATOR -> {
+                    val (rates, label) = coreRates(userSettings.rateCurrencies, userSettings.currencyCode)
+                    val initial = remember { mathQuery }
+                    CalculatorPage(initial, rates, label, onOpenCalculator, ::closeTool)
+                }
+                else -> Unit
+            }
+        }
 
         // Weather Detail Sub-Page
         AnimatedVisibility(
@@ -1336,6 +1407,7 @@ fun MeenaHomeScreen(
             SettingsScreen(
                 currentSettings = userSettings,
                 initialTab = settingsInitialTab,
+                initialSubPage = settingsDestination,
                 onSaveSettings = { updated ->
                     coroutineScope.launch { settingsRepository.saveSettings(updated) }
                 },
@@ -1358,7 +1430,7 @@ fun MeenaHomeScreen(
                 onResetDefaults = {
                     coroutineScope.launch { settingsRepository.resetToFactoryDefaults() }
                 },
-                onClose = { isSettingsOpen = false }
+                onClose = { isSettingsOpen = false; settingsDestination = null }
             )
         }
 

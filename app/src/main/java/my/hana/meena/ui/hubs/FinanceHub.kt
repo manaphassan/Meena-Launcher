@@ -128,7 +128,7 @@ fun FinanceHub(
         FinanceRepository.initialize(context)
         FinanceRepository.baseCurrency = settings.currencyCode
     }
-    LaunchedEffect(settings.rateCurrencies) {
+    LaunchedEffect(settings.rateCurrencies, settings.currencyCode) {
         ExchangeRateRepository.initialize(context, settings.rateCurrencies, settings.currencyCode)
     }
     LaunchedEffect(settings.marketTickers) {

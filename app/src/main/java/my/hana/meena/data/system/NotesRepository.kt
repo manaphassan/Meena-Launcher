@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -20,7 +21,7 @@ object NoteRules {
     /** Trimmed note text, or null when there is nothing to save. */
     fun clean(input: String): String? = input.trim().take(MAX_LENGTH).trim().ifEmpty { null }
 
-    /** Newest note first; the oldest drop off past [MAX_NOTES]. */
+    /** Legacy capped projection only. Never use this to persist notes. */
     fun add(notes: List<String>, note: String): List<String> = (listOf(note) + notes).take(MAX_NOTES)
 
     fun remove(notes: List<String>, index: Int): List<String> =
@@ -90,22 +91,25 @@ object NoteRules {
             }
         }
 
-    /** Flips a task line to done or vice-versa; bullet and plain lines are left alone. */
+    // Transform only line content: imported notes may have mixed line endings.
+    private val lineContent = Regex("[^\r\n]+")
+
+    internal fun mapLines(note: String, transform: (String) -> String): String =
+        lineContent.replace(note) { match ->
+            val line = match.value
+            val item = line.trimStart()
+            if (item.isEmpty()) line else line.take(line.length - item.length) + transform(item)
+        }
+
+    /** The index follows the nonblank lines rendered by NoteText. */
     fun toggleLine(note: String, lineIndex: Int): String {
         var index = 0
-        return note.lines().joinToString("\n") { line ->
-            if (line.isBlank()) line
-            else {
-                val current = index++
-                if (current != lineIndex) line
-                else {
-                    val trimmed = line.trimStart()
-                    when {
-                        trimmed.startsWith(TASK) -> DONE + trimmed.removePrefix(TASK)
-                        trimmed.startsWith(DONE) -> TASK + trimmed.removePrefix(DONE)
-                        else -> line
-                    }
-                }
+        return mapLines(note) { item ->
+            when {
+                index++ != lineIndex -> item
+                item.startsWith(TASK) -> DONE + item.removePrefix(TASK)
+                item.startsWith(DONE) -> TASK + item.removePrefix(DONE)
+                else -> item
             }
         }
     }
@@ -181,7 +185,7 @@ object NoteRules {
         runCatching { Json.decodeFromString(ListSerializer(String.serializer()), saved) }.getOrNull()
 }
 
-/** Notes stay on the phone, encrypted with the same Android Keystore key as the portfolio. */
+/** Encrypted on device. Only an explicit backup or export should request plaintext. */
 object NotesRepository {
     private const val PREFS_NAME = "meena_notes"
     private const val KEY_ENC = "notes_enc"
@@ -189,68 +193,105 @@ object NotesRepository {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val _notes = MutableStateFlow<List<String>>(emptyList())
-    val notes: StateFlow<List<String>> = _notes.asStateFlow()
 
     /** True when saved notes exist but this phone can't decrypt them; writes are refused so they aren't lost. */
     private val _unreadable = MutableStateFlow(false)
     val unreadable: StateFlow<Boolean> = _unreadable.asStateFlow()
 
-    @Volatile
-    private var loaded = false
+    private val _entries = MutableStateFlow<List<NotesTools.Note>>(emptyList())
+    internal val entries = _entries.asStateFlow()
+    private val _loaded = MutableStateFlow(false)
+    internal val loaded = _loaded.asStateFlow()
+
+    private val _recentEdit = MutableStateFlow<NotesTools.Edit?>(null)
+    internal val recentEdit = _recentEdit.asStateFlow()
 
     private fun store(context: Context) =
         SharedPrefsStore(context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
 
     fun load(context: Context) {
-        if (loaded) return
-        scope.launch {
-            when (val read =
-                SecureFields.read(store(context), KeystoreSecretsManager.fieldCipher, KEY_ENC, KEY_PLAIN)) {
-                is SecureRead.Value -> {
-                    val list = read.text?.let { NoteRules.decode(it) }
-                    if (read.text != null && list == null) {
-                        _unreadable.value = true
-                    } else {
-                        _notes.value = list.orEmpty()
-                        _unreadable.value = false
-                    }
+        if (!_loaded.value) scope.launch { ensureLoaded(context) }
+    }
+
+    @Synchronized
+    private fun ensureLoaded(context: Context): Boolean {
+        if (!_loaded.value) {
+            val list = try {
+                when (val read = SecureFields.read(store(context), KeystoreSecretsManager.fieldCipher, KEY_ENC, KEY_PLAIN)) {
+                    SecureRead.Unreadable -> null
+                    is SecureRead.Value -> if (read.text == null) emptyList() else NotesTools.decode(read.text)
                 }
-
-                SecureRead.Unreadable -> _unreadable.value = true
+            } catch (_: Exception) {
+                null
             }
-            loaded = true
+            _unreadable.value = list == null
+            if (list != null) _entries.value = list
+            _loaded.value = true
         }
+        return !_unreadable.value
     }
 
-    /** Returns false when the note was empty or can't be saved. */
     fun add(context: Context, input: String): Boolean {
-        val note = NoteRules.clean(input) ?: return false
-        if (_unreadable.value) return false
-        save(context, NoteRules.add(_notes.value, note))
-        return true
+        val note = NotesTools.Draft(null, input.trim()).noteOrNull() ?: return false
+        return insert(context, note)
     }
 
-    fun remove(context: Context, index: Int) {
-        if (_unreadable.value) return
-        save(context, NoteRules.remove(_notes.value, index))
+    @Synchronized
+    internal fun insert(context: Context, note: NotesTools.Note): Boolean {
+        if (!_loaded.value || _entries.value.size >= NotesTools.MAX_COUNT) return false
+        return save(context, listOf(note) + _entries.value)
     }
 
-    /** Returns false when the edit was empty or can't be saved. */
-    fun update(context: Context, index: Int, input: String): Boolean {
-        if (_unreadable.value) return false
-        val updated = NoteRules.replace(_notes.value, index, input) ?: return false
-        save(context, updated)
-        return true
+    internal fun update(context: Context, original: NotesTools.Note, input: String): NotesTools.Note? {
+        val changed = NotesTools.Draft(original, input).noteOrNull() ?: return null
+        if (!replace(context, original, changed)) return null
+        return if (changed == original) original else changed
     }
 
-    private fun save(context: Context, updated: List<String>) {
-        _notes.value = updated
-        scope.launch {
-            SecureFields.write(
-                store(context), KeystoreSecretsManager.fieldCipher, KEY_ENC, KEY_PLAIN,
-                if (updated.isEmpty()) null else NoteRules.encode(updated)
-            )
+    /** Match the exact displayed snapshot, so a stale edit cannot overwrite a newer one or a duplicate. */
+    @Synchronized
+    internal fun replace(context: Context, original: NotesTools.Note, changed: NotesTools.Note): Boolean {
+        val edit = NotesTools.Edit(original, changed)
+        val updated = edit.applyTo(_entries.value) ?: return false
+        return save(context, updated, edit)
+    }
+
+    @Synchronized
+    internal fun undo(context: Context, edit: NotesTools.Edit): Boolean {
+        if (_recentEdit.value !== edit) return false
+        return save(context, edit.undoIn(_entries.value) ?: return false)
+    }
+
+    /** Contains active and archived notes. Null means unreadable, never an empty backup. */
+    internal suspend fun exportForBackup(context: Context): String? = withContext(Dispatchers.IO) {
+        if (ensureLoaded(context)) NotesTools.encode(_entries.value) else null
+    }
+
+    /** Validate before applying. Returns added count (including zero), or null on refusal/failure. */
+    internal suspend fun importForBackup(context: Context, raw: String): Int? = withContext(Dispatchers.IO) {
+        val incoming = NotesTools.decode(raw) ?: return@withContext null
+        synchronized(this@NotesRepository) {
+            if (!ensureLoaded(context)) return@synchronized null
+            val local = _entries.value
+            val merged = NotesTools.merge(local, incoming) ?: return@synchronized null
+            if (save(context, merged)) merged.size - local.size else null
         }
+    }
+
+    // Call only under the repository lock. Publish after commit, never from competing queued writes.
+    private fun save(context: Context, updated: List<NotesTools.Note>, edit: NotesTools.Edit? = null): Boolean {
+        if (!_loaded.value || _unreadable.value) return false
+        if (updated == _entries.value) return true
+        val saved = try {
+            SecureFields.write(store(context), KeystoreSecretsManager.fieldCipher, KEY_ENC, KEY_PLAIN,
+                NotesTools.encode(updated))
+        } catch (_: Exception) {
+            false
+        }
+        if (saved) {
+            _entries.value = updated
+            _recentEdit.value = edit
+        }
+        return saved
     }
 }

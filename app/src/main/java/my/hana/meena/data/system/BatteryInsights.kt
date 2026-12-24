@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import kotlin.math.roundToInt
 
 /** How fast the phone is charging, as Android Settings words it. */
 enum class ChargeSpeed { SLOW, NORMAL, FAST }
@@ -14,8 +15,14 @@ enum class ChargeSpeed { SLOW, NORMAL, FAST }
 /** What the phone section should say about plugging in or out. */
 enum class ChargeAdvice { PLUG_IN_NOW, PLUG_IN_SOON, NOT_YET, UNPLUG_NOW, FULL }
 
-/** One battery reading: when, the level, and whether it was charging. */
-data class BatterySample(val atMillis: Long, val level: Int, val charging: Boolean)
+data class BatterySample(
+    val atMillis: Long,
+    val level: Int,
+    val charging: Boolean,
+    val temperatureTenths: Int? = null
+)
+
+internal data class BatteryTrend(val temperatureStart: BatterySample?, val chargeStart: BatterySample?)
 
 /** Battery rules, kept free of Android so they can be unit-tested. */
 object BatteryRules {
@@ -66,9 +73,11 @@ object BatteryRules {
      * change to go on, so a fresh reading never shows a wild guess.
      */
     fun minutesTo(samples: List<BatterySample>, nowMillis: Long, charging: Boolean, target: Int): Int? {
-        val session = samples.sortedBy { it.atMillis }
-            .takeLastWhile { it.charging == charging }
-            .filter { nowMillis - it.atMillis <= WINDOW_MS }
+        val readings = samples.sortedBy { it.atMillis }.takeLastWhile { it.charging == charging }
+        // A temperature-only broadcast is not a new level change for the rate calculation.
+        val session = readings.filterIndexed { index, sample ->
+            (index == 0 || sample.level != readings[index - 1].level) && nowMillis - sample.atMillis in 0..WINDOW_MS
+        }
         if (session.size < 2) return null
         val first = session.first()
         val last = session.last()
@@ -82,15 +91,44 @@ object BatteryRules {
         return ((left * msPerPercent - sinceLast).coerceAtLeast(0.0) / 60_000.0).toInt()
     }
 
+    private const val MAX_SAMPLES = 200
+
+    internal fun append(samples: List<BatterySample>, next: BatterySample): List<BatterySample> {
+        val recent = samples.filter { it.atMillis in (next.atMillis - 2 * WINDOW_MS)..next.atMillis }
+        val last = recent.lastOrNull()
+        if (last != null && last.copy(atMillis = next.atMillis) == next) return recent.takeLast(MAX_SAMPLES)
+        return recent.takeLast(MAX_SAMPLES - 1) + next
+    }
+
+    /** Compare a fresh snapshot with earlier observations, never across a known charging break. */
+    internal fun trend(samples: List<BatterySample>, nowMillis: Long): BatteryTrend {
+        val recent = samples.filter { it.atMillis in (nowMillis - WINDOW_MS)..nowMillis }
+        val current = recent.lastOrNull() ?: return BatteryTrend(null, null)
+        val cutoff = current.atMillis - 60_000L
+        val temperature = if (current.temperatureTenths == null) null else recent.firstOrNull {
+            it.atMillis <= cutoff && it.temperatureTenths != null
+        }
+        val charge = recent.takeLastWhile { it.charging }.firstOrNull { it.atMillis <= cutoff }
+        return BatteryTrend(temperature, charge)
+    }
+
     fun encode(samples: List<BatterySample>): String =
-        samples.joinToString(";") { "${it.atMillis},${it.level},${if (it.charging) 1 else 0}" }
+        samples.joinToString(";") {
+            "${it.atMillis},${it.level},${if (it.charging) 1 else 0}" + (it.temperatureTenths?.let { t -> ",$t" } ?: "")
+        }
 
     fun decode(raw: String?): List<BatterySample> =
         raw.orEmpty().split(";").mapNotNull { part ->
             val bits = part.split(",")
             val at = bits.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
             val level = bits.getOrNull(1)?.toIntOrNull()?.takeIf { it in 0..100 } ?: return@mapNotNull null
-            BatterySample(at, level, bits.getOrNull(2) == "1")
+            val charging = when (bits.getOrNull(2)) {
+                "1" -> true
+                "0" -> false
+                else -> return@mapNotNull null
+            }
+            val temperature = bits.getOrNull(3)?.toIntOrNull()?.takeUnless { it == Int.MIN_VALUE }
+            BatterySample(at, level, charging, temperature)
         }
 }
 
@@ -101,7 +139,7 @@ object BatteryRules {
 object BatteryHistory {
     private const val PREFS = "meena_battery_history"
     private const val KEY = "samples"
-    private const val MAX_SAMPLES = 200
+
 
     @Volatile
     private var listening = false
@@ -123,21 +161,25 @@ object BatteryHistory {
     fun samples(context: Context): List<BatterySample> =
         BatteryRules.decode(prefs(context).getString(KEY, null))
 
+    internal fun trend(context: Context, device: RealDeviceTelemetry, now: Long): BatteryTrend? {
+        val current = BatterySample(now, device.batteryPercent ?: return null, device.isCharging,
+            device.batteryTemperatureC?.let { (it * 10).roundToInt() })
+        return BatteryRules.trend(samples(context) + current, now)
+    }
+
     private fun record(context: Context, intent: Intent) {
+        if (!intent.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true)) return
         val level = DeviceTelemetryHelper.batteryPercent(
             intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1),
             intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
         ) ?: return
         val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
         val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
-        val now = System.currentTimeMillis()
+        val temperature = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
+            .takeUnless { it == Int.MIN_VALUE }
         val current = samples(context)
-        val last = current.lastOrNull()
-        // The broadcast also fires for temperature and voltage; only a new level or plug state is kept.
-        if (last != null && last.level == level && last.charging == charging) return
-        val kept = (current + BatterySample(now, level, charging))
-            .filter { now - it.atMillis <= BatteryRules.WINDOW_MS * 2 }
-            .takeLast(MAX_SAMPLES)
+        val kept = BatteryRules.append(current, BatterySample(System.currentTimeMillis(), level, charging, temperature))
+        if (kept == current) return
         prefs(context).edit { putString(KEY, BatteryRules.encode(kept)) }
     }
 

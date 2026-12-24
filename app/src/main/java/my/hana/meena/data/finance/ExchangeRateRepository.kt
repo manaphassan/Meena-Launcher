@@ -21,6 +21,12 @@ import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
+internal fun currencyDecimals(code: String): Int = try {
+    java.util.Currency.getInstance(code.uppercase(Locale.ROOT)).defaultFractionDigits.takeIf { it >= 0 } ?: 2
+} catch (_: IllegalArgumentException) {
+    2
+}
+
 data class ExchangeRateItem(
     val currency: String,
     val rateToBase: Double,      // e.g. 1 USD = 4.08 MYR
@@ -68,12 +74,13 @@ object ExchangeRateRepository : WidgetSpec<ExchangeRatesData> {
 
     @Volatile
     private var codes: List<String> = Markets.DEFAULT_RATES
-    private var baseCurrency: String = "MYR"
+    @Volatile private var baseCurrency: String = "MYR"
 
     /** Shows the saved copy for [currencies], then refreshes if it is old or the list changed. */
     fun initialize(context: Context, currencies: List<String>, baseCurrency: String = "MYR") {
         val appContext = context.applicationContext
-        val changed = currencies != codes
+        val changed = currencies != codes || baseCurrency != this.baseCurrency
+        if (changed) _state.value = WidgetState.Loading
         codes = currencies
         this.baseCurrency = baseCurrency
         if (currencies.isEmpty()) {
@@ -81,7 +88,7 @@ object ExchangeRateRepository : WidgetSpec<ExchangeRatesData> {
             return
         }
         if (_state.value !is WidgetState.Ready || changed) loadCachedData(appContext)
-        refresh(appContext, force = changed)
+        refresh(appContext, force = changed, baseCurrency = baseCurrency)
     }
 
     override fun fetchInitialState(): WidgetState<ExchangeRatesData> = _state.value
@@ -99,6 +106,7 @@ object ExchangeRateRepository : WidgetSpec<ExchangeRatesData> {
 
     private suspend fun refreshInternal(context: Context?, force: Boolean) = mutex.withLock {
         val wanted = codes
+        val base = baseCurrency
         if (wanted.isEmpty()) return@withLock
         val current = _state.value
         val now = System.currentTimeMillis()
@@ -115,14 +123,16 @@ object ExchangeRateRepository : WidgetSpec<ExchangeRatesData> {
                 timeInMillis = now
                 add(Calendar.DAY_OF_YEAR, -DAYS_BACK)
             }
-            val url = Markets.url(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(from.time), wanted, baseCurrency = baseCurrency)
+            val url = Markets.url(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(from.time), wanted, baseCurrency = base)
             httpClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                if (wanted != codes || base != baseCurrency) return@withLock
                 if (!response.isSuccessful) {
                     handleFailure("couldn't load exchange rates (${response.code}). tap to try again.")
                     return@withLock
                 }
                 val body = response.body.string()
-                val data = toData(body, wanted)
+                val data = toData(body, wanted, base)
+                if (wanted != codes || base != baseCurrency) return@withLock
                 if (data == null) {
                     handleFailure("no exchange rates came back. tap to try again.")
                     return@withLock
@@ -131,17 +141,18 @@ object ExchangeRateRepository : WidgetSpec<ExchangeRatesData> {
                 context?.let { saveCachedData(it, body, now) }
             }
         } catch (e: Exception) {
+            if (wanted != codes || base != baseCurrency) return@withLock
             Log.w(TAG, "Failed to fetch exchange rates", e)
             handleFailure("no connection. tap to try again.")
         }
     }
 
-    private fun toData(body: String, wanted: List<String>): ExchangeRatesData? {
-        val series = Markets.parse(body)
+    private fun toData(body: String, wanted: List<String>, base: String): ExchangeRatesData? {
+        val series = Markets.parse(body, expectedBase = base)
         val items = Markets.rateItems(series, wanted)
         if (items.isEmpty()) return null
         val date = series.values.mapNotNull { it.lastOrNull()?.date }.maxOrNull().orEmpty()
-        return ExchangeRatesData(baseCurrency = this.baseCurrency, dateString = date, rates = items)
+        return ExchangeRatesData(baseCurrency = base, dateString = date, rates = items)
     }
 
     private fun handleFailure(message: String) {
@@ -154,7 +165,7 @@ object ExchangeRateRepository : WidgetSpec<ExchangeRatesData> {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val cached = prefs.getString(KEY_CACHED_JSON, null) ?: return
         val timestamp = prefs.getLong(KEY_CACHED_TIME, 0L)
-        val data = toData(cached, codes) ?: return
+        val data = toData(cached, codes, baseCurrency) ?: return
         _state.value = WidgetState.Stale(data, timestamp)
     }
 

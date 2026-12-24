@@ -96,14 +96,27 @@ fun AppsHub(
     is24Hour: Boolean = true,
     sortMode: String = my.hana.meena.data.model.AppsSort.AZ,
     onSortModeChange: (String) -> Unit = {},
+    rateCodes: List<String>,
+    currencyCode: String,
+    onOpenTool: (CoreTool, String) -> Unit,
     onSearchFocused: () -> Unit = {},
     onTogglePinApp: (String) -> Unit = {},
     onLaunchApp: (String) -> Unit
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    var searchQuery by remember { mutableStateOf("") }
+    var enteredQuery by remember { mutableStateOf("") }
+    val veiled by my.hana.meena.data.system.PrivacyVeil.hidden.collectAsState()
+    val hideCalculation = veiled && (isCurrencyQuery(enteredQuery) ||
+        (enteredQuery.any { !it.isDigit() } && quickMath(enteredQuery, null) != null))
+    val searchQuery = if (hideCalculation) "" else enteredQuery
     val focusRequester = remember { FocusRequester() }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    var toolsOpen by remember { mutableStateOf(false) }
+    fun openTool(tool: CoreTool, query: String = "") {
+        focus.clearFocus()
+        onOpenTool(tool, query)
+    }
 
     LaunchedEffect(focusSearch) {
         if (focusSearch) {
@@ -151,8 +164,8 @@ fun AppsHub(
     LaunchedEffect(mode) { filterLetter = null }
 
     // In grid/filter mode, narrow by tapped letter; in other modes, show all.
-    val filteredApps = remember(displayApps, filterLetter, mode) {
-        if (mode == my.hana.meena.data.model.AppsSort.GRID && filterLetter != null) {
+    val filteredApps = remember(displayApps, filterLetter, mode, searchQuery) {
+        if (searchQuery.isBlank() && mode == my.hana.meena.data.model.AppsSort.GRID && filterLetter != null) {
             displayApps.filter { it.firstLetter == filterLetter }
         } else displayApps
     }
@@ -211,7 +224,15 @@ fun AppsHub(
     val alphabet = remember { listOf('#') + ('A'..'Z').toList() }
     var activeScrubLetter by remember { mutableStateOf<Char?>(null) }
 
-    val showAlphaFilter = mode == my.hana.meena.data.model.AppsSort.GRID
+    val showAlphaFilter = mode == my.hana.meena.data.model.AppsSort.GRID && searchQuery.isBlank()
+    val toolMatches = remember(searchQuery) { matchTools(searchQuery) }
+    val currencyQuery = remember(searchQuery) { isCurrencyQuery(searchQuery) }
+    val calculation = remember(searchQuery) {
+        if (searchQuery.any(Char::isDigit) && searchQuery.any { !it.isDigit() && it != '.' && !it.isWhitespace() }) {
+            quickMath(searchQuery, null)
+        } else null
+    }
+    val hasTools = toolMatches.isNotEmpty() || currencyQuery || calculation != null
     var jumpGroupKey by remember(mode, sections, isLoadingApps) { mutableStateOf<String?>(null) }
     val (letterIndexMap, groupIndexMap) = remember(sections, showAlphaFilter) {
         val letters = mutableMapOf<Char, Int>()
@@ -246,51 +267,64 @@ fun AppsHub(
             item {
                 // No box: an accent underline on the page, like the picker search.
                 val underline = MaterialTheme.colorScheme.primary
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(focusRequester)
-                        .drawWithContent {
-                            drawContent()
-                            val y = size.height - 1.dp.toPx()
-                            drawLine(underline, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), strokeWidth = 2.dp.toPx())
-                        },
-                    placeholder = { Text(stringResource(R.string.apps_search_hint), color = MeenaTextMuted, fontSize = 14.sp) },
+                Column {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { enteredQuery = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester)
+                            .drawWithContent {
+                                drawContent()
+                                val y = size.height - 1.dp.toPx()
+                                drawLine(underline, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), strokeWidth = 2.dp.toPx())
+                            },
+                        placeholder = { Text(stringResource(R.string.core_search_hint), color = MeenaTextMuted, fontSize = 14.sp) },
 
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MeenaBlack,
-                        unfocusedContainerColor = MeenaBlack,
-                        focusedTextColor = MeenaTextWhite,
-                        unfocusedTextColor = MeenaTextWhite,
-                        cursorColor = underline,
-                        focusedBorderColor = MeenaTextWhite.copy(alpha=0f),
-                        unfocusedBorderColor = MeenaTextWhite.copy(alpha=0f)
-                    ),
-                    shape = RoundedCornerShape(0.dp),
-                    singleLine = true
-                )
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MeenaBlack,
+                            unfocusedContainerColor = MeenaBlack,
+                            focusedTextColor = MeenaTextWhite,
+                            unfocusedTextColor = MeenaTextWhite,
+                            cursorColor = underline,
+                            focusedBorderColor = MeenaTextWhite.copy(alpha=0f),
+                            unfocusedBorderColor = MeenaTextWhite.copy(alpha=0f)
+                        ),
+                        shape = RoundedCornerShape(0.dp),
+                        singleLine = true
+                    )
+                    if (hasTools) SearchTools(
+                        searchQuery, toolMatches, calculation, currencyQuery, rateCodes, currencyCode, ::openTool
+                    )
+                }
             }
 
             item(key = "sort") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .metroClickable { isSortPickerOpen = true },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .metroClickable { isSortPickerOpen = true },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.apps_sort_label),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MeenaTextMuted,
+                            modifier = Modifier.padding(end = my.hana.meena.theme.MeenaSpacing.m)
+                        )
+                        Text(
+                            text = sortTitles[mode].orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = primaryColor
+                        )
+                    }
                     Text(
-                        text = stringResource(R.string.apps_sort_label),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MeenaTextMuted,
-                        modifier = Modifier.padding(end = my.hana.meena.theme.MeenaSpacing.m)
-                    )
-                    Text(
-                        text = sortTitles[mode].orEmpty(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = primaryColor
+                        stringResource(R.string.core_tools), color = primaryColor,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.metroClickable { focus.clearFocus(); toolsOpen = true }
+                            .heightIn(min = 48.dp).padding(12.dp)
                     )
                 }
             }
@@ -349,7 +383,7 @@ fun AppsHub(
                     }
                 }
             } else if (sections.isEmpty()) {
-                item {
+                if (!hasTools) item {
                     Text(
                         text = if (searchQuery.isNotBlank()) stringResource(R.string.apps_no_match, searchQuery) else stringResource(R.string.apps_none),
                         style = MaterialTheme.typography.bodyLarge,
@@ -573,6 +607,16 @@ fun AppsHub(
                     color = my.hana.meena.theme.MeenaOnAccent
                 )
             }
+        }
+
+        if (toolsOpen) {
+            my.hana.meena.ui.components.MetroListPicker(
+                title = stringResource(R.string.core_tools),
+                items = CoreTool.entries.map { my.hana.meena.ui.components.MetroPickerItem(it.name, stringResource(it.label)) },
+                selectedKey = "",
+                onSelect = { openTool(CoreTool.valueOf(it)) },
+                onDismiss = { toolsOpen = false }
+            )
         }
 
         jumpGroupKey?.let { currentKey ->

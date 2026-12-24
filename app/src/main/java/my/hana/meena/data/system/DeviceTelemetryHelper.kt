@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
+import android.os.PowerManager
 import android.os.StatFs
 import android.provider.Settings
 import kotlin.math.roundToInt
@@ -32,8 +33,21 @@ data class RealDeviceTelemetry(
     /** Minutes until empty while on battery, from Android or else Meena's estimate. */
     val minutesToEmpty: Int? = null,
     /** True when the time came from Meena's own estimate rather than Android. */
-    val isEstimate: Boolean = false
+    val isEstimate: Boolean = false,
+    val batteryTemperatureC: Double? = null,
+    val thermalStatus: Int? = null,
+    val storage: PhoneStorage? = null,
+    val batteryStatus: Int? = null
 )
+
+@ConsistentCopyVisibility
+data class PhoneStorage internal constructor(
+    val totalBytes: Long,
+    val availableBytes: Long,
+    val usedPercent: Int
+) {
+    val usedBytes: Long get() = totalBytes - availableBytes
+}
 
 object DeviceTelemetryHelper {
 
@@ -46,6 +60,13 @@ object DeviceTelemetryHelper {
     /** Share of [total] in use, or null when the numbers don't make sense. */
     internal fun usedPercent(total: Long, free: Long): Int? =
         if (total > 0 && free in 0..total) (((total - free).toDouble() / total) * 100).roundToInt() else null
+
+    internal fun storage(total: Long, available: Long): PhoneStorage? =
+        usedPercent(total, available)?.let { PhoneStorage(total, available, it) }
+
+    // Android HealthInfo reports tenths of a degree; zero and negative values are possible.
+    internal fun temperatureC(tenths: Int): Double? =
+        tenths.takeUnless { it == Int.MIN_VALUE }?.div(10.0)
 
     /** Bytes to gigabytes, one decimal place. */
     internal fun toGb(bytes: Long): Double = ((bytes / BYTES_PER_GB) * 10.0).roundToInt() / 10.0
@@ -65,26 +86,32 @@ object DeviceTelemetryHelper {
             if (memoryUsed != null) freeMemoryGb = toGb(mi.availMem)
         }
 
-        var freeStorageGb: Double? = null
-        var storageUsed: Int? = null
-        runCatching {
+        val disk = runCatching {
             val stat = StatFs(Environment.getDataDirectory().path)
-            storageUsed = usedPercent(stat.totalBytes, stat.availableBytes)
-            if (storageUsed != null) freeStorageGb = toGb(stat.availableBytes)
-        }
+            storage(stat.totalBytes, stat.availableBytes)
+        }.getOrNull()
+
+        val thermal = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching { context.getSystemService(PowerManager::class.java)?.currentThermalStatus }.getOrNull()
+        } else null
 
         var battery: Int? = null
+        var temperature: Double? = null
+        var batteryStatus: Int? = null
         var isCharging = false
         var isFull = false
         var speed: ChargeSpeed? = null
         runCatching {
             val status =
                 context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return@runCatching
+            if (!status.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true)) return@runCatching
             battery = batteryPercent(
                 status.getIntExtra(BatteryManager.EXTRA_LEVEL, -1),
                 status.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
             )
-            val state = status.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+            temperature = temperatureC(status.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE))
+            val state = status.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
+            batteryStatus = state
             isCharging = state == BatteryManager.BATTERY_STATUS_CHARGING || state == BatteryManager.BATTERY_STATUS_FULL
             isFull = state == BatteryManager.BATTERY_STATUS_FULL
             // Hidden extras (BatteryManager.EXTRA_MAX_CHARGING_CURRENT / _VOLTAGE), read by their string
@@ -119,11 +146,15 @@ object DeviceTelemetryHelper {
 
         return RealDeviceTelemetry(
             batteryPercent = battery,
+            batteryStatus = batteryStatus,
             isCharging = isCharging,
             freeMemoryGb = freeMemoryGb,
             memoryUsedPercent = memoryUsed,
-            freeStorageGb = freeStorageGb,
-            storageUsedPercent = storageUsed,
+            freeStorageGb = disk?.let { toGb(it.availableBytes) },
+            storageUsedPercent = disk?.usedPercent,
+            storage = disk,
+            batteryTemperatureC = temperature,
+            thermalStatus = thermal,
             screenBrightnessPercent = brightness,
             isFull = isFull,
             chargeSpeed = speed,

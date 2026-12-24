@@ -10,7 +10,7 @@
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.4.21-purple.svg?style=flat-square&logo=kotlin" alt="Kotlin 2.4.21"></a>
   <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/Jetpack_Compose-2026.09-green.svg?style=flat-square&logo=jetpackcompose" alt="Jetpack Compose 2026.09"></a>
   <a href="https://developer.android.com"><img src="https://img.shields.io/badge/Android-7.0%20to%2016-blue.svg?style=flat-square&logo=android" alt="Android 7.0 to 16"></a>
-  <img src="https://img.shields.io/badge/version-1.0.1-black.svg?style=flat-square" alt="Version 1.0.1">
+  <img src="https://img.shields.io/badge/version-1.1.0-black.svg?style=flat-square" alt="Version 1.1.0">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-black.svg?style=flat-square" alt="Apache 2.0"></a>
 </p>
 
@@ -43,6 +43,16 @@ meena is a free android launcher that turns your phone into a daily companion. n
 | **news** | rss feeds you pick, with pictures and a reader view |
 | **money** | markets chart, exchange rates, portfolio from google sheets, spending tracker with donut chart and trend line |
 | **apps** | search, letter index, sort by name or category, notification badges, icon packs |
+
+### meena core
+
+Open **apps → tools** or type into Apps search. Try `battery`, `storage`, `unused`, `notes`, `theme`, `125 + 48`, `15% off 200`, `120 split 4`, `10 km to miles` or `10 usd to myr`. Currency results depend on the rates selected in Money and show the source date. Only the configured currency list, not the calculation or the search text, is used for rate requests. Calculation history lasts until the calculator closes.
+
+Calculator, available from Today or Apps, keeps full calculation precision for follow-up operations. Displayed and copied results use up to eight decimal places for arithmetic, four for units and the currency’s usual decimal places for money. Tiny nonzero results retain significant digits. Enter an amount then tap **tax**, **discount** or **split** and supply the rate or people count. **Choose units** offers compatible pairs, including ringgit/sen, square feet, square metres, acres, hectares and litres. Save a pair to reuse it without saving the amount.
+
+Phone health compares local battery readings from the last three hours when available. It does not estimate battery wear. **Storage → review large files** compares only the files you select using Android’s picker. Meena reads their names and reported sizes, not their contents. Nothing is deleted. App review separates 30-day and 90-day records from missing history; system apps are excluded from inactivity suggestions. Without usage access, review uses launches recorded by Meena only.
+
+Notes supports search, pinned checklists and archiving. Removing a note on Today now archives it. Restore it from **archived notes** or undo the most recent edit in the current session. Use **notes → export notes** for a separate JSON backup, including the archive. The file is not encrypted. Keep it private. Import merges rather than replacing existing notes. Existing encrypted notes are read without rewriting on load; after an edit the new format is not readable by 1.0.1. Export before switching builds.
 
 ### highlights
 
@@ -83,9 +93,9 @@ authentic windows phone motion: turnstile page transitions, panoramic parallax h
 
 ## install
 
-download `Meena-1.0.1.apk` from [releases](https://github.com/manaphassan/Meena-Launcher/releases/latest) and open it on your phone (android 7.0+, arm). pick meena as your home app when asked.
+download `Meena-1.1.0.apk` from [releases](https://github.com/manaphassan/Meena-Launcher/releases/latest) and open it on your phone (android 7.0+, arm). pick meena as your home app when asked.
 
-**Upgrading from the public 0.2.5 release?** The signing certificate changed after that release. Android will not install 1.0.1 over it. Uninstalling clears local data. Keep the old app installed until you have verified a backup of anything you need. Older backups may not include all data. Keep exported JSON private; it is not encrypted.
+**Upgrading from the public 0.2.5 release?** The signing certificate changed after that release. Android will not install 1.1.0 over it. Uninstalling clears local data. Keep the old app installed until you have verified a backup of anything you need. Older backups may not include all data. Keep exported JSON private; it is not encrypted.
 
 not on google play yet — coming january 2027.
 

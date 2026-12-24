@@ -211,7 +211,7 @@ fun NoteActionsDialog(
                         color = MeenaTextWhite,
                         onClick = onRemind
                     )
-                    NoteAction(stringResource(R.string.action_remove), null, MaterialTheme.colorScheme.error, onRemove)
+                    NoteAction(stringResource(R.string.notes_tools_archive), null, MeenaTextWhite, onRemove)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     Text(
@@ -248,10 +248,11 @@ private fun NoteAction(text: String, hint: String?, color: Color, onClick: () ->
 
 /**
  * Edits one note. Several lines are fine; list lines keep their "- " start so the list stays a list.
- * [onSave] returns false when the text can't be saved (empty), and the editor stays open.
+ * A failed save keeps the draft open, including when the original changed.
  */
 @Composable
-fun NoteEditDialog(initial: String, onSave: (String) -> Boolean, onDismiss: () -> Unit) {
+fun NoteEditDialog(initial: String, conflict: Boolean, onSave: (String) -> Boolean, onDismiss: () -> Unit) {
+    var failed by remember { mutableStateOf(false) }
     var value by remember { mutableStateOf(TextFieldValue(initial, TextRange(initial.length))) }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
@@ -272,7 +273,7 @@ fun NoteEditDialog(initial: String, onSave: (String) -> Boolean, onDismiss: () -
                 )
                 BasicTextField(
                     value = value,
-                    onValueChange = { value = it.copy(text = it.text.take(NoteRules.MAX_LENGTH)) },
+                    onValueChange = { value = it; failed = false },
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = MeenaTextWhite),
                     cursorBrush = SolidColor(accent),
                     modifier = Modifier
@@ -285,8 +286,14 @@ fun NoteEditDialog(initial: String, onSave: (String) -> Boolean, onDismiss: () -
                         }
                         .padding(vertical = MeenaSpacing.m)
                 )
+                if (failed) Text(stringResource(R.string.error_generic), color = MeenaTextMuted)
+                val tooLong = value.text.length > NoteRules.MAX_LENGTH
                 Text(
-                    text = stringResource(R.string.notes_edit_hint),
+                    text = when {
+                        tooLong -> stringResource(R.string.notes_tools_length, NoteRules.MAX_LENGTH)
+                        conflict -> stringResource(R.string.notes_tools_conflict)
+                        else -> stringResource(R.string.notes_edit_hint)
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MeenaTextMuted
                 )
@@ -296,17 +303,19 @@ fun NoteEditDialog(initial: String, onSave: (String) -> Boolean, onDismiss: () -
                         .padding(top = MeenaSpacing.m),
                     horizontalArrangement = Arrangement.spacedBy(MeenaSpacing.m)
                 ) {
-                    val canSave = value.text.isNotBlank()
+                    val canSave = !tooLong && value.text.isNotBlank()
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 48.dp)
                             .background(if (canSave) my.hana.meena.theme.MeenaAccentFill else my.hana.meena.theme.MeenaTextDisabled)
-                            .metroClickable(enabled = canSave) { if (onSave(value.text)) onDismiss() },
+                            .metroClickable(enabled = canSave) {
+                                if (onSave(value.text)) onDismiss() else failed = true
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = stringResource(R.string.action_save),
+                            text = stringResource(if (conflict) R.string.notes_tools_save_copy else R.string.action_save),
                             style = MaterialTheme.typography.bodyLarge,
                             color = if (canSave) my.hana.meena.theme.MeenaOnAccent else MeenaTextWhite
                         )

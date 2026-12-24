@@ -3,6 +3,13 @@
 All notable changes to Meena. Dates are when the work landed on `main`.
 Versions follow `versionName` in `app/build.gradle.kts`.
 
+## 1.1.0 (24 December 2026) — Meena Core
+
+- Open Apps → Tools for phone health, storage review, app usage filters, calculator, conversions and notes. Search Apps for tools and settings or enter a calculation.
+- Review only files you choose, by name and size. Android still handles storage management and app removal.
+- Search, pin, archive, restore and undo note edits. Existing encrypted notes are read without rewriting on launch. Editing or importing saves the new format, which 1.0.1 cannot read. Export notes separately from settings and keep plaintext JSON private.
+- Fixed stale edits, decimal cancellation and follow-up calculations. No additional app permissions or dependencies.
+
 ## 1.0.1 (24 December 2026)
 
 - Nearby on Today keeps the map and distance rings without continuously animating them. Open the detailed map for the radar pulse. Hidden maps stop pulsing, and discarded map views release their resources.

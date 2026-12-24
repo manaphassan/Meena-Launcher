@@ -1,5 +1,7 @@
-meena 1.0.1
-- the nearby preview stays still on today. open the full map for animated rings.
-- radar animation stops when the map is hidden.
-- phone readings and screen time refresh less often, even when the clock shows seconds.
-- no new permissions. install over 1.0.0 without uninstalling.
+meena 1.1.0 — meena core
+- open tools in apps, or search for settings and calculations
+- check battery trends and review selected files by size
+- calculate discounts, split bills and save unit pairs
+- search, pin, archive and restore notes
+- review recorded app use without automatic removal
+- export notes separately before switching builds. keep exported files private.

@@ -1,7 +1,7 @@
 # Privacy Policy for Meena
 
 **Effective Date:** 14 November 2026  
-**Last Updated:** 19 November 2026 (live tiles can show two names, an email's subject and the music playing; coins you hold are priced from an exchange rate service)  
+**Last Updated:** 24 December 2026 (Meena Core tools, app review and notes export)
 **Application:** Meena  
 **Developer:** HaNa Innovation  
 **Contact:** harussani@outlook.my  
@@ -70,7 +70,8 @@ Meena only asks for what it needs. here's each one, what it does, and what happe
 
 ### 2.6 apps you open
 - **what for:** the frequent apps widget shows the apps you open most from meena.
-- **how it works:** meena counts its own launches on your phone only. it doesn't read android's usage history. wipe the counts any time with **clear app history**.
+- **how it works:** meena counts its own launches on your phone only. wipe those counts any time with **clear app history**.
+- **app review:** if usage access is already enabled, app review checks up to one year of Android usage history to show last-use dates. without access, it uses only launches recorded by meena. the results stay on the phone.
 - **screen time:** if you turn this on and allow usage access, meena reads which apps were on screen today, totals it up on your phone, and shows the result. it's read about once a minute while today is showing. never stored, logged or sent.
 
 ### 2.7 your apps
@@ -112,7 +113,10 @@ Meena only asks for what it needs. here's each one, what it does, and what happe
 - **private storage:** other settings and cached weather, rates, news and pictures are in meena's private storage, which other apps can't read.
 - **no cloud backup:** android backup is off, so nothing syncs to cloud drives. on android 12+, backup rules also block device-to-device transfer.
 - **deleting your data:** clear everything any time via **clear storage** in android's app info, or **reset all settings** in meena's settings.
-- **manual backup:** "share a backup" makes a file and hands it to the app you choose. meena doesn't upload it anywhere. "import a backup" reads the file you pick.
+- **manual backup:** general backups can contain settings, spending, budgets, holdings and the linked sheet address. notes and archived notes have a separate export. both exports are unencrypted JSON files. keep them private. meena writes to the destination you choose, which can include a cloud provider.
+- **storage review:** meena requests only names and sizes for files you select. it does not read their contents or delete them.
+- **calculator:** expressions are evaluated locally. history lasts until the calculator closes. saved conversions store unit pairs, not amounts. exchange-rate requests use the selected currency codes, not the calculation.
+- **phone health:** battery level, charging state and reported temperature are recorded locally for comparisons. meena retains up to 200 samples from the last six hours when recording new readings.
 
 ---
 

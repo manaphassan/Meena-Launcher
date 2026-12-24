@@ -121,11 +121,12 @@ object Markets {
      * Reads Frankfurter's v2 list ([{"date","base","quote","rate"}], base MYR) into ringgit prices
      * per asset, oldest first. A rate is how much of the asset one ringgit buys, so the price is 1 / rate.
      */
-    fun parse(body: String): Map<String, List<PricePoint>> {
+    fun parse(body: String, expectedBase: String? = null): Map<String, List<PricePoint>> {
         val rows = runCatching { json.parseToJsonElement(body).jsonArray }.getOrNull() ?: return emptyMap()
         val series = mutableMapOf<String, MutableList<PricePoint>>()
         for (row in rows) {
             val obj = row as? JsonObject ?: continue
+            if (expectedBase != null && !obj["base"]?.jsonPrimitive?.contentOrNull.equals(expectedBase, ignoreCase = true)) continue
             val quote = obj["quote"]?.jsonPrimitive?.contentOrNull?.uppercase(Locale.ROOT) ?: continue
             val date = obj["date"]?.jsonPrimitive?.contentOrNull ?: continue
             val rate = obj["rate"]?.jsonPrimitive?.doubleOrNull ?: continue

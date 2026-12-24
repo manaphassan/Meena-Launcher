@@ -65,6 +65,10 @@ import my.hana.meena.data.system.DeviceCalendarRepository
 import my.hana.meena.data.system.DeviceTelemetryHelper
 import my.hana.meena.data.system.JakimSchedule
 import my.hana.meena.data.system.JakimSolatRepository
+import my.hana.meena.data.system.NoteRules
+import my.hana.meena.data.system.NotesRepository
+import my.hana.meena.data.system.NotesTools
+import my.hana.meena.ui.components.MetroMessage
 import my.hana.meena.theme.MeenaBorder
 import my.hana.meena.theme.MeenaProfitGreen
 import my.hana.meena.theme.MeenaSurface
@@ -116,6 +120,8 @@ fun TodayHub(
     onOpenEmail: () -> Unit = {},
     onOpenCamera: () -> Unit = {},
     onOpenCalculator: () -> Unit = {},
+    onOpenPhone: () -> Unit = {},
+    onOpenNotes: () -> Unit = {},
     onRequestCalendarPermission: () -> Unit = {},
     onRequestLocationPermission: () -> Unit = {},
     onRequestBluetoothPermission: () -> Unit = {},
@@ -167,9 +173,10 @@ fun TodayHub(
     val launchVersion by my.hana.meena.data.system.AppLaunchStats.version.collectAsState()
     val bluetoothState by my.hana.meena.data.system.BluetoothDevicesRepository.state.collectAsState()
     val isBluetoothWidgetOn = settings.widgetConfigs["widget-bluetooth-devices"]?.isEnabled == true
-    val quickNotes by my.hana.meena.data.system.NotesRepository.notes.collectAsState()
-    val notesUnreadable by my.hana.meena.data.system.NotesRepository.unreadable.collectAsState()
-    LaunchedEffect(Unit) { my.hana.meena.data.system.NotesRepository.load(context) }
+    val entries by NotesRepository.entries.collectAsState()
+    val quickNotes = remember(entries) { NotesTools.visible(entries) }
+    val notesUnreadable by NotesRepository.unreadable.collectAsState()
+    LaunchedEffect(Unit) { NotesRepository.load(context) }
     val scanHistory by my.hana.meena.data.system.ScannerRepository.scans.collectAsState()
     LaunchedEffect(Unit) { my.hana.meena.data.system.ScannerRepository.load(context) }
     var appsVersion by remember { mutableIntStateOf(0) }
@@ -1292,18 +1299,24 @@ fun TodayHub(
                             )
                         }
                     ) {
-                        var openNote by remember { androidx.compose.runtime.mutableIntStateOf(-1) }
-                        var editNote by remember { androidx.compose.runtime.mutableIntStateOf(-1) }
-                        var noteToRemove by remember { androidx.compose.runtime.mutableIntStateOf(-1) }
+                        Text(stringResource(R.string.core_notes_open), color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.fillMaxWidth().metroClickable(onClick = onOpenNotes)
+                                .heightIn(min = 48.dp).padding(vertical = my.hana.meena.theme.MeenaSpacing.m))
+                        var openNote by remember { mutableStateOf<NotesTools.Note?>(null) }
+                        var editNote by remember { mutableStateOf<NotesTools.Note?>(null) }
+                        var noteToRemove by remember { mutableStateOf<NotesTools.Note?>(null) }
+                        val actionFailed = stringResource(R.string.error_generic)
+                        val lengthLimit = stringResource(R.string.notes_tools_length, NoteRules.MAX_LENGTH)
                         var draft by remember { mutableStateOf("") }
                         val noCalendarMsg = stringResource(R.string.notes_remind_failed)
-                        if (openNote in quickNotes.indices) {
-                            val note = quickNotes[openNote]
+                        openNote?.let { original ->
+                            val note = original.text
                             my.hana.meena.ui.components.NoteActionsDialog(
                                 note = note,
                                 onEdit = {
-                                    editNote = openNote
-                                    openNote = -1
+                                    editNote = original
+                                    openNote = null
                                 },
                                 onToggleList = {
                                     val changed = if (my.hana.meena.data.system.NoteRules.isList(note)) {
@@ -1311,8 +1324,10 @@ fun TodayHub(
                                     } else {
                                         my.hana.meena.data.system.NoteRules.toList(note)
                                     }
-                                    my.hana.meena.data.system.NotesRepository.update(context, openNote, changed)
-                                    openNote = -1
+                                    if (NotesRepository.update(context, original, changed) == null) {
+                                        MetroMessage.show(if (changed.length > NoteRules.MAX_LENGTH) lengthLimit else actionFailed)
+                                    }
+                                    openNote = null
                                 },
                                 onRemind = {
                                     // Next whole hour at least half an hour away; the calendar lets them change it.
@@ -1330,38 +1345,47 @@ fun TodayHub(
                                         beginMillis = begin
                                     )
                                     if (!opened) my.hana.meena.ui.components.MetroMessage.show(noCalendarMsg)
-                                    openNote = -1
+                                    openNote = null
                                 },
                                 onRemove = {
-                                    noteToRemove = openNote
-                                    openNote = -1
+                                    noteToRemove = original
+                                    openNote = null
                                 },
-                                onDismiss = { openNote = -1 },
+                                onDismiss = { openNote = null },
                                 onToggleLine = { lineIndex ->
                                     val toggled = my.hana.meena.data.system.NoteRules.toggleLine(note, lineIndex)
-                                    my.hana.meena.data.system.NotesRepository.update(context, openNote, toggled)
+                                    openNote = NotesRepository.update(context, original, toggled)
+                                    if (openNote == null) MetroMessage.show(actionFailed)
                                 }
                             )
                         }
-                        if (editNote in quickNotes.indices) {
-                            val index = editNote
+                        editNote?.let { original ->
+                            val conflict = entries.none { it === original }
                             my.hana.meena.ui.components.NoteEditDialog(
-                                initial = quickNotes[index],
-                                onSave = { text -> my.hana.meena.data.system.NotesRepository.update(context, index, text) },
-                                onDismiss = { editNote = -1 }
+                                initial = original.text,
+                                conflict = conflict,
+                                onSave = { text ->
+                                    if (conflict) {
+                                        val copy = NotesTools.Draft(original, text).noteOrNull()
+                                        copy != null && NotesRepository.insert(context, copy)
+                                    } else NotesRepository.update(context, original, text) != null
+                                },
+                                onDismiss = { editNote = null }
                             )
                         }
-                        if (noteToRemove in quickNotes.indices) {
+                        noteToRemove?.let { original ->
                             my.hana.meena.ui.components.MetroDialog(
                                 title = stringResource(R.string.notes_remove_title),
                                 message = stringResource(R.string.notes_remove_question),
                                 confirmText = stringResource(R.string.action_yes),
                                 dismissText = stringResource(R.string.action_no),
                                 onConfirm = {
-                                    my.hana.meena.data.system.NotesRepository.remove(context, noteToRemove)
-                                    noteToRemove = -1
+                                    if (!NotesRepository.replace(context, original, original.copy(archived = true))) {
+                                        MetroMessage.show(actionFailed)
+                                    }
+                                    noteToRemove = null
                                 },
-                                onDismiss = { noteToRemove = -1 }
+                                onDismiss = { noteToRemove = null }
                             )
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.s)) {
@@ -1380,15 +1404,15 @@ fun TodayHub(
                             // One line each, so a glance at the home screen doesn't show it all; tap for the rest.
                             var showAllNotes by remember { mutableStateOf(false) }
                             val visibleNotes = if (showAllNotes) quickNotes.size else settings.widgetLines
-                            quickNotes.take(visibleNotes).forEachIndexed { index, note ->
+                            quickNotes.take(visibleNotes).forEach { note ->
                                 my.hana.meena.ui.components.NoteText(
-                                    note = note,
+                                    note = note.text,
                                     color = MeenaTextWhite,
                                     maxLines = 1,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 48.dp)
-                                        .metroClickable { openNote = index }
+                                        .metroClickable { openNote = note }
                                         .sensitive()
                                         .padding(vertical = my.hana.meena.theme.MeenaSpacing.s)
                                 )
@@ -1409,7 +1433,8 @@ fun TodayHub(
                                 val inkColor = MeenaTextWhite
                                 val hintColor = MeenaTextMuted
                                 fun addDraft() {
-                                    if (my.hana.meena.data.system.NotesRepository.add(context, draft)) draft = ""
+                                    if (draft.isBlank()) return
+                                    if (NotesRepository.add(context, draft)) draft = "" else MetroMessage.show(actionFailed)
                                 }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -1417,7 +1442,9 @@ fun TodayHub(
                                 ) {
                                     androidx.compose.foundation.text.BasicTextField(
                                         value = draft,
-                                        onValueChange = { draft = it.take(my.hana.meena.data.system.NoteRules.MAX_LENGTH) },
+                                        onValueChange = {
+                                            if (it.length <= NoteRules.MAX_LENGTH) draft = it else MetroMessage.show(lengthLimit)
+                                        },
                                         textStyle = MaterialTheme.typography.bodyMedium.copy(color = inkColor),
                                         cursorBrush = androidx.compose.ui.graphics.SolidColor(underline),
                                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
@@ -2003,6 +2030,10 @@ fun TodayHub(
                                     color = MeenaTextWhite
                                 )
                             }
+                            Text(stringResource(R.string.core_phone_title), color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.fillMaxWidth().metroClickable(onClick = onOpenPhone)
+                                    .heightIn(min = 48.dp).padding(vertical = my.hana.meena.theme.MeenaSpacing.m))
                         }
                     }
                 }

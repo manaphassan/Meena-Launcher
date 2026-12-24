@@ -394,6 +394,11 @@
 
     <!-- Apps Hub -->
     <string name="apps_search_hint">search apps</string>
+    <string name="core_search_hint">search apps, settings or calculate</string>
+    <string name="core_tools">tools</string>
+    <string name="core_phone_title">phone health</string>
+    <string name="core_notes_open">open notes</string>
+    <string name="core_external_calc">open phone calculator</string>
 
     <!-- News Hub -->
     <string name="news_search_hint">search articles</string>
@@ -679,8 +684,8 @@
     </plurals>
     <string name="notes_write_hint">write a note</string>
     <string name="notes_add">add</string>
-    <string name="notes_remove_title">remove note</string>
-    <string name="notes_remove_question">remove this note? it can\'t be brought back.</string>
+    <string name="notes_remove_title">archive note</string>
+    <string name="notes_remove_question">move this note to the archive?</string>
     <string name="notes_unreadable">this phone can\'t open your saved notes, so they\'re left as they are.</string>
     <string name="notes_note_title">note</string>
     <string name="notes_edit">edit</string>
@@ -1097,4 +1102,168 @@
     <string name="settings_wallpaper_dim_hint">how much the image fades so text stays easy to read.</string>
     <string name="settings_wallpaper_pick_failed">couldn\u2019t use that image. try another one.</string>
     <string name="debug_build_label">debug</string>
+
+    <string name="app_review_parent">meena core</string>
+    <string name="app_review_title">manage apps</string>
+    <string name="app_review_loading">looking for apps</string>
+    <string name="app_review_error">could not load apps. tap to retry.</string>
+    <string name="app_review_settings_error">could not open app info. try settings, then apps.</string>
+    <string name="app_review_uninstall">uninstall %1$s</string>
+
+
+    <string name="math_title">calculator</string>
+    <string name="math_from">from unit</string>
+    <string name="math_target">to unit</string>
+    <string name="math_choose">choose units</string>
+    <string name="math_pair">%1$s to %2$s</string>
+    <string name="math_swap">swap</string>
+    <string name="math_save_pair">save pair</string>
+    <string name="math_remove_pair">forget pair</string>
+    <string name="math_saved_pairs">saved conversions</string>
+    <string name="math_tax">tax</string>
+    <string name="math_discount">discount</string>
+    <string name="math_percent_hint">enter the percentage</string>
+    <string name="math_people_hint">enter the number of people</string>
+    <string name="math_enter_amount">enter an amount first</string>
+    <string name="math_backspace">erase</string>
+    <string name="math_favourite_hint">enter a number to use this pair</string>
+    <string name="math_rounded">rounded for display</string>
+    <string name="math_area">area</string>
+    <string name="math_distance">distance</string>
+    <string name="math_weight">weight</string>
+    <string name="math_volume">volume</string>
+    <string name="math_temperature">temperature</string>
+    <string name="math_currency">currency</string>
+    <string name="math_input">type a calculation or conversion</string>
+    <string name="math_clear">clear</string>
+    <string name="math_copied">copied</string>
+    <string name="math_invalid">couldn\'t calculate that. check the numbers and units.</string>
+    <string name="math_no_rate">rate unavailable. check your currencies in money.</string>
+    <string name="math_limit">too long. try a shorter calculation.</string>
+    <string name="math_history">history</string>
+    <string name="math_clear_history">clear history</string>
+    <string name="math_record">%1$s = %2$s</string>
+    <string name="math_examples">try these</string>
+
+    <string name="math_to">to</string>
+
+    <string name="math_split">split</string>
+    <string name="math_plus">plus</string>
+    <string-array name="math_keys">
+        <item>(</item><item>)</item><item>%</item><item>/</item>
+        <item>7</item><item>8</item><item>9</item><item>*</item>
+        <item>4</item><item>5</item><item>6</item><item>-</item>
+        <item>1</item><item>2</item><item>3</item><item>@string/math_plus</item>
+        <item>0</item><item>00</item><item>.</item><item>=</item>
+    </string-array>
+    <string-array name="math_samples">
+        <item>(8 * 4) / 2</item>
+        <item>100 tax 6</item>
+        <item>15% of 200</item>
+        <item>20% off 75</item>
+        <item>120 split 4</item>
+        <item>5 km to mi</item>
+        <item>2 kg to lb</item>
+        <item>25 c to f</item>
+        <item>10 usd to myr</item>
+    </string-array>
+
+
+    <string name="notes_tools_search">search notes</string>
+    <string name="notes_tools_loading">opening notes</string>
+    <string name="notes_tools_busy">working on your notes</string>
+    <string name="notes_tools_no_matches">no matches. try a different search.</string>
+    <string name="notes_tools_empty">no notes here yet.</string>
+    <string name="notes_tools_archive_title">archived notes</string>
+    <string name="notes_tools_active">active notes</string>
+    <string name="notes_tools_pin">pin</string>
+    <string name="notes_tools_unpin">unpin</string>
+    <string name="notes_tools_archive">archive</string>
+    <string name="notes_tools_restore">restore</string>
+    <string name="notes_tools_checklist">make a checklist</string>
+    <string name="notes_tools_checklist_hint">write one item per line. after saving, tap an item to mark it done or undo it.</string>
+    <string name="notes_tools_length">character limit: %1$d</string>
+    <string name="notes_tools_discard">discard your unsaved changes?</string>
+    <string name="notes_tools_save_failed">couldn’t save. check your storage. note limit: %1$d.</string>
+    <string name="notes_tools_import">import notes</string>
+    <string name="notes_tools_export">export notes</string>
+    <string name="notes_tools_import_warning">add missing notes without replacing yours? anyone with the original plain text file can still read it.</string>
+    <string name="notes_tools_export_warning">export all notes, including archived ones, as plain text? anyone with the file can read them.</string>
+    <string name="notes_tools_import_failed">couldn’t import. choose a valid meena notes file. note limit: %1$d.</string>
+    <string name="notes_tools_export_failed">export failed. the file may be incomplete. try a new location.</string>
+    <string name="notes_tools_exported">notes exported. keep the file private.</string>
+    <string name="notes_tools_imported">notes added: %1$d</string>
+    <string name="notes_tools_picker_failed">couldn’t open files. check your files app and try again.</string>
+    <string name="notes_tools_filename" translatable="false">meena-notes.json</string>
+
+
+    <string name="core_phone_loading">checking your phone</string>
+    <string name="core_phone_updated">updated at %1$s</string>
+    <string name="core_phone_refresh">refresh</string>
+    <string name="core_phone_available">%1$s available</string>
+    <string name="core_phone_used">%1$s of %2$s used (%3$d%%)</string>
+    <string name="core_phone_storage_missing">couldn’t read space here. check storage in android settings.</string>
+    <string name="core_phone_storage_open">open android storage</string>
+    <string name="core_phone_downloads">review downloads</string>
+    <string name="core_phone_apps">review apps</string>
+    <string name="core_phone_settings_failed">couldn’t open that page. search for it in android settings.</string>
+    <string name="core_phone_downloads_failed">couldn’t open downloads. look in your files app.</string>
+    <string name="core_phone_temperature">battery temperature</string>
+    <string name="core_phone_celsius">%1$.1f°c</string>
+    <string name="core_phone_heat">heat limits</string>
+    <string name="core_phone_heat_none">no slowdown reported</string>
+    <string name="core_phone_heat_light">slight slowdown</string>
+    <string name="core_phone_heat_moderate">moderate slowdown</string>
+    <string name="core_phone_heat_severe">heavy slowdown. let your phone cool.</string>
+    <string name="core_phone_heat_critical">too hot. stop using your phone and let it cool.</string>
+    <string name="core_phone_heat_shutdown">shutting down due to heat</string>
+    <string name="core_phone_heat_unsupported">requires android 10 or later</string>
+    <string name="core_phone_missing">not reported. try refreshing.</string>
+    <string name="core_phone_memory">%1$.1f gb free (%2$d%% used)</string>
+    <string name="core_phone_app_time">%1$s, %2$s</string>
+
+    <string name="app_review_filter">filter apps</string>
+    <string name="app_review_show">show: %1$s</string>
+    <string name="app_review_30">last record 30 or more days ago</string>
+    <string name="app_review_90">last record 90 or more days ago</string>
+    <string name="app_review_missing">no history available</string>
+    <string name="app_review_all">all apps</string>
+    <string name="app_review_explanation">android shows phone use. meena only records apps opened through meena. gaps in history do not mean an app went unused.</string>
+    <string name="app_review_empty_filter">no apps match this filter. try another filter.</string>
+    <string name="app_review_os_date">android last used: %1$s</string>
+    <string name="app_review_launch_date">opened through meena: %1$s</string>
+    <string name="app_review_system">system app</string>
+    <string name="app_review_info">app info</string>
+
+    <string name="large_files_pick">review large files</string>
+    <string name="large_files_hint">choose files to compare sizes. meena only checks names and sizes.</string>
+    <string name="large_files_loading">checking file sizes…</string>
+    <string name="large_files_failed">couldn\'t open the file picker. try again.</string>
+    <string name="large_files_unavailable">unavailable: %1$d. try choosing those files again.</string>
+    <string name="large_files_total">total of known sizes: %1$s</string>
+    <string name="large_files_bytes">%1$s bytes</string>
+    <string name="large_files_unknown">size unknown</string>
+    <string name="large_files_unnamed">unnamed file</string>
+    <string name="large_files_page">page %1$d of %2$d</string>
+    <string name="large_files_previous">previous</string>
+    <string name="large_files_next">next</string>
+
+    <string name="notes_tools_unsaved">unsaved changes</string>
+    <string name="notes_tools_pinned">pinned</string>
+    <string name="notes_tools_undo">undo last change</string>
+    <string name="notes_tools_undo_question">restore the note to how it was before the last change?</string>
+    <string name="notes_tools_undone">last change undone.</string>
+    <string name="notes_tools_undo_failed">couldn’t undo. check the latest notes and try again.</string>
+    <string name="notes_tools_conflict">this note changed. save your draft as a separate note.</string>
+    <string name="notes_tools_save_copy">save as new note</string>
+    <string name="notes_tools_checklist_full">shorten the note to leave room for checklist marks.</string>
+    <string name="notes_tools_clear_search">clear search</string>
+
+    <string name="core_phone_full">full</string>
+    <string name="core_phone_charging">charging</string>
+    <string name="core_phone_discharging">on battery</string>
+    <string name="core_phone_not_charging">not charging</string>
+    <string name="core_phone_previous_charge">was %1$d%% %2$s ago</string>
+    <string name="core_phone_previous_temperature">was %1$.1f°c %2$s ago</string>
+    <string name="core_phone_temperature_wait">check back for a comparison</string>
 </resources>
