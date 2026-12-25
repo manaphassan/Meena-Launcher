@@ -327,9 +327,18 @@
     <string name="compass_state_okay">okay, a few more figure 8s</string>
     <string name="compass_state_calibrate">needs calibrating</string>
     <string name="compass_state_none">not on this phone</string>
-    <string name="compass_field_normal">normal, %1$d microtesla</string>
-    <string name="compass_field_strong">too strong, %1$d microtesla. move away from metal or chargers</string>
-    <string name="compass_field_weak">too weak, %1$d microtesla. move away from magnets</string>
+    <plurals name="compass_field_normal">
+        <item quantity="one">normal, %1$d microtesla</item>
+        <item quantity="other">normal, %1$d microteslas</item>
+    </plurals>
+    <plurals name="compass_field_strong">
+        <item quantity="one">too strong, %1$d microtesla. move away from metal or chargers</item>
+        <item quantity="other">too strong, %1$d microteslas. move away from metal or chargers</item>
+    </plurals>
+    <plurals name="compass_field_weak">
+        <item quantity="one">too weak, %1$d microtesla. move away from magnets</item>
+        <item quantity="other">too weak, %1$d microteslas. move away from magnets</item>
+    </plurals>
     <string name="compass_gyro_waiting">turn your phone to test it</string>
     <string name="compass_gyro_working">working</string>
     <string name="compass_check_done">compass is ready. qibla will be accurate.</string>

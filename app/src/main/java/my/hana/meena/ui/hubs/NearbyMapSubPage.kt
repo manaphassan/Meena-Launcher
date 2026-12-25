@@ -31,6 +31,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -429,13 +430,14 @@ private fun CompassCheckPage(animate: Boolean, onBack: () -> Unit) {
 
             if (r?.hasCompass == true && r.fieldMicroTesla != null) {
                 val uT = r.fieldMicroTesla.roundToInt()
+                val reading = when (field) {
+                    my.hana.meena.data.system.SensorRules.Field.STRONG -> R.plurals.compass_field_strong
+                    my.hana.meena.data.system.SensorRules.Field.WEAK -> R.plurals.compass_field_weak
+                    else -> R.plurals.compass_field_normal
+                }
                 CheckRow(
                     label = stringResource(R.string.compass_check_field),
-                    value = when (field) {
-                        my.hana.meena.data.system.SensorRules.Field.STRONG -> stringResource(R.string.compass_field_strong, uT)
-                        my.hana.meena.data.system.SensorRules.Field.WEAK -> stringResource(R.string.compass_field_weak, uT)
-                        else -> stringResource(R.string.compass_field_normal, uT)
-                    },
+                    value = pluralStringResource(reading, uT, uT),
                     color = if (field == my.hana.meena.data.system.SensorRules.Field.NORMAL) green else warn
                 )
             }
