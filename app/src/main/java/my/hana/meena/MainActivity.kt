@@ -73,6 +73,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import my.hana.meena.ui.navigation.ParallaxHelper
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -459,6 +460,7 @@ fun MeenaHomeScreen(
     onOpenEmail: () -> Unit,
     onOpenCamera: () -> Unit,
     onOpenCalculator: () -> Unit,
+    syncPinned: (android.content.Context, List<String>) -> Unit = my.hana.meena.data.system.ShortcutRepository::syncPinned,
     onAddAppWidget: (android.appwidget.AppWidgetProviderInfo) -> Unit = {}
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -482,7 +484,7 @@ fun MeenaHomeScreen(
     LaunchedEffect(userSettings.pinnedAppIds) {
         val pinned = userSettings.pinnedAppIds
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            my.hana.meena.data.system.ShortcutRepository.syncPinned(context, pinned)
+            syncPinned(context, pinned)
         }
     }
     LaunchedEffect(userSettings.wallpaperUri) {
@@ -1118,6 +1120,7 @@ fun MeenaHomeScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .testTag("home:${activeHubs.getOrNull(page)}")
                         .then(doubleTapToLock)
                         .graphicsLayer {
                             val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
