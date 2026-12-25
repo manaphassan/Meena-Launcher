@@ -22,11 +22,14 @@ import my.hana.meena.data.system.KeystoreSecretsManager
 import my.hana.meena.data.system.SecureFields
 import my.hana.meena.data.system.SecureRead
 import my.hana.meena.data.system.SharedPrefsStore
+import my.hana.meena.data.system.commitFields
+import my.hana.meena.data.system.RollbackFailed
 import my.hana.meena.ui.widgets.RefreshPolicy
 import my.hana.meena.ui.widgets.WidgetSpec
 import my.hana.meena.ui.widgets.WidgetState
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -188,15 +191,21 @@ fun mayWrite(isLoaded: Boolean, isStorageLocked: Boolean): Boolean = isLoaded &&
  * Local portfolio holdings management with zero hardcoded sample data (Hard Rule 1).
  * Replaces trademarked GoogleFinanceRepository and removes unauthorized Yahoo scraping.
  */
-object FinanceRepository : WidgetSpec<FinanceData> {
-    private const val TAG = "FinanceRepository"
-    private const val PREFS_NAME = "meena_finance_data"
-    // Plain keys are only read to move data from older builds; new data goes to the enc_ keys.
-    private const val KEY_HOLDINGS_JSON = "user_holdings_json"
-    private const val KEY_SHEET_URL = "user_sheet_url"
-    private const val KEY_HOLDINGS_ENC = "enc_user_holdings_json"
-    private const val KEY_SHEET_URL_ENC = "enc_user_sheet_url"
-    private const val UNLOCK_FAILED_MESSAGE = "couldn't unlock your portfolio"
+object FinanceRepository : FinanceRepositoryCore()
+
+open class FinanceRepositoryCore internal constructor(
+    private val persist: ((List<FinanceHolding>, String) -> Boolean)? = null,
+) : WidgetSpec<FinanceData> {
+    private companion object {
+        const val TAG = "FinanceRepository"
+        const val PREFS_NAME = "meena_finance_data"
+        // Plain keys are only read to move data from older builds; new data goes to the enc_ keys.
+        const val KEY_HOLDINGS_JSON = "user_holdings_json"
+        const val KEY_SHEET_URL = "user_sheet_url"
+        const val KEY_HOLDINGS_ENC = "enc_user_holdings_json"
+        const val KEY_SHEET_URL_ENC = "enc_user_sheet_url"
+        const val UNLOCK_FAILED_MESSAGE = "couldn't unlock your portfolio"
+    }
 
     override val id = "widget-finance-charts"
     override val title = "portfolio & watchlist"
@@ -215,8 +224,9 @@ object FinanceRepository : WidgetSpec<FinanceData> {
 
     private val holdingsList = mutableListOf<FinanceHolding>()
     private val watchlistItems = mutableListOf<FinanceTicker>()
-    private var sheetUrlConfigured: String = ""
+    @Volatile private var sheetUrlConfigured: String = ""
     private var sheetSyncedAt: Long? = null
+    private var sheetRevision = 0L
     private var coinPricing: CoinPricing? = null
     internal var baseCurrency: String = "MYR"
     private var appContext: Context? = null
@@ -236,9 +246,9 @@ object FinanceRepository : WidgetSpec<FinanceData> {
      * portfolio with that empty list (found 20 Nov 2026: settings could open before the money page).
      */
     @Volatile
-    private var isLoaded = false
+    private var isLoaded = persist != null
 
-    fun initialize(context: Context) {
+    @Synchronized fun initialize(context: Context) {
         appContext = context.applicationContext
         loadSavedData(context)
         if (isStorageLocked) return
@@ -247,7 +257,7 @@ object FinanceRepository : WidgetSpec<FinanceData> {
     }
 
     /** Reads the saved portfolio if it hasn't been read yet, without loading prices. */
-    fun ensureLoaded(context: Context) {
+    @Synchronized fun ensureLoaded(context: Context) {
         if (isLoaded) return
         appContext = context.applicationContext
         loadSavedData(context)
@@ -255,13 +265,13 @@ object FinanceRepository : WidgetSpec<FinanceData> {
     }
 
     /** Deletes saved holdings and the sheet link. Only call after the user says yes. */
-    fun resetPortfolioStorage(context: Context) {
+    @Synchronized fun resetPortfolioStorage(context: Context) {
+        appContext = context.applicationContext
         val store = SharedPrefsStore(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
         listOf(KEY_HOLDINGS_ENC, KEY_HOLDINGS_JSON, KEY_SHEET_URL_ENC, KEY_SHEET_URL).forEach { store.remove(it) }
         holdingsList.clear()
         watchlistItems.clear()
-        sheetUrlConfigured = ""
-        sheetSyncedAt = null
+        replaceSheet("")
         coinPricing = null
         isStorageLocked = false
         isLoaded = true
@@ -286,28 +296,36 @@ object FinanceRepository : WidgetSpec<FinanceData> {
 
     fun getTotalPortfolioChangePercent(): Double = portfolioTotals(holdingsList).changePercent ?: 0.0
 
-    fun addHolding(context: Context, holding: FinanceHolding) {
+    @Synchronized fun addHolding(context: Context, holding: FinanceHolding): Boolean {
         ensureLoaded(context)
-        if (isStorageLocked) return
-        holdingsList.removeAll { it.id == holding.id }
-        holdingsList.add(holding)
-        saveData(context)
-        evaluateState()
+        if (!addHolding(holding)) return false
         // A new coin gets its price straight away.
         val app = context.applicationContext
         scope.launch { refreshMutex.withLock { refreshCoinsInternal(app) } }
+        return true
     }
 
-    fun removeHolding(context: Context, holdingId: String) {
+    @Synchronized fun removeHolding(context: Context, holdingId: String): Boolean {
         ensureLoaded(context)
-        if (isStorageLocked) return
-        holdingsList.removeAll { it.id == holdingId }
-        saveData(context)
+        return removeHolding(holdingId)
+    }
+
+    @Synchronized internal fun addHolding(holding: FinanceHolding): Boolean =
+        replaceHoldings(holdingsList.filterNot { it.id == holding.id } + holding)
+
+    @Synchronized internal fun removeHolding(holdingId: String): Boolean =
+        replaceHoldings(holdingsList.filterNot { it.id == holdingId })
+
+    private fun replaceHoldings(next: List<FinanceHolding>): Boolean {
+        if (!saveData(appContext, next)) return false
+        holdingsList.clear()
+        holdingsList.addAll(next)
         evaluateState()
+        return true
     }
 
     /** Export holdings as a JSON array string for backup. */
-    fun exportHoldingsJson(): String {
+    @Synchronized fun exportHoldingsJson(): String {
         val arr = org.json.JSONArray()
         for (h in holdingsList) {
             val obj = org.json.JSONObject().apply {
@@ -332,17 +350,14 @@ object FinanceRepository : WidgetSpec<FinanceData> {
         false
     }
 
-    internal fun restoreFinance(context: Context, holdings: List<FinanceHolding>?, sheetUrl: String?): Boolean {
+    @Synchronized internal fun restoreFinance(context: Context, holdings: List<FinanceHolding>?, sheetUrl: String?): Boolean {
         ensureLoaded(context)
         if (!mayWrite(isLoaded, isStorageLocked)) return false
         val ids = holdingsList.mapTo(mutableSetOf()) { it.id }
         val additions = holdings.orEmpty().filter { ids.add(it.id) }
-        if (!saveData(context, holdingsList + additions, sheetUrl ?: sheetUrlConfigured)) return false
+        if (!saveData(context, holdingsList + additions, sheetUrl ?: sheetUrlConfigured, restoring = true)) return false
         holdingsList.addAll(additions)
-        if (sheetUrl != null) {
-            sheetUrlConfigured = sheetUrl
-            sheetSyncedAt = null
-        }
+        if (sheetUrl != null) replaceSheet(sheetUrl)
         evaluateState()
         if (sheetUrl != null) refreshPrices(context)
         return true
@@ -351,14 +366,26 @@ object FinanceRepository : WidgetSpec<FinanceData> {
     /** Get the configured Google Sheets URL for backup. */
     fun getSheetUrl(): String = sheetUrlConfigured
 
-    fun setSheetUrl(context: Context, url: String) {
+    @Synchronized fun setSheetUrl(context: Context, url: String): Boolean {
         ensureLoaded(context)
-        if (isStorageLocked) return
-        sheetUrlConfigured = url.trim()
-        sheetSyncedAt = null
-        saveData(context)
-        if (sheetUrlConfigured.isBlank()) evaluateState()
+        if (!setSheetUrl(url)) return false
         refreshPrices(context)
+        return true
+    }
+
+    @Synchronized internal fun setSheetUrl(url: String): Boolean {
+        val next = url.trim()
+        if (!saveData(appContext, sheetUrl = next)) return false
+        replaceSheet(next)
+        evaluateState()
+        return true
+    }
+
+    private fun replaceSheet(url: String) {
+        sheetRevision++
+        if (url != sheetUrlConfigured) watchlistItems.clear()
+        sheetUrlConfigured = url
+        sheetSyncedAt = null
     }
 
     /** Loads the sheet (if linked), then coin prices from Frankfurter. */
@@ -369,7 +396,7 @@ object FinanceRepository : WidgetSpec<FinanceData> {
     }
 
     private suspend fun refreshAll(context: Context?) = refreshMutex.withLock {
-        if (sheetUrlConfigured.isNotBlank()) refreshSheetInternal(sheetUrlConfigured, context)
+        refreshSheetInternal { httpClient.newCall(it).execute() }
         refreshCoinsInternal(context)
     }
 
@@ -392,8 +419,9 @@ object FinanceRepository : WidgetSpec<FinanceData> {
             publish()
             return
         }
-        val sheetSymbols = watchlistItems.map { plainTicker(it.symbol) }.toSet()
-        val coins = CoinPrices.coinHoldings(holdingsList.toList(), CoinPrices.priceableCodes(catalogue), sheetSymbols)
+        val sheetSymbols = synchronized(this) { watchlistItems.map { plainTicker(it.symbol) }.toSet() }
+        val snapshot = synchronized(this) { holdingsList.toList() }
+        val coins = CoinPrices.coinHoldings(snapshot, CoinPrices.priceableCodes(catalogue), sheetSymbols)
         if (coins.isEmpty()) {
             coinPricing = null
             publish()
@@ -413,10 +441,12 @@ object FinanceRepository : WidgetSpec<FinanceData> {
                     Log.w(TAG, "No coin prices came back (http ${response.code})")
                     (before ?: result).copy(holdingIds = coins.keys, failed = true)
                 } else {
-                    for (i in holdingsList.indices) {
-                        holdingsList[i] = CoinPrices.priced(holdingsList[i], coins, latest)
+                    synchronized(this) {
+                        for (i in holdingsList.indices) {
+                            holdingsList[i] = CoinPrices.priced(holdingsList[i], coins, latest)
+                        }
+                        saveData(ctx)
                     }
-                    saveData(ctx)
                     result
                 }
             }
@@ -428,7 +458,7 @@ object FinanceRepository : WidgetSpec<FinanceData> {
     }
 
     /** Shows the latest holdings without hiding a sheet problem: a saved copy stays marked as saved. */
-    private fun publish() {
+    @Synchronized private fun publish() {
         when (val current = _state.value) {
             is WidgetState.Stale -> _state.value = WidgetState.Stale(buildData(), current.updatedAt)
             is WidgetState.Error -> Unit
@@ -436,34 +466,36 @@ object FinanceRepository : WidgetSpec<FinanceData> {
         }
     }
 
-    private suspend fun refreshSheetInternal(url: String, context: Context? = null) {
-        val current = _state.value
-        if (current is WidgetState.Ready) {
-            _state.value = WidgetState.Stale(current.data, current.updatedAt)
-        } else if (current !is WidgetState.Stale) {
-            _state.value = WidgetState.Loading
+    internal fun refreshSheetInternal(execute: (Request) -> Response) {
+        val (url, revision) = synchronized(this) {
+            if (sheetUrlConfigured.isBlank() || isStorageLocked) return
+            val current = _state.value
+            if (current is WidgetState.Ready && (current.data.holdings.isNotEmpty() || current.data.watchlist.isNotEmpty())) {
+                _state.value = WidgetState.Stale(current.data, current.updatedAt)
+            } else if (current !is WidgetState.Stale) {
+                _state.value = WidgetState.Loading
+            }
+            sheetUrlConfigured to sheetRevision
         }
 
         try {
-            // Normalize Google Sheets URL to export as CSV if it's a docs.google.com link
-            val csvUrl = normalizeSheetUrl(url)
-            val request = Request.Builder().url(csvUrl).build()
-            val response = httpClient.newCall(request).execute()
-
-            if (!response.isSuccessful) {
-                handleFailure("couldn't load sheet (http ${response.code})")
-                return
+            val request = Request.Builder().url(normalizeSheetUrl(url)).build()
+            val csvContent = execute(request).use { response ->
+                if (!response.isSuccessful) {
+                    handleFailure(revision, "couldn't load sheet (http ${response.code})")
+                    return
+                }
+                response.body.string()
             }
-
-            val csvContent = response.body.string()
-            parseCsvSheet(csvContent)
-            sheetSyncedAt = System.currentTimeMillis()
-
-            context?.let { saveData(it) }
-            evaluateState()
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to load sheet data", e)
-            handleFailure("couldn't reach google sheet. tap to retry.")
+            synchronized(this) {
+                if (revision != sheetRevision) return
+                parseCsvSheet(csvContent)
+                sheetSyncedAt = System.currentTimeMillis()
+                saveData(appContext)
+                evaluateState()
+            }
+        } catch (_: Exception) {
+            handleFailure(revision, "couldn't reach google sheet. tap to retry.")
         }
     }
 
@@ -611,7 +643,7 @@ object FinanceRepository : WidgetSpec<FinanceData> {
         }
     }
 
-    private fun buildData(): FinanceData {
+    @Synchronized private fun buildData(): FinanceData {
         val groups = holdingsList.groupBy { it.groupName }
         val accounts = groups.map { (groupName, list) ->
             val totals = portfolioTotals(list)
@@ -637,13 +669,9 @@ object FinanceRepository : WidgetSpec<FinanceData> {
         )
     }
 
-    private fun handleFailure(message: String) {
-        val current = _state.value
-        if (current is WidgetState.Stale) {
-            Log.d(TAG, "Retaining stale finance data on error")
-        } else {
-            _state.value = WidgetState.Error(message)
-        }
+    @Synchronized private fun handleFailure(revision: Long, message: String) {
+        if (revision != sheetRevision || _state.value is WidgetState.Stale) return
+        _state.value = WidgetState.Error(message)
     }
 
     private fun loadSavedData(context: Context) {
@@ -681,7 +709,8 @@ object FinanceRepository : WidgetSpec<FinanceData> {
             }
             holdingsList.clear()
             holdingsList.addAll(loaded)
-            sheetUrlConfigured = sheet.text.orEmpty()
+            val url = sheet.text.orEmpty()
+            if (url != sheetUrlConfigured) replaceSheet(url)
             isLoaded = true
         } catch (e: Exception) {
             // JSONException messages quote the input, so log the type only (hard rule 6).
@@ -694,20 +723,23 @@ object FinanceRepository : WidgetSpec<FinanceData> {
         isStorageLocked = true
         holdingsList.clear()
         watchlistItems.clear()
-        sheetUrlConfigured = ""
+        replaceSheet("")
         _state.value = WidgetState.Error(UNLOCK_FAILED_MESSAGE)
     }
 
     private fun saveData(
-        context: Context,
+        context: Context?,
         holdings: List<FinanceHolding> = holdingsList,
         sheetUrl: String = sheetUrlConfigured,
+        restoring: Boolean = false,
     ): Boolean {
         if (!mayWrite(isLoaded, isStorageLocked)) {
             Log.w(TAG, "Not saving: the saved portfolio hasn't been read yet")
             return false
         }
         return try {
+            if (persist != null) return persist(holdings, sheetUrl)
+            if (context == null) return false
             val arr = JSONArray()
             for (h in holdings) {
                 val obj = JSONObject().apply {
@@ -725,12 +757,18 @@ object FinanceRepository : WidgetSpec<FinanceData> {
 
             val store = SharedPrefsStore(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
             val cipher = KeystoreSecretsManager.fieldCipher
-            val savedHoldings = SecureFields.write(store, cipher, KEY_HOLDINGS_ENC, KEY_HOLDINGS_JSON, arr.toString())
-            val savedSheet = savedHoldings && SecureFields.write(store, cipher, KEY_SHEET_URL_ENC, KEY_SHEET_URL, sheetUrl)
-            if (!savedSheet) Log.w(TAG, "Couldn't save finance data")
-            savedSheet
+            val fields = mapOf(
+                KEY_HOLDINGS_ENC to cipher.encrypt(arr.toString()),
+                KEY_SHEET_URL_ENC to sheetUrl.takeIf { it.isNotEmpty() }?.let(cipher::encrypt),
+                KEY_HOLDINGS_JSON to null,
+                KEY_SHEET_URL to null
+            )
+            commitFields(store, fields) { true }
+        } catch (e: RollbackFailed) {
+            if (restoring) throw e
+            false
         } catch (e: Exception) {
-            Log.w(TAG, "Couldn't save finance data: ${e.javaClass.simpleName}")
+            if (context != null) Log.w(TAG, "Couldn't save finance data: ${e.javaClass.simpleName}")
             false
         }
     }

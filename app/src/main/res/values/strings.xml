@@ -97,7 +97,14 @@
     <string name="backup_skip_sheet">the sheet link is invalid. restore the rest without changing your link?</string>
     <string name="finance_invalid_sheet">invalid link. paste the full spreadsheet or csv link.</string>
     <string name="backup_parse_failed">couldn\'t read that file. pick a backup you shared from meena.</string>
-    <string name="backup_import_failed">couldn\'t import backup</string>
+    <string name="backup_import_failed">couldn\'t restore the backup. try again.</string>
+    <string name="backup_recovery_failed">restore stopped. check your settings and money before trying again.</string>
+    <string name="backup_too_large">choose a backup up to 8 mb or a spending json file up to 16 mb.</string>
+    <string name="backup_export_too_large">backup exceeds 8 mb</string>
+    <string name="backup_without_transactions">save without transactions and export them separately as json from spending?</string>
+    <string name="spending_file_saved">spending file saved. keep it private.</string>
+    <string name="spending_file_failed">couldn\'t save spending. check storage and try again.</string>
+    <string name="finance_save_failed">couldn\'t save your portfolio. check storage and try again.</string>
 
     <!-- Quick Panel -->
     <string name="quick_panel_title">quick panel</string>

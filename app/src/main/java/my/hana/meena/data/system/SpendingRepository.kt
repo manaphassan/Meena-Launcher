@@ -171,9 +171,11 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
         scope.launch { storage.load(store(context)) }
     }
 
+    internal fun hasTransactions(raw: String) = storage.hasTransactions(raw)
     fun validTransactionsJson(raw: String): Boolean = storage.validTransactionsJson(raw)
     fun validBudgetsJson(raw: String): Boolean = storage.validBudgetsJson(raw)
     fun exportJson(): String = storage.exportJson()
+    internal fun jsonParts(maxBytes: Int) = storage.jsonParts(maxBytes)
     fun importJson(context: Context, jsonString: String): Boolean = storage.importJson(store(context), jsonString)
     fun exportCsv(): String = storage.exportCsv()
 
@@ -417,6 +419,9 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
         return addTransaction(context, bank, bankCode, merchant, channel, amount, transactionId)
     }
 
+    internal fun restore(context: Context, transactions: String?, budgets: String?, next: () -> Boolean) =
+        storage.restore(store(context), transactions, budgets, next)
+
     internal fun loadForBackup(context: Context): Boolean {
         val prefs = store(context)
         return storage.load(prefs) && storage.loadBudgets(prefs)
@@ -573,9 +578,36 @@ internal class SpendingStorage(private val cipher: FieldCipher) {
         json.decodeFromString(budgetSerializer, raw)
     }.getOrNull()?.takeIf { limits -> limits.all { (key, value) -> key.isNotBlank() && value.isFinite() && value > 0 } }
 
+    fun hasTransactions(raw: String) = decode(raw)?.isNotEmpty() == true
     fun validTransactionsJson(raw: String): Boolean = decode(raw) != null
     fun validBudgetsJson(raw: String): Boolean = decodeBudgets(raw) != null
     fun exportJson(): String = json.encodeToString(txSerializer, transactions)
+
+    // Capture one immutable history so new notifications cannot shift part boundaries.
+    fun jsonParts(maxBytes: Int): Sequence<String> {
+        val rows = transactions
+        return sequence {
+            var part = StringBuilder("[")
+            var bytes = 2 // brackets
+            for (row in rows) {
+                val encoded = json.encodeToString(SpendingTransaction.serializer(), row)
+                val size = encoded.toByteArray().size
+                if (size + 2 > maxBytes) throw FileTooLarge()
+                if (bytes > 2 && bytes + 1 + size > maxBytes) {
+                    yield(part.append(']').toString())
+                    part = StringBuilder("[")
+                    bytes = 2
+                }
+                if (bytes > 2) {
+                    part.append(',')
+                    bytes++
+                }
+                part.append(encoded)
+                bytes += size
+            }
+            yield(part.append(']').toString())
+        }
+    }
 
     private inner class SavedField<T : Any>(
         private val enc: String,
@@ -639,12 +671,37 @@ internal class SpendingStorage(private val cipher: FieldCipher) {
         return true
     }
 
+    private fun merge(rows: List<SpendingTransaction>, imported: List<SpendingTransaction>): List<SpendingTransaction> {
+        val merged = uniqueRows(rows + imported)
+        return if (merged.size == rows.size) rows else merged.sortedByDescending { it.timestamp }
+    }
+
     fun importJson(store: PlainStore, raw: String): Boolean {
         val imported = decode(raw) ?: return false
-        return edit(store) { rows ->
-            val merged = uniqueRows(rows + imported)
-            if (merged.size == rows.size) rows else merged.sortedByDescending { it.timestamp }
+        return edit(store) { merge(it, imported) }
+    }
+
+    // Hold the same lock as notification writes until finance succeeds or the old fields are back.
+    @Synchronized fun restore(store: BatchStore, raw: String?, budgets: String?, next: () -> Boolean): Boolean {
+        if (raw == null && budgets == null) return next()
+        if (!load(store) || !loadBudgets(store)) return false
+        val rows = if (raw == null) transactions else merge(transactions, decode(raw) ?: return false)
+        val limits = if (budgets == null) budgetState.value else budgetState.value + (decodeBudgets(budgets) ?: return false)
+        val changes = buildMap<String, String?> {
+            if (rows != transactions) {
+                put(KEY_ENC, cipher.encrypt(json.encodeToString(txSerializer, rows)))
+                put(KEY_PLAIN, null)
+            }
+            if (limits != budgetState.value) {
+                put(KEY_BUDGET_ENC, cipher.encrypt(json.encodeToString(budgetSerializer, limits)))
+                put(KEY_BUDGET_PLAIN, null)
+            }
         }
+        if (changes.isEmpty()) return next()
+        if (!commitFields(store, changes, next)) return false
+        if (rows != transactions) publish(rows)
+        budgetState.value = limits
+        return true
     }
 
     fun add(

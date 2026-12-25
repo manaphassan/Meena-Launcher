@@ -65,6 +65,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -2781,7 +2783,7 @@ private fun FinanceAccountSettings(
 ) {
     val context = LocalContext.current
     // Settings can open before the money page has read the saved portfolio; read it here too.
-    LaunchedEffect(Unit) { FinanceRepository.ensureLoaded(context) }
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { FinanceRepository.ensureLoaded(context) } }
     val financeState by FinanceRepository.state.collectAsState()
     val data: my.hana.meena.data.finance.FinanceData? = when (val s = financeState) {
         is my.hana.meena.ui.widgets.WidgetState.Ready -> s.data
@@ -2797,6 +2799,21 @@ private fun FinanceAccountSettings(
     var newGroup by remember { mutableStateOf("mplus") }
     var holdingToDelete by remember { mutableStateOf<my.hana.meena.data.finance.FinanceHolding?>(null) }
 
+    val financeSaveFailed = stringResource(R.string.finance_save_failed)
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    fun save(write: () -> Boolean, onSaved: () -> Unit = {}) {
+        if (saving) return
+        saving = true
+        scope.launch {
+            try {
+                val saved = withContext(Dispatchers.IO) { runCatching(write).getOrDefault(false) }
+                if (saved) onSaved() else my.hana.meena.ui.components.MetroMessage.show(financeSaveFailed)
+            } finally {
+                saving = false
+            }
+        }
+    }
     if (holdingToDelete != null) {
         val holding = holdingToDelete!!
         MetroDialog(
@@ -2805,7 +2822,7 @@ private fun FinanceAccountSettings(
             confirmText = stringResource(R.string.action_yes),
             dismissText = stringResource(R.string.action_no),
             onConfirm = {
-                FinanceRepository.removeHolding(context, holding.id)
+                save({ FinanceRepository.removeHolding(context, holding.id) })
                 holdingToDelete = null
             },
             onDismiss = { holdingToDelete = null }
@@ -2926,6 +2943,7 @@ private fun FinanceAccountSettings(
 
         OutlinedTextField(
             value = newSymbol,
+            readOnly = saving,
             onValueChange = { newSymbol = it },
             label = { Text(stringResource(R.string.finance_symbol_label), style = MaterialTheme.typography.labelSmall) },
             modifier = Modifier.fillMaxWidth(),
@@ -2945,6 +2963,7 @@ private fun FinanceAccountSettings(
         ) {
             OutlinedTextField(
                 value = newShares,
+                readOnly = saving,
                 onValueChange = { newShares = it },
                 label = { Text(stringResource(R.string.finance_units_label), style = MaterialTheme.typography.labelSmall) },
                 modifier = Modifier.weight(1f),
@@ -2960,6 +2979,7 @@ private fun FinanceAccountSettings(
 
             OutlinedTextField(
                 value = newAvgCost,
+                readOnly = saving,
                 onValueChange = { newAvgCost = it },
                 label = { Text(stringResource(R.string.finance_cost_label), style = MaterialTheme.typography.labelSmall) },
                 modifier = Modifier.weight(1f),
@@ -2980,6 +3000,7 @@ private fun FinanceAccountSettings(
         ) {
             OutlinedTextField(
                 value = newPrice,
+                readOnly = saving,
                 onValueChange = { newPrice = it },
                 label = { Text(stringResource(R.string.finance_price_label), style = MaterialTheme.typography.labelSmall) },
                 modifier = Modifier.weight(1f),
@@ -2995,6 +3016,7 @@ private fun FinanceAccountSettings(
 
             OutlinedTextField(
                 value = newGroup,
+                readOnly = saving,
                 onValueChange = { newGroup = it },
                 label = { Text(stringResource(R.string.finance_account_label), style = MaterialTheme.typography.labelSmall) },
                 modifier = Modifier.weight(1f),
@@ -3016,22 +3038,18 @@ private fun FinanceAccountSettings(
                 // No price typed: leave it empty (0) for the sheet to fill, rather than pretending it equals the cost.
                 val price = newPrice.toDoubleOrNull() ?: 0.0
                 if (newSymbol.isNotBlank() && shares > 0.0) {
-                    FinanceRepository.addHolding(
-                        context,
-                        my.hana.meena.data.finance.FinanceHolding(
-                            symbol = newSymbol.trim().uppercase(),
-                            name = newSymbol.trim().uppercase(),
-                            shares = shares,
-                            averageCost = cost,
-                            currentPrice = price,
-                            currency = settingsState.currencyCode,
-                            groupName = newGroup.trim().ifBlank { "portfolio" }
-                        )
+                    val symbol = newSymbol.trim().uppercase()
+                    val holding = my.hana.meena.data.finance.FinanceHolding(
+                        symbol = symbol, name = symbol, shares = shares, averageCost = cost,
+                        currentPrice = price, currency = settingsState.currencyCode,
+                        groupName = newGroup.trim().ifBlank { "portfolio" }
                     )
-                    newSymbol = ""
-                    newShares = ""
-                    newAvgCost = ""
-                    newPrice = ""
+                    save({ FinanceRepository.addHolding(context, holding) }) {
+                        newSymbol = ""
+                        newShares = ""
+                        newAvgCost = ""
+                        newPrice = ""
+                    }
                 }
             },
             containerColor = my.hana.meena.theme.MeenaAccentFill,
@@ -3056,6 +3074,7 @@ private fun FinanceAccountSettings(
 
         OutlinedTextField(
             value = sheetUrlInput,
+            readOnly = saving,
             onValueChange = { sheetUrlInput = it },
             label = { Text(stringResource(R.string.finance_sheet_link), style = MaterialTheme.typography.labelSmall) },
             modifier = Modifier.fillMaxWidth(),
@@ -3080,7 +3099,7 @@ private fun FinanceAccountSettings(
                 onClick = {
                     val link = sheetUrlInput.trim()
                     if (my.hana.meena.data.preferences.validSheetLink(link)) {
-                        FinanceRepository.setSheetUrl(context, link)
+                        save({ FinanceRepository.setSheetUrl(context, link) })
                     } else {
                         my.hana.meena.ui.components.MetroMessage.show(invalidLink)
                     }
@@ -3094,8 +3113,7 @@ private fun FinanceAccountSettings(
             if (sheetUrlInput.isNotBlank()) {
                 my.hana.meena.ui.components.MetroButton(
                     onClick = {
-                        sheetUrlInput = ""
-                        FinanceRepository.setSheetUrl(context, "")
+                        save({ FinanceRepository.setSheetUrl(context, "") }) { sheetUrlInput = "" }
                     },
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
                 ) {

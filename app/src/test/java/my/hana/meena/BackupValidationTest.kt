@@ -5,6 +5,15 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.encodeToString
 import my.hana.meena.data.model.MeenaUserSettings
 import my.hana.meena.data.preferences.parseBackup
+import my.hana.meena.data.preferences.readBackup
+import my.hana.meena.data.preferences.MAX_BACKUP_BYTES
+import my.hana.meena.data.system.FileTooLarge
+import my.hana.meena.data.preferences.restoreSections
+import my.hana.meena.data.system.readLimitedUtf8
+import my.hana.meena.data.system.RollbackFailed
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -12,6 +21,60 @@ import org.junit.Test
 
 class BackupValidationTest {
     private val backupJson = Json { encodeDefaults = true }
+
+    @Test fun spendingFilesAboveTheEnvelopeLimitRestoreOnlyTransactions() {
+        val row = """{"id":"one","bank":"test","bankCode":"t","merchant":"shop","channel":"card","amount":1.0,"timestamp":1,"formattedTime":"t"}"""
+        val raw = "[$row" + " ".repeat(MAX_BACKUP_BYTES) + "]"
+        val plan = requireNotNull(parseBackup(readBackup(raw.byteInputStream())))
+        assertEquals(raw, plan.transactions)
+        assertNull(plan.settings)
+        assertNull(plan.holdings)
+        assertNull(plan.budgets)
+        assertNull(plan.sheetUrl)
+        assertNull(parseBackup("[{}]"))
+        assertThrows(FileTooLarge::class.java) { readBackup(("{" + " ".repeat(MAX_BACKUP_BYTES)).byteInputStream()) }
+    }
+
+    @Test fun streamLimitCountsBytesAndStopsAtFirstExcessByte() {
+        assertEquals("é", readLimitedUtf8("é".byteInputStream(), 2))
+        val input = ByteArray(10000).inputStream()
+        assertThrows(IllegalArgumentException::class.java) { readLimitedUtf8(input, 2) }
+        assertEquals(9997, input.available())
+    }
+
+    @Test fun failedOrThrowingSectionRestoresOriginalSettings() = runBlocking {
+        var settings = "before"
+        for (throws in listOf(false, true)) {
+            val result = restoreSections({ settings = "after" }, { settings = "before" }) {
+                if (throws) error("write failed")
+                false
+            }
+            assertEquals(false, result)
+            assertEquals("before", settings)
+        }
+        assertEquals(true, restoreSections({ settings = "after" }, { settings = "before" }) { true })
+        assertEquals("after", settings)
+    }
+
+    @Test fun failedInitialSaveDoesNotUndoAnUncommittedChange() = runBlocking {
+        assertEquals(false, restoreSections({ error("save failed") }, { throw AssertionError("unexpected undo") }) {
+            throw AssertionError("unexpected next write")
+        })
+    }
+
+    @Test fun cancellationAfterSaveRollsBackAndPropagates() {
+        var undos = 0
+        assertThrows(CancellationException::class.java) {
+            runBlocking { restoreSections({}, { undos++ }) { throw CancellationException() } }
+        }
+        assertEquals(1, undos)
+    }
+
+    @Test fun incompleteRecoveryIsNotAnOrdinaryFailure() {
+        assertThrows(RollbackFailed::class.java) {
+            runBlocking { restoreSections({}, { error("disk full") }) { false } }
+        }
+    }
 
     @Test fun badLegacySheetCanBeRecoveredOnlyWithExplicitOptIn() {
         val raw = """{"meena_backup_version":1,"settings":{"isLeftHanded":true},"finance_sheet_url":"not a url"}"""

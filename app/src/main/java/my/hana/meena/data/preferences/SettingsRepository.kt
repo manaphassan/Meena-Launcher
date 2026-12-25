@@ -9,8 +9,20 @@ import androidx.datastore.preferences.preferencesDataStore
 import my.hana.meena.data.model.MeenaUserSettings
 import my.hana.meena.data.system.KeystoreSecretsManager
 import my.hana.meena.data.system.SpendingRepository
+import my.hana.meena.data.system.RollbackFailed
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import my.hana.meena.data.finance.FinanceHolding
 import my.hana.meena.data.finance.FinanceRepository
+import my.hana.meena.data.finance.FinanceRepositoryCore
+import my.hana.meena.data.system.readLimitedUtf8
+import my.hana.meena.data.system.FileTooLarge
+import java.io.InputStream
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import my.hana.meena.data.finance.parseHoldingsJson
 import java.net.URI
 import kotlinx.coroutines.flow.Flow
@@ -66,6 +78,9 @@ internal fun validSheetLink(link: String): Boolean = runCatching {
 
 internal fun parseBackup(raw: String, skipInvalidSheet: Boolean = false): BackupPlan? {
     return try {
+        if (raw.firstOrNull { !it.isWhitespace() } == '[') {
+            return if (SpendingRepository.hasTransactions(raw)) BackupPlan(transactions = raw) else null
+        }
         val root = json.parseToJsonElement(raw).jsonObject
         val version = root["meena_backup_version"]
         if (version == null) return BackupPlan(settings = parseSettings(root))
@@ -97,11 +112,60 @@ internal fun parseBackup(raw: String, skipInvalidSheet: Boolean = false): Backup
     }
 }
 
-class SettingsRepository(private val context: Context) {
+internal const val MAX_BACKUP_BYTES = 8 * 1024 * 1024
+internal const val MAX_SPENDING_BYTES = 16 * 1024 * 1024
+
+internal fun readBackup(input: InputStream): String {
+    val stream = input.buffered()
+    stream.mark(1)
+    val spending = stream.read() == '['.code
+    stream.reset()
+    return readLimitedUtf8(stream, if (spending) MAX_SPENDING_BYTES else MAX_BACKUP_BYTES)
+}
+private val restoreMutex = Mutex()
+
+internal suspend fun restoreSections(
+    save: suspend () -> Unit,
+    undo: suspend () -> Unit,
+    remaining: () -> Boolean
+): Boolean {
+    var saved = false
+    var complete = false
+    try {
+        save()
+        saved = true
+        complete = remaining()
+        return complete
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: RollbackFailed) {
+        throw e
+    } catch (_: Exception) {
+        return false
+    } finally {
+        if (saved && !complete) {
+            try {
+                undo()
+            } catch (_: Exception) {
+                throw RollbackFailed()
+            }
+        }
+    }
+}
+
+class SettingsRepository internal constructor(
+    private val context: Context,
+    private val store: DataStore<Preferences>
+) {
+    constructor(context: Context) : this(context, context.dataStore)
 
     private val KEY_SETTINGS_JSON = stringPreferencesKey("key_user_settings_json")
 
-    val userSettingsFlow: Flow<MeenaUserSettings> = context.dataStore.data.map { preferences ->
+    // A queued emission can contain settings that were rolled back. Read the final
+    // value under the restore lock before any observer can act on shortcut changes.
+    val userSettingsFlow: Flow<MeenaUserSettings> = store.data.map {
+        restoreMutex.withLock { store.data.first() }
+    }.distinctUntilChanged().map { preferences ->
         val rawJson = preferences[KEY_SETTINGS_JSON]
         if (rawJson != null) {
             try {
@@ -116,7 +180,7 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun saveSettings(settings: MeenaUserSettings) {
         val serialized = json.encodeToString(settings)
-        context.dataStore.edit { preferences ->
+        store.edit { preferences ->
             preferences[KEY_SETTINGS_JSON] = serialized
         }
     }
@@ -141,44 +205,66 @@ class SettingsRepository(private val context: Context) {
      * and finance holdings. The format is a JSON object with named sections
      * so each can be restored independently.
      */
-    fun exportFullBackup(settings: MeenaUserSettings): String {
+    fun exportFullBackup(settings: MeenaUserSettings, includeTransactions: Boolean = true): String {
         FinanceRepository.ensureLoaded(context)
         check(!FinanceRepository.isStorageLocked && SpendingRepository.loadForBackup(context))
         val backup = buildJsonObject {
             put("meena_backup_version", JsonPrimitive(1))
             put("settings", json.parseToJsonElement(json.encodeToString(settings)))
-            put("spending_transactions", JsonPrimitive(SpendingRepository.exportJson()))
+            if (includeTransactions) {
+                val history = SpendingRepository.jsonParts(MAX_BACKUP_BYTES).singleOrNull() ?: throw FileTooLarge()
+                put("spending_transactions", JsonPrimitive(history))
+            }
             put("spending_budgets", JsonPrimitive(
                 json.encodeToString(SpendingRepository.budgetSerializer, SpendingRepository.budgets())
             ))
             put("finance_holdings", JsonPrimitive(FinanceRepository.exportHoldingsJson()))
             put("finance_sheet_url", JsonPrimitive(FinanceRepository.getSheetUrl()))
         }
-        return json.encodeToString(JsonObject.serializer(), backup)
+        val encoded = json.encodeToString(JsonObject.serializer(), backup)
+        if (encoded.toByteArray().size > MAX_BACKUP_BYTES) throw FileTooLarge()
+        return encoded
     }
 
-    /**
-     * Import a full backup. Detects whether the JSON is a full backup (has
-     * "meena_backup_version") or a legacy settings-only backup, and handles both.
-     */
-    internal suspend fun applyBackup(plan: BackupPlan): Boolean {
-        return try {
-            if ((plan.transactions != null || plan.budgets != null) && !SpendingRepository.loadForBackup(context)) return false
-            if (plan.holdings != null || plan.sheetUrl != null) {
-                if (!FinanceRepository.restoreFinance(context, plan.holdings, plan.sheetUrl)) return false
+    internal suspend fun applyBackup(
+        plan: BackupPlan,
+        finance: FinanceRepositoryCore = FinanceRepository,
+        restoreSpending: (String?, String?, () -> Boolean) -> Boolean = { rows, budgets, next ->
+            SpendingRepository.restore(context, rows, budgets, next)
+        }
+    ): Boolean = restoreMutex.withLock {
+        // Once the first write starts, finish recovery even if the activity goes away.
+        withContext(NonCancellable) {
+            var previous: String? = null
+            var replacement: String? = null
+            restoreSections(save = {
+                plan.settings?.let { settings ->
+                    val encoded = json.encodeToString(settings)
+                    store.edit {
+                        previous = it[KEY_SETTINGS_JSON]
+                        it[KEY_SETTINGS_JSON] = encoded
+                    }
+                    replacement = encoded
+                }
+            }, undo = {
+                if (replacement != null) store.edit {
+                    // Never overwrite a newer edit from another screen.
+                    check(it[KEY_SETTINGS_JSON] == replacement)
+                    val original = previous
+                    if (original == null) it.remove(KEY_SETTINGS_JSON) else it[KEY_SETTINGS_JSON] = original
+                }
+            }) {
+                restoreSpending(plan.transactions, plan.budgets) {
+                    (plan.holdings == null && plan.sheetUrl == null) ||
+                        finance.restoreFinance(context, plan.holdings, plan.sheetUrl)
+                }
             }
-            plan.settings?.let { saveSettings(it) }
-            if (plan.transactions != null && !SpendingRepository.importJson(context, plan.transactions)) return false
-            if (plan.budgets != null && !SpendingRepository.importBudgets(context, plan.budgets)) return false
-            true
-        } catch (e: Exception) {
-            false
         }
     }
 
     suspend fun removeGeminiLeftovers() {
         KeystoreSecretsManager.deleteLegacyGeminiKey(context)
-        context.dataStore.edit { preferences ->
+        store.edit { preferences ->
             val rawJson = preferences[KEY_SETTINGS_JSON] ?: return@edit
             if (!rawJson.contains("\"gemini") && !rawJson.contains("widget-today-summary")) return@edit
             val parsed = runCatching { json.decodeFromString<MeenaUserSettings>(rawJson) }.getOrNull() ?: return@edit

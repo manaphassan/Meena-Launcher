@@ -1,9 +1,7 @@
 package my.hana.meena.data.system
 
-import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import kotlinx.serialization.Serializable
-
 import kotlinx.serialization.json.Json
 
 internal object NotesTools {
@@ -90,17 +88,7 @@ internal object NotesTools {
         }
     }
 
-    fun read(input: InputStream): String {
-        val bytes = ByteArrayOutputStream()
-        val buffer = ByteArray(8192)
-        while (true) {
-            val count = input.read(buffer)
-            if (count == -1) break
-            require(count > 0 && bytes.size() + count <= MAX_BYTES)
-            bytes.write(buffer, 0, count)
-        }
-        return bytes.toByteArray().decodeToString(throwOnInvalidSequence = true)
-    }
+    fun read(input: InputStream): String = readLimitedUtf8(input, MAX_BYTES)
 
     /** Match each local copy at most once, including its flags. Reimporting the same file adds nothing. */
     fun merge(local: List<Note>, incoming: List<Note>): List<Note>? {

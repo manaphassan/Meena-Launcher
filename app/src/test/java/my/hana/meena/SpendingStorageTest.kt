@@ -2,6 +2,15 @@ package my.hana.meena
 
 import my.hana.meena.data.system.FieldCipher
 import my.hana.meena.data.system.PlainStore
+import my.hana.meena.data.system.BatchStore
+import my.hana.meena.data.system.commitFields
+import my.hana.meena.data.preferences.MAX_BACKUP_BYTES
+import my.hana.meena.data.preferences.MAX_SPENDING_BYTES
+import my.hana.meena.data.preferences.parseBackup
+import my.hana.meena.data.preferences.readBackup
+import my.hana.meena.data.preferences.restoreSections
+import my.hana.meena.data.system.SpendingTransaction
+import kotlinx.coroutines.runBlocking
 import my.hana.meena.data.system.SpendingRepository
 import my.hana.meena.data.system.SpendingStorage
 import org.junit.Assert.assertEquals
@@ -27,6 +36,58 @@ class SpendingStorageTest {
     }
     private val storage = SpendingStorage(cipher)
     private val row = """{"id":"old","bank":"b","bankCode":"b","merchant":"m","channel":"c","amount":2.0,"timestamp":1,"formattedTime":"t"}"""
+
+    private var failNext = false
+    private val batch = object : BatchStore, PlainStore by store {
+        override fun commit(values: Map<String, String?>): Boolean {
+            values.forEach { (key, value) -> if (value == null) fields.remove(key) else fields[key] = value }
+            // SharedPreferences may change its memory cache even when disk persistence fails.
+            if (failNext) { failNext = false; return false }
+            return true
+        }
+    }
+
+    @Test fun failedPortfolioBatchKeepsBothOldFieldsAndSkipsPublication() {
+        fields["holdings"] = "old"
+        fields["sheet"] = "link"
+        failNext = true
+        val changes = mapOf("holdings" to "new", "sheet" to null)
+        assertFalse(commitFields(batch, changes) { error("must not advance") })
+        assertEquals(mapOf("holdings" to "old", "sheet" to "link"), fields)
+    }
+
+    @Test fun failedFinalCommitRestoresAllEarlierSections() = runBlocking {
+        var settings = "original"
+        assertTrue(storage.importJson(store, "[$row]"))
+        val original = fields.toMap()
+        val incoming = row.replace("old", "new")
+        val restored = restoreSections({ settings = "imported" }, { settings = "original" }) {
+            storage.restore(batch, "[$incoming]", """{"food":45}""") {
+                failNext = true
+                commitFields(batch, mapOf("sheet" to "new")) { true }
+            }
+        }
+        assertFalse(restored)
+        assertEquals("original", settings)
+        assertEquals(original, fields)
+        assertEquals("old", storage.transactions.single().id)
+        assertTrue(storage.budgetsFlow.value.isEmpty())
+    }
+
+    @Test fun failedFinanceStepUndoesSpendingAndBudgetsIncludingNewKeys() {
+        assertTrue(storage.setBudget(store, "food", 12.0))
+        val before = fields.toMap()
+        val budgets = """{"food":45}"""
+        assertFalse(storage.restore(batch, "[$row]", budgets) { false })
+        assertEquals(before, fields)
+        assertTrue(storage.transactions.isEmpty())
+        assertEquals(12.0, storage.budgetsFlow.value["food"])
+        assertTrue(storage.restore(batch, "[$row]", budgets) { true })
+        val fresh = SpendingStorage(cipher)
+        assertTrue(fresh.load(store) && fresh.loadBudgets(store))
+        assertEquals("old", fresh.transactions.single().id)
+        assertEquals(45.0, fresh.budgetsFlow.value["food"])
+    }
 
     @Test fun legacyZeroDoesNotBlockHistoryOrEnableNewZeroPayments() {
         val zero = row.replace("2.0", "0.0")
@@ -136,6 +197,38 @@ class SpendingStorageTest {
         assertEquals(50, storage.transactions.map { it.id }.toSet().size)
         assertTrue(storage.add(null, "b", "b", "m", "c", 1.0, "same"))
         assertFalse(storage.add(null, "b", "b", "m", "c", 1.0, "same"))
+    }
+
+    @Test fun fullSizePartsRoundTripThroughTheBackupReader() {
+        val merchant = "café".repeat(200)
+        val rows = List(15_000) { index ->
+            SpendingTransaction("id-$index", "bank", "b", merchant, "card", 1.0, 20_000L - index, "t")
+        }
+        assertTrue(storage.edit(null) { rows })
+        val restored = SpendingStorage(cipher)
+        val sizes = storage.jsonParts(MAX_SPENDING_BYTES).map { part ->
+            val bytes = part.toByteArray()
+            assertTrue(bytes.size <= MAX_SPENDING_BYTES)
+            val plan = requireNotNull(parseBackup(readBackup(bytes.inputStream())))
+            assertTrue(restored.restore(batch, plan.transactions, plan.budgets) { true })
+            bytes.size
+        }.toList()
+        assertEquals(2, sizes.size)
+        assertTrue(sizes.first() > MAX_BACKUP_BYTES)
+        assertEquals(rows, restored.transactions)
+    }
+
+    @Test fun jsonPartsRespectUtf8BytesAndMergeIndependently() {
+        repeat(3) { assertTrue(storage.add(null, "bank", "b", "café", "card", 1.0, "item-$it")) }
+        val limit = storage.exportJson().toByteArray().size / 2
+        val parts = storage.jsonParts(limit).toList()
+        assertEquals(3, parts.size)
+        val fresh = SpendingStorage(cipher)
+        for (part in parts.reversed()) {
+            assertTrue(part.toByteArray().size <= limit)
+            repeat(2) { assertTrue(fresh.importJson(store, part)) }
+        }
+        assertEquals(storage.transactions.toSet(), fresh.transactions.toSet())
     }
 
     @Test fun csvPreservesCommasQuotesAndLineBreaks() {

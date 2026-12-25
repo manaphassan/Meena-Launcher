@@ -96,6 +96,9 @@ import androidx.compose.ui.unit.sp
 import my.hana.meena.data.preferences.SettingsRepository
 import my.hana.meena.data.preferences.BackupPlan
 import my.hana.meena.data.preferences.parseBackup
+import my.hana.meena.data.preferences.readBackup
+import my.hana.meena.data.system.FileTooLarge
+import my.hana.meena.data.system.RollbackFailed
 import my.hana.meena.data.system.NotificationRepository
 import my.hana.meena.data.system.QuickPanelHardwareHelper
 import my.hana.meena.theme.MeenaBorderSubtle
@@ -558,6 +561,8 @@ fun MeenaHomeScreen(
     }
 
     val backupImportFailedMsg = stringResource(R.string.backup_import_failed)
+    val recoveryFailedMsg = stringResource(R.string.backup_recovery_failed)
+    val tooLargeMsg = stringResource(R.string.backup_too_large)
     val backupRestoredMsg = stringResource(R.string.backup_restored)
     val backupParseFailedMsg = stringResource(R.string.backup_parse_failed)
     val backupSavedMsg = stringResource(R.string.backup_shared)
@@ -586,13 +591,53 @@ fun MeenaHomeScreen(
         }
     }
 
+    var settingsDestination by remember { mutableStateOf<String?>(null) }
+    var isSettingsOpen by remember { mutableStateOf(false) }
+    var offerSeparateExport by remember { mutableStateOf(false) }
+    fun exportBackup(includeTransactions: Boolean) {
+        coroutineScope.launch {
+            try {
+                pendingBackupJson = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    settingsRepository.exportFullBackup(userSettings, includeTransactions)
+                }
+                exportBackupLauncher.launch(if (includeTransactions) "meena-backup.json" else "meena-without-transactions.json")
+            } catch (_: FileTooLarge) {
+                pendingBackupJson = null
+                if (includeTransactions) offerSeparateExport = true
+                else my.hana.meena.ui.components.MetroMessage.show(backupSaveFailedMsg)
+            } catch (_: Exception) {
+                pendingBackupJson = null
+                my.hana.meena.ui.components.MetroMessage.show(backupSaveFailedMsg)
+            }
+        }
+    }
+    if (offerSeparateExport) {
+        MetroDialog(
+            title = stringResource(R.string.backup_export_too_large),
+            message = stringResource(R.string.backup_without_transactions),
+            confirmText = stringResource(R.string.action_yes),
+            dismissText = stringResource(R.string.action_no),
+            onConfirm = { offerSeparateExport = false; exportBackup(false) },
+            onDismiss = { offerSeparateExport = false }
+        )
+    }
+
     var recoveryPlan by remember { mutableStateOf<BackupPlan?>(null) }
     fun restore(plan: BackupPlan) {
         coroutineScope.launch {
-            val success = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                settingsRepository.applyBackup(plan)
+            val message = try {
+                val restored = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    settingsRepository.applyBackup(plan)
+                }
+                if (restored) {
+                    isSettingsOpen = false
+                    settingsDestination = null
+                    backupRestoredMsg
+                } else backupImportFailedMsg
+            } catch (_: RollbackFailed) {
+                recoveryFailedMsg
             }
-            my.hana.meena.ui.components.MetroMessage.show(if (success) backupRestoredMsg else backupImportFailedMsg)
+            my.hana.meena.ui.components.MetroMessage.show(message)
         }
     }
     recoveryPlan?.let { plan ->
@@ -613,7 +658,7 @@ fun MeenaHomeScreen(
         coroutineScope.launch {
             try {
                 val jsonText = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    context.contentResolver.openInputStream(uri)?.use(::readBackup)
                 }
                 if (jsonText.isNullOrBlank()) {
                     my.hana.meena.ui.components.MetroMessage.show(backupImportFailedMsg)
@@ -628,6 +673,8 @@ fun MeenaHomeScreen(
                     }
                     if (recoveryPlan == null) my.hana.meena.ui.components.MetroMessage.show(backupParseFailedMsg)
                 }
+            } catch (_: FileTooLarge) {
+                my.hana.meena.ui.components.MetroMessage.show(tooLargeMsg)
             } catch (e: Exception) {
                 my.hana.meena.ui.components.MetroMessage.show(backupImportFailedMsg)
             }
@@ -714,7 +761,6 @@ fun MeenaHomeScreen(
     val hubMoneyListState = rememberLazyListState()
     val hubAppsListState = rememberLazyListState()
 
-    var isSettingsOpen by remember { mutableStateOf(false) }
     var settingsInitialTab by remember { mutableStateOf("widgets") }
     var isActionCenterOpen by remember { mutableStateOf(false) }
     var isWeatherDetailOpen by remember { mutableStateOf(false) }
@@ -727,7 +773,6 @@ fun MeenaHomeScreen(
     var toolForward by remember { mutableStateOf(true) }
     var returnTool by remember { mutableStateOf<CoreTool?>(null) }
     var mathQuery by remember { mutableStateOf("") }
-    var settingsDestination by remember { mutableStateOf<String?>(null) }
     fun closeTool() {
         toolForward = false
         tool = returnTool
@@ -1401,9 +1446,6 @@ fun MeenaHomeScreen(
             enter = slideInVertically(initialOffsetY = { it }),
             exit = slideOutVertically(targetOffsetY = { it })
         ) {
-            val backupSharedMsg = stringResource(R.string.backup_shared)
-            val backupShareFailedMsg = stringResource(R.string.backup_share_failed)
-
             SettingsScreen(
                 currentSettings = userSettings,
                 initialTab = settingsInitialTab,
@@ -1411,19 +1453,7 @@ fun MeenaHomeScreen(
                 onSaveSettings = { updated ->
                     coroutineScope.launch { settingsRepository.saveSettings(updated) }
                 },
-                onExportBackup = {
-                    coroutineScope.launch {
-                        try {
-                            pendingBackupJson = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                settingsRepository.exportFullBackup(userSettings)
-                            }
-                            exportBackupLauncher.launch("meena-backup.json")
-                        } catch (_: Exception) {
-                            pendingBackupJson = null
-                            my.hana.meena.ui.components.MetroMessage.show(backupSaveFailedMsg)
-                        }
-                    }
-                },
+                onExportBackup = { exportBackup(true) },
                 onImportBackup = {
                     importBackupLauncher.launch("application/json")
                 },

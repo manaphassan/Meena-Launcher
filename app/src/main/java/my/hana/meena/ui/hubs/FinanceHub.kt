@@ -28,7 +28,10 @@ import my.hana.meena.ui.components.metroFeatherIn
 import my.hana.meena.ui.components.sensitive
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
+import my.hana.meena.data.preferences.MAX_SPENDING_BYTES
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -125,8 +129,8 @@ fun FinanceHub(
 
     // Initialize repositories on entry
     LaunchedEffect(Unit) {
-        FinanceRepository.initialize(context)
         FinanceRepository.baseCurrency = settings.currencyCode
+        withContext(Dispatchers.IO) { FinanceRepository.initialize(context) }
     }
     LaunchedEffect(settings.rateCurrencies, settings.currencyCode) {
         ExchangeRateRepository.initialize(context, settings.rateCurrencies, settings.currencyCode)
@@ -177,13 +181,14 @@ fun FinanceHub(
             confirmText = stringResource(R.string.action_yes),
             dismissText = stringResource(R.string.action_no),
             onConfirm = {
-                FinanceRepository.resetPortfolioStorage(context)
+                spendingEdits.launch(Dispatchers.IO) { FinanceRepository.resetPortfolioStorage(context) }
                 showResetPortfolioDialog = false
             },
             onDismiss = { showResetPortfolioDialog = false }
         )
     }
 
+    val financeSaveFailed = stringResource(R.string.finance_save_failed)
     if (holdingToDelete != null) {
         val holding = holdingToDelete!!
         MetroDialog(
@@ -192,7 +197,10 @@ fun FinanceHub(
             confirmText = stringResource(R.string.action_yes),
             dismissText = stringResource(R.string.action_no),
             onConfirm = {
-                FinanceRepository.removeHolding(context, holding.id)
+                spendingEdits.launch {
+                    val saved = withContext(Dispatchers.IO) { FinanceRepository.removeHolding(context, holding.id) }
+                    if (!saved) my.hana.meena.ui.components.MetroMessage.show(financeSaveFailed)
+                }
                 holdingToDelete = null
             },
             onDismiss = { holdingToDelete = null }
@@ -333,6 +341,55 @@ fun FinanceHub(
         item { Spacer(modifier = Modifier.height(80.dp)) }
     }
 
+    val savedFile = stringResource(R.string.spending_file_saved)
+    val fileFailed = stringResource(R.string.spending_file_failed)
+    var parts by remember { mutableStateOf<Iterator<String>?>(null) }
+    var partNumber by remember { mutableIntStateOf(0) }
+    fun saveFile(uri: android.net.Uri?, json: Boolean) {
+        if (uri == null) {
+            if (partNumber > 1) my.hana.meena.ui.components.MetroMessage.show(fileFailed)
+            parts = null
+            partNumber = 0
+            return
+        }
+        val pending = parts
+        spendingEdits.launch {
+            try {
+                val more = withContext(Dispatchers.IO) {
+                    val content = if (json) checkNotNull(pending).next() else SpendingRepository.exportCsv()
+                    checkNotNull(context.contentResolver.openOutputStream(uri)).bufferedWriter().use { it.write(content) }
+                    json && pending?.hasNext() == true
+                }
+                if (more) {
+                    partNumber++
+                    return@launch
+                }
+                my.hana.meena.ui.components.MetroMessage.show(savedFile)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                my.hana.meena.ui.components.MetroMessage.show(fileFailed)
+            }
+            parts = null
+            partNumber = 0
+        }
+    }
+    val saveJson = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
+        saveFile(it, json = true)
+    }
+    val saveCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) {
+        saveFile(it, json = false)
+    }
+    LaunchedEffect(partNumber) {
+        if (partNumber > 0) try {
+            saveJson.launch("meena-spending-$partNumber.json")
+        } catch (_: android.content.ActivityNotFoundException) {
+            parts = null
+            partNumber = 0
+            my.hana.meena.ui.components.MetroMessage.show(fileFailed)
+        }
+    }
+
     // Spending detail sub-page overlay
     if (isSpendingDetailOpen) {
         SpendingDetailPage(
@@ -342,26 +399,17 @@ fun FinanceHub(
             allTransactions = liveTransactions,
             onBack = { isSpendingDetailOpen = false },
             onExportJson = {
-                val exported = SpendingRepository.exportJson()
-                try {
-                    val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                        type = "application/json"
-                        putExtra(android.content.Intent.EXTRA_TEXT, exported)
-                        putExtra(android.content.Intent.EXTRA_SUBJECT, "meena-spending.json")
-                    }
-                    context.startActivity(android.content.Intent.createChooser(shareIntent, null))
-                } catch (_: Exception) {}
+                if (parts == null) {
+                    parts = SpendingRepository.jsonParts(MAX_SPENDING_BYTES).iterator()
+                    partNumber = 1
+                }
             },
             onExportCsv = {
-                val exported = SpendingRepository.exportCsv()
-                try {
-                    val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                        type = "text/csv"
-                        putExtra(android.content.Intent.EXTRA_TEXT, exported)
-                        putExtra(android.content.Intent.EXTRA_SUBJECT, "meena-spending.csv")
-                    }
-                    context.startActivity(android.content.Intent.createChooser(shareIntent, null))
-                } catch (_: Exception) {}
+                if (parts == null) try {
+                    saveCsv.launch("meena-spending.csv")
+                } catch (_: android.content.ActivityNotFoundException) {
+                    my.hana.meena.ui.components.MetroMessage.show(fileFailed)
+                }
             },
             onDeleteTransaction = { txId ->
                 editSpending(removed) { SpendingRepository.deleteTransaction(context, txId) }

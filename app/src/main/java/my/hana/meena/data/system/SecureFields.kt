@@ -70,10 +70,33 @@ object SecureFields {
     }
 }
 
+internal interface BatchStore : PlainStore {
+    fun commit(values: Map<String, String?>): Boolean
+}
+
+internal class RollbackFailed : Exception()
+
+/** A failed commit can still change the preferences cache. Restore it on either failure. */
+internal fun commitFields(store: BatchStore, values: Map<String, String?>, next: () -> Boolean): Boolean {
+    val previous = values.keys.associateWith(store::get)
+    var complete = false
+    try {
+        complete = store.commit(values) && next()
+        return complete
+    } finally {
+        if (!complete && !runCatching { store.commit(previous) }.getOrDefault(false)) throw RollbackFailed()
+    }
+}
+
 /** Uses commit() so callers know each write reached disk before erasing anything. */
 // The KTX edit {} returns nothing, and these callers need commit()'s result.
 @android.annotation.SuppressLint("UseKtx")
-class SharedPrefsStore(private val prefs: SharedPreferences) : PlainStore {
+class SharedPrefsStore(private val prefs: SharedPreferences) : BatchStore {
+    override fun commit(values: Map<String, String?>): Boolean {
+        val editor = prefs.edit()
+        values.forEach { (key, value) -> editor.putString(key, value) }
+        return editor.commit()
+    }
     override fun get(key: String): String? = prefs.getString(key, null)
     override fun put(key: String, value: String): Boolean = prefs.edit().putString(key, value).commit()
     override fun remove(key: String): Boolean = prefs.edit().remove(key).commit()
