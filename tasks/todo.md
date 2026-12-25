@@ -1,5 +1,15 @@
 # Release checks
 
+## 1.1.2 (17) — GitHub
+
+- [x] Update app version, changelog, README, roadmap and distribution notes.
+- [x] Build both debug flavors. 459 unit tests passed per flavor. Live debug lint: 0 errors, 7 warnings. Live release lint: 0 errors, 4 warnings.
+- [x] Before the version bump: 39 Android tests passed in isolated demo QA on the TECNO KL8. The separate document-picker test restored 8,500 synthetic records.
+- [x] Signed live APK and AAB built. APK signer and permissions match public 1.1.1. ZIP and ARM64 ELF alignment verified at 16 KiB. AAB verified with the same JAR warnings as 1.1.1; local only, no Play validation.
+- [x] Owner approved option D: commits, tag, push, GitHub APK publication and live upgrade. TECNO KL8 updated from 1.1.1 in place. Install date and default home preserved; startup smoke test passed. No Play upload.
+
+## 1.0.0 (13) — historical checks
+
 - [x] Unit-test recognized outgoing payments, rejection of other currencies and duplicate event IDs. Existing rows lack currency metadata; changing the base currency does not convert them.
 - [x] Verify storage, backup validation, CSV, budget and historical metric unit tests.
 - [x] Build debug, demo benchmark and live release APK/AAB. 387 unit tests per flavor passed; live debug and release lint: 0 errors, 10 warnings.

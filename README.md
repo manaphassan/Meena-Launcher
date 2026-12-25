@@ -10,7 +10,7 @@
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.4.21-purple.svg?style=flat-square&logo=kotlin" alt="Kotlin 2.4.21"></a>
   <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/Jetpack_Compose-2026.09-green.svg?style=flat-square&logo=jetpackcompose" alt="Jetpack Compose 2026.09"></a>
   <a href="https://developer.android.com"><img src="https://img.shields.io/badge/Android-7.0%20to%2016-blue.svg?style=flat-square&logo=android" alt="Android 7.0 to 16"></a>
-  <img src="https://img.shields.io/badge/version-1.1.1-black.svg?style=flat-square" alt="Version 1.1.1">
+  <img src="https://img.shields.io/badge/version-1.1.2-black.svg?style=flat-square" alt="Version 1.1.2">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-black.svg?style=flat-square" alt="Apache 2.0"></a>
 </p>
 
@@ -73,7 +73,7 @@ Notes supports search, pinned checklists and archiving. Removing a note on Today
 - notes, spending and holdings encrypted with android keystore
 - weather uses approximate location (~1 km), never precise
 - notification text, health data and balances stay on the phone
-- backup is a json file you control
+- backup is a json file you control. if the full backup exceeds 8 MiB, save the backup without transactions, then open **money → spending → export as json**. save every numbered file (up to 16 MiB each). restore the main backup and each spending file through **settings → system → backup and restore → import a backup**. transactions merge by id. csv is for spreadsheets, not restore. keep these unencrypted files private.
 
 full details: [privacy policy](docs/privacy-policy.md)
 
@@ -93,9 +93,9 @@ authentic windows phone motion: turnstile page transitions, panoramic parallax h
 
 ## install
 
-download `Meena-1.1.1.apk` from [releases](https://github.com/manaphassan/Meena-Launcher/releases/latest) and open it on your phone (android 7.0+, arm). pick meena as your home app when asked.
+download the latest published `Meena-*.apk` from [releases](https://github.com/manaphassan/Meena-Launcher/releases/latest) and open it on your phone (android 7.0+, arm). pick meena as your home app when asked.
 
-**Upgrading from the public 0.2.5 release?** The signing certificate changed after that release. Android will not install 1.1.1 over it. Uninstalling clears local data. Keep the old app installed until you have verified a backup of anything you need. Older backups may not include all data. Keep exported JSON private; it is not encrypted.
+**Upgrading from the public 0.2.5 release?** The signing certificate changed after that release. Android will not install current releases over it. Uninstalling clears local data. Keep the old app installed until you have verified a backup of anything you need. Older backups may not include all data. Keep exported JSON private; it is not encrypted.
 
 not on google play yet — coming january 2027.
 
@@ -103,11 +103,11 @@ not on google play yet — coming january 2027.
 
 ## build from source
 
-android studio, jdk 17, android sdk 36.
+android studio, jdk 17, android sdk 37.
 
 ```bash
 ./gradlew assembleLiveDebug          # debug build
-./gradlew testDebugUnitTest          # 320 unit tests
+./gradlew testDebugUnitTest :app:testDemoDebugUnitTest  # live and demo unit tests
 ./gradlew assembleLiveRelease        # release apk (needs keystore.properties)
 ```
 

@@ -3,6 +3,13 @@
 All notable changes to Meena. Dates are when the work landed on `main`.
 Versions follow `versionName` in `app/build.gradle.kts`.
 
+## 1.1.2 (25 December 2026)
+
+- Portfolio edits run off the main thread. Failed saves keep the previous holdings and sheet link, and late responses from an old sheet no longer replace the current state.
+- If a restore fails during a write, Meena tries to undo earlier changes and warns if recovery is incomplete. Settings closes after a successful restore.
+- General backups are limited to 8 MiB. For larger histories, save the backup without transactions, then export spending as numbered JSON files of up to 16 MiB each. Import the main backup and each part separately. CSV is for spreadsheets only. Keep all exports private.
+- Compass readings use singular and plural units. No new permissions, dependencies or data migration. Install over 1.1.1 without uninstalling.
+
 ## 1.1.1 (24 December 2026)
 
 - Clock seconds refresh only the visible clock. Time-based briefing, forecast, alarm and favourite updates now follow minute boundaries. The briefing refreshes its spending day at midnight.

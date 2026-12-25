@@ -1,5 +1,6 @@
-meena core 1.1.1
-- clock seconds no longer refresh unrelated widgets every second
-- the briefing updates spending at midnight
-- the optional sun path follows the time without a constant pulse
-- install over 1.1.0 without uninstalling. no new permissions.
+meena core 1.1.2
+- portfolio edits keep the previous values if saving fails
+- failed restores try to undo earlier changes
+- save large spending histories as numbered json files and import each part separately
+- save csv files directly for spreadsheets
+- keep exported files private. no new permissions.
