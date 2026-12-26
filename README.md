@@ -28,7 +28,21 @@ meena is a free android launcher that turns your phone into a daily companion. n
 
 **a briefing** reads your calendar, weather, steps and spending, then writes you a short story: *"morning. 3 events today. 28 degrees, partly cloudy. standup in 28m."*
 
-**spending tracker** auto-categorises bank notifications (food, transport, shopping) with a donut chart, 6-month trend line, and monthly forecasts. all encrypted on your phone.
+**Money → today tiles** lets you pin available funds, spending, monthly budget, review or individual accounts. Select small, medium, wide or off, then save. Wide spending includes a seven-day chart. Review appears only when entries need attention. Account amounts are estimates or last-entered snapshots, never live bank readings. Hide amounts or use the privacy veil to hide financial tiles. Hiding the Money hub also hides its tiles.
+
+**estimated available** in Money starts with each account’s last entered amount. It is not a live bank balance. Use **add account** for a bank, e-wallet, cash, savings, investment cash or credit card. Only confirmed movements recorded after that account’s last confirmation affect the estimate. Included accounts are totalled separately by currency. Card payments increase debt; repayments reduce it. Card debt and credit never count as available funds.
+
+Tap an account → **confirm balance** to see its breakdown, enter the actual balance and review the difference. Saving adds a dated confirmation without creating spending or replacing the original opening record. **Undo last confirmation** recalculates from the previous amount. Unassigned alerts and missing notifications can make estimates incomplete. With Spending off, only saved amounts are shown. Accounts and confirmations are encrypted on this phone, are not in manual backups, and are erased on uninstall.
+
+**money movements** appears in Money when Spending is on. Edit an account and choose **banking app** to suggest it for future alerts. Link only one account per app. Recognised incoming credits and reloads are recorded only for linked apps in the configured spending currency. Tap an entry to check the source and destination. **Confirm transfer** removes the debit from spending without deleting either alert; **undo link** restores it. Matched alerts must have the same amount and currency within 30 minutes. Matching is a suggestion, not proof. For old records, verify the currency yourself. This does not move money or update your opening amounts.
+
+**spending tracker** recognises outgoing payments in supported English and Malay bank alerts. It can miss payments and is not a bank statement. Tap today, this month, a chart point or a category in **money → spending** to see the recorded entries. **Next chart** cycles through seven days, six months, top categories and configured category budgets. Live tiles rotate automatically unless motion is reduced.
+
+**find transactions** in Money → Spending searches the local history by merchant, bank, amount, category or confirmed account. Combine filters for source, type, review status and an inclusive date range. Tap a top merchant in spending details to see its entries for that period.
+
+**monthly budget** sets a repeating overall limit for the selected currency. Category limits are separate for each currency. Older limits without a currency stay saved but inactive: select the right currency, open the category and save its limit to activate it. The daily allowance divides remaining funds by the days left including today and rounds down. The forecast projects spending at the current pace; it is not a recorded payment. Spending totals and budgets omit known foreign currencies. Older payments without a currency count toward the selected currency.
+
+In **money → spending**, open **review entries** to check suspicious labels and possible duplicates across all dates. **Keep** dismisses an individual warning; **exclude** leaves the entry in the JSON backup but out of totals and CSV. Use **excluded entries → restore entry** to count it again. Check both times and sources against your statement. **Confirm duplicate** excludes the selected entry from totals and CSV, but keeps both records in encrypted storage and JSON backups. **Keep both** dismisses the suggestion without changing totals. Expand a reviewed entry in the full list to **undo review**. Older builds ignore review decisions and can count both entries.
 
 **five themes**: dark (pure black), charcoal (dark grey), midnight (deep navy), light, paper (for e-ink). ten accent colours from the original windows phone palette. transparent tiles that show your wallpaper through.
 
@@ -41,7 +55,7 @@ meena is a free android launcher that turns your phone into a daily companion. n
 | **today** | clock, weather, briefing, favourite tiles (unlimited, mixed sizes), prayer times, calendar with sub-page, health, notes, games, people mosaic, screen time, quick actions |
 | **inbox** | now playing with controls, chats, email, alerts from notifications, swipe to dismiss, inline reply |
 | **news** | rss feeds you pick, with pictures and a reader view |
-| **money** | markets chart, exchange rates, portfolio from google sheets, spending tracker with donut chart and trend line |
+| **money** | markets chart, exchange rates, portfolio from google sheets, spending glance with daily bars, monthly trends and category shares |
 | **apps** | search, letter index, sort by name or category, notification badges, icon packs |
 
 ### meena core
@@ -73,7 +87,7 @@ Notes supports search, pinned checklists and archiving. Removing a note on Today
 - notes, spending and holdings encrypted with android keystore
 - weather uses approximate location (~1 km), never precise
 - notification text, health data and balances stay on the phone
-- backup is a json file you control. if the full backup exceeds 8 MiB, save the backup without transactions, then open **money → spending → export as json**. save every numbered file (up to 16 MiB each). restore the main backup and each spending file through **settings → system → backup and restore → import a backup**. transactions merge by id. csv is for spreadsheets, not restore. keep these unencrypted files private.
+- backup is a json file you control. if the full backup exceeds 8 MiB, save the backup without transactions, then open **money → spending → export as json**. save every numbered file (up to 16 MiB each). restore the main backup and each spending file through **settings → system → backup and restore → import a backup**. transactions merge by id. spending json includes incoming alerts and movement links, but not account names or opening amounts. older versions can count transfers and credits as spending. csv is for spreadsheets, not restore. keep these unencrypted files private.
 
 full details: [privacy policy](docs/privacy-policy.md)
 

@@ -1,13 +1,10 @@
 package my.hana.meena.data.system
 
 import android.content.Context
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import my.hana.meena.data.finance.moneyAccountStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
@@ -23,6 +20,29 @@ import java.util.GregorianCalendar
 import java.util.Locale
 import java.util.UUID
 
+// Keep overall limits in the existing encrypted, backed-up budget map, never in category lists.
+private const val MONTHLY_PREFIX = "@monthly:"
+internal fun monthlyLimitKey(currency: String) = MONTHLY_PREFIX + currency.uppercase(Locale.ROOT)
+private const val CATEGORY_PREFIX = "@category:"
+internal fun categoryLimitKey(currency: String, category: String) = "$CATEGORY_PREFIX${currency.uppercase(Locale.ROOT)}:$category"
+
+// Unscoped limits are kept for explicit confirmation, never relabelled on a currency switch.
+internal fun categoryLimits(budgets: Map<String, Double>, currency: String? = null): Map<String, Double> {
+    if (currency == null) return budgets.filterKeys { !it.startsWith(MONTHLY_PREFIX) && !it.startsWith(CATEGORY_PREFIX) }
+    val prefix = categoryLimitKey(currency, "")
+    return budgets.filterKeys { it.startsWith(prefix) }.mapKeys { it.key.removePrefix(prefix) }
+}
+
+internal fun List<SpendingTransaction>.spendingTotal() = sumOf { it.amount.toBigDecimal() }.toDouble()
+
+internal enum class DuplicateDecision { EXCLUDE, KEEP_BOTH, UNDO }
+
+@Serializable
+enum class EntryDecision { KEEP, EXCLUDE }
+
+@Serializable
+data class DuplicateReview(val partnerId: String, val excluded: Boolean, val keepBoth: Boolean)
+
 @Serializable
 data class SpendingTransaction(
     val id: String,
@@ -34,8 +54,42 @@ data class SpendingTransaction(
     val timestamp: Long,
     val formattedTime: String,
     val category: String = "other",
-    val monthKey: String = ""
+    val monthKey: String = "",
+    // Omit the default to preserve the serialized identity of legacy timestamp collisions.
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val review: DuplicateReview? = null,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val entryDecision: EntryDecision? = null,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val movement: Movement? = null
 )
+
+internal fun SpendingTransaction.needsReview(): Boolean =
+    movement?.confirmed != true && review == null && entryDecision == null && (merchant.equals(bank, ignoreCase = true) || suspiciousMerchant(merchant))
+
+/** Separate alerts have different event IDs. These pairs are for review, never automatic removal. */
+internal fun possibleDuplicates(rows: List<SpendingTransaction>): Map<String, SpendingTransaction> {
+    val pending = mutableMapOf<Pair<String?, Double>, SpendingTransaction>()
+    val matches = mutableMapOf<String, SpendingTransaction>()
+    for (row in rows.sortedBy { it.timestamp }) {
+        if (row.movement?.confirmed == true || row.review != null || row.entryDecision != null || row.amount <= 0 || row.timestamp < 0) continue
+        val merchant = row.merchant.trim().lowercase()
+        val key = row.movement?.currency to row.amount
+        if (merchant == "your payment method") {
+            pending[key] = row
+            continue
+        }
+        if (merchant != "card transaction" && (merchant.isBlank() || !merchant.equals(row.bank.trim(), ignoreCase = true))) continue
+        val earlier = pending.remove(key) ?: continue
+        if (earlier.id == row.id || row.timestamp - earlier.timestamp > 30 * 60_000L) continue
+        matches[earlier.id] = row
+        matches[row.id] = earlier
+    }
+    return matches
+}
 
 /** Monthly spending summary computed from stored transactions. */
 data class SpendingMonth(
@@ -105,7 +159,6 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
     override val defaultRefreshMinutes = 0
 
     private const val PREFS_NAME = "meena_spending"
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val monthFormat = SimpleDateFormat("yyyy-MM", Locale.US)
     private val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
@@ -155,8 +208,20 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
     )
 
     private val storage = SpendingStorage(KeystoreSecretsManager.fieldCipher)
-    private val _allTransactions get() = storage.transactions
+    private val _allTransactions get() = storage.counted
     val state = storage.state
+    internal val excludedEntries = storage.excludedEntries
+    internal val movements = storage.movements
+
+    internal fun route(context: Context, row: SpendingTransaction, source: String?, destination: String?, receiptId: String?): Boolean {
+        val accounts = moneyAccountStore(context).load() ?: return false
+        return storage.route(store(context), row, accounts, source, destination, receiptId)
+    }
+
+    internal fun undoRoute(context: Context, row: SpendingTransaction) = storage.undoRoute(store(context), row)
+
+    internal fun reviewEntry(context: Context, id: String, decision: EntryDecision?) =
+        storage.reviewEntry(store(context), id, decision)
     var isOptedIn: Boolean
         get() = storage.isOptedIn
         set(value) { storage.isOptedIn = value }
@@ -167,9 +232,7 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
     private fun store(context: Context) =
         SharedPrefsStore(context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
 
-    fun load(context: Context) {
-        scope.launch { storage.load(store(context)) }
-    }
+    internal fun loadMovements(context: Context): Boolean = storage.load(store(context))
 
     internal fun hasTransactions(raw: String) = storage.hasTransactions(raw)
     fun validTransactionsJson(raw: String): Boolean = storage.validTransactionsJson(raw)
@@ -189,10 +252,15 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
         transactionId: String? = null
     ): Boolean = storage.add(context?.let(::store), bank, bankCode, merchant, channel, amount, transactionId)
 
+    internal fun reviewDuplicate(context: Context, id: String, partnerId: String, decision: DuplicateDecision) =
+        storage.review(store(context), id, partnerId, decision)
+
     fun deleteTransaction(context: Context? = null, id: String): Boolean =
         storage.edit(context?.let(::store)) { rows ->
             val index = rows.indexOfFirst { it.id == id }
-            if (index < 0) null else rows.toMutableList().apply { removeAt(index) }
+            if (index < 0 || rows[index].movement?.confirmed == true) null else rows.filterNot { it.id == id }.map {
+                if (it.review?.partnerId == id) it.copy(review = null) else it
+            }
         }
 
     fun recategorise(context: Context? = null, id: String, newCategory: String): Boolean =
@@ -334,9 +402,9 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
     }
 
     /** Filter transactions for a specific period key. */
-    fun transactionsForPeriod(period: SpendingPeriod, key: String): List<SpendingTransaction> {
+    fun transactionsForPeriod(period: SpendingPeriod, key: String, rows: List<SpendingTransaction> = _allTransactions): List<SpendingTransaction> {
         val week = if (period == SpendingPeriod.WEEK) weekRange(key) else LongRange.EMPTY
-        return _allTransactions.filter { tx ->
+        return rows.filter { tx ->
             when (period) {
                 SpendingPeriod.DAY -> dayFormat.format(Date(tx.timestamp)) == key
                 SpendingPeriod.WEEK -> tx.timestamp in week
@@ -347,18 +415,18 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
     }
 
     /** Build a summary for any period. */
-    fun periodSummary(period: SpendingPeriod, key: String): SpendingSummary {
-        val txs = transactionsForPeriod(period, key)
-        val byCategory = txs.groupBy { it.category }.mapValues { (_, v) -> v.sumOf { it.amount } }
+    fun periodSummary(period: SpendingPeriod, key: String, rows: List<SpendingTransaction> = _allTransactions): SpendingSummary {
+        val txs = transactionsForPeriod(period, key, rows)
+        val byCategory = txs.groupBy { it.category }.mapValues { it.value.spendingTotal() }
         val topMerchants = txs.groupBy { it.merchant.lowercase() }
-            .mapValues { (_, v) -> v.sumOf { it.amount } }
+            .mapValues { it.value.spendingTotal() }
             .entries.sortedByDescending { it.value }
             .take(5)
             .map { it.key to it.value }
         return SpendingSummary(
             periodKey = key,
             periodLabel = periodLabel(period, key),
-            total = txs.sumOf { it.amount },
+            total = txs.spendingTotal(),
             count = txs.size,
             byCategory = byCategory,
             topMerchants = topMerchants
@@ -375,28 +443,12 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
     }
 
     /** Percentage change vs previous period. */
-    fun vsLastPeriod(period: SpendingPeriod, key: String): Double {
-        val current = periodSummary(period, key).total
+    fun vsLastPeriod(period: SpendingPeriod, key: String, rows: List<SpendingTransaction> = _allTransactions): Double {
+        val current = transactionsForPeriod(period, key, rows).spendingTotal()
         val prevKey = navigatePeriod(period, key, -1)
-        val previous = periodSummary(period, prevKey).total
+        val previous = transactionsForPeriod(period, prevKey, rows).spendingTotal()
         return if (previous > 0) ((current - previous) / previous) * 100.0 else 0.0
     }
-
-    private val excluded = Regex(
-        """\b(?:balance|received|credited|refund\w*|revers\w*|declin\w*|denied|failed|unsuccessful|pending|request\w*|cancel\w*|otp|due|scheduled|reminder|cashback|not|attempt\w*|expired)\b""",
-        RegexOption.IGNORE_CASE
-    )
-    private val outgoing = Regex(
-        """\b(?:you (?:have )?(?:paid|spent|sent|transferred)|debited|payment (?:successful|completed|made)|successful (?:card )?purchase|purchase successful|paid (?:at|to)|anda (?:telah )?(?:membayar|memindahkan))\b""",
-        RegexOption.IGNORE_CASE
-    )
-    private val money = Regex(
-        """(?<![\p{L}\d])([a-z]{3}|rm|rp|[£€₹₩₱฿₺])\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(\.[0-9]{1,2})?(?![\d\p{L}]|[.,]\d)""",
-        RegexOption.IGNORE_CASE
-    )
-    private val currencies = mapOf("RM" to "MYR", "RP" to "IDR", "£" to "GBP", "€" to "EUR",
-        "₹" to "INR", "₩" to "KRW", "₱" to "PHP", "฿" to "THB", "₺" to "TRY")
-    private val merchantPattern = Regex("""\b(?:at|to)\s+([^.,\n]+)""", RegexOption.IGNORE_CASE)
 
     fun parseAndRecordFromNotification(
         context: Context? = null, packageName: String, title: String, text: String,
@@ -406,17 +458,16 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
         val (bank, bankCode, channel) = BANK_ALLOWLIST.entries.firstOrNull {
             it.key.equals(packageName, ignoreCase = true)
         }?.value ?: return false
-        val message = "$title $text"
-        if (excluded.containsMatchIn(message) || !outgoing.containsMatchIn(message)) return false
-        // Never infer a currency from ambiguous dollar or yen symbols, or combine two amounts.
-        if ('$' in message || '¥' in message) return false
-        val match = money.findAll(message).singleOrNull() ?: return false
-        val unit = match.groupValues[1].uppercase(Locale.ROOT)
-        if (!currencyCode.equals(currencies[unit] ?: unit, ignoreCase = true)) return false
-        val amount = (match.groupValues[2].replace(",", "") + match.groupValues[3]).toDoubleOrNull() ?: return false
-        val merchant = merchantPattern.find(text)?.groupValues?.get(1)?.trim()?.take(32)
-            ?.takeIf { it.isNotBlank() } ?: bank
-        return addTransaction(context, bank, bankCode, merchant, channel, amount, transactionId)
+        val payment = parseSpendingAlert(title, text, currencyCode)
+        val amount = payment?.amount ?: parseIncomingAlert(title, text, currencyCode) ?: return false
+        val code = currencyCode.uppercase(Locale.ROOT)
+        val linked = context?.let { moneyAccountStore(it).load() }?.singleOrNull {
+            it.linkedApp == packageName && it.currency == code
+        }
+        if (payment == null && linked == null) return false
+        val movement = Movement(code, linked?.id, incoming = payment == null)
+        return storage.add(context?.let(::store), bank, bankCode, payment?.merchant ?: bank, channel,
+            amount, transactionId, movement)
     }
 
     internal fun restore(context: Context, transactions: String?, budgets: String?, next: () -> Boolean) =
@@ -433,9 +484,7 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
     val budgetsFlow: StateFlow<Map<String, Double>> = storage.budgetsFlow
     fun budgets(): Map<String, Double> = budgetsFlow.value
 
-    fun loadBudgets(context: Context) {
-        scope.launch { storage.loadBudgets(store(context)) }
-    }
+    internal fun readBudgets(context: Context): Boolean = storage.loadBudgets(store(context))
 
     fun importBudgets(context: Context, jsonString: String): Boolean = storage.importBudgets(store(context), jsonString)
 
@@ -483,8 +532,8 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
     )
 
     /** Detect recurring transactions by looking for merchants that appear across 2+ months. */
-    fun detectRecurring(): List<RecurringTransaction> {
-        val byMerchant = _allTransactions.groupBy { it.merchant.lowercase() }
+    fun detectRecurring(rows: List<SpendingTransaction> = _allTransactions): List<RecurringTransaction> {
+        val byMerchant = rows.groupBy { it.merchant.lowercase() }
         return byMerchant.mapNotNull { (merchant, txs) ->
             if (txs.size < 2) return@mapNotNull null
             val months = txs.map { it.monthKey }.distinct()
@@ -503,6 +552,17 @@ object SpendingRepository : WidgetSpec<List<SpendingTransaction>> {
                 lastSeen = txs.maxOf { it.timestamp }
             )
         }.sortedByDescending { it.frequency }
+    }
+
+    internal data class MonthlyBreakdown(val recurring: List<RecurringTransaction>, val fixed: Double, val variable: Double)
+
+    internal fun monthlyBreakdown(rows: List<SpendingTransaction>, month: String): MonthlyBreakdown {
+        val selected = rows.filter { it.monthKey == month }
+        val merchants = selected.mapTo(mutableSetOf()) { it.merchant.lowercase() }
+        val recurring = detectRecurring(rows).filter { it.merchant in merchants }
+        val names = recurring.mapTo(mutableSetOf()) { it.merchant }
+        val (fixed, variable) = selected.partition { it.merchant.lowercase() in names }
+        return MonthlyBreakdown(recurring, fixed.spendingTotal(), variable.spendingTotal())
     }
 
     /** Total monthly fixed spending (sum of median amounts of recurring transactions). */
@@ -544,11 +604,18 @@ internal class SpendingStorage(private val cipher: FieldCipher) {
             publish(transactions)
         }
 
+    private val movementState = MutableStateFlow<List<SpendingTransaction>>(emptyList())
+    val movements = movementState.asStateFlow()
+    private val excludedState = MutableStateFlow<List<SpendingTransaction>>(emptyList())
+    val excludedEntries = excludedState.asStateFlow()
     private val _transactionsFlow = MutableStateFlow<WidgetState<List<SpendingTransaction>>>(WidgetState.NeedsSetup)
     val state: StateFlow<WidgetState<List<SpendingTransaction>>> = _transactionsFlow.asStateFlow()
 
     /** All transactions ever recorded, newest first. Loaded from encrypted storage on init. */
     @Volatile var transactions: List<SpendingTransaction> = emptyList()
+        private set
+
+    @Volatile var counted: List<SpendingTransaction> = emptyList()
         private set
 
     // Old releases used tx-<millisecond>. Preserve different purchases made in the same
@@ -559,8 +626,8 @@ internal class SpendingStorage(private val cipher: FieldCipher) {
             val existing = byId[row.id]
             if (existing == null) {
                 byId[row.id] = row
-            } else if (row.id == "tx-${row.timestamp}" && existing.copy(category = row.category) != row) {
-                val identity = json.encodeToString(SpendingTransaction.serializer(), row.copy(category = ""))
+            } else if (row.id == "tx-${row.timestamp}" && existing.copy(category = row.category, review = row.review, entryDecision = row.entryDecision, movement = row.movement) != row) {
+                val identity = json.encodeToString(SpendingTransaction.serializer(), row.copy(category = "", review = null, entryDecision = null, movement = null))
                 val id = "legacy-${UUID.nameUUIDFromBytes(identity.toByteArray())}"
                 byId.putIfAbsent(id, row.copy(id = id))
             }
@@ -570,7 +637,7 @@ internal class SpendingStorage(private val cipher: FieldCipher) {
 
     private fun decode(raw: String): List<SpendingTransaction>? = runCatching {
         val rows = json.decodeFromString(txSerializer, raw)
-        require(rows.all { it.id.isNotBlank() && it.amount.isFinite() && it.amount >= 0 })
+        require(rows.all { it.id.isNotBlank() && it.amount.isFinite() && it.amount >= 0 && it.movement?.valid(it) != false })
         uniqueRows(rows)
     }.getOrNull()
 
@@ -652,10 +719,58 @@ internal class SpendingStorage(private val cipher: FieldCipher) {
 
     private fun publish(rows: List<SpendingTransaction>) {
         transactions = rows
+        // JSON parts can arrive in either order. Never hide an orphan or a conflicting pair.
+        val excluded = rows.filter { it.entryDecision == EntryDecision.EXCLUDE && it.review == null }
+        excludedState.value = if (isOptedIn) excluded else emptyList()
+        val active = if (excluded.isEmpty()) rows else rows.filterNot { it.entryDecision == EntryDecision.EXCLUDE && it.review == null }
+        val reviewed = active.filter { it.review != null }.associateBy { it.id }
+        val ledger = if (reviewed.isEmpty()) active else active.mapNotNull { row ->
+            val review = row.review ?: return@mapNotNull row
+            val partner = reviewed[review.partnerId]
+            val other = partner?.review
+            val valid = partner != null && partner.id != row.id && partner.amount == row.amount &&
+                (row.movement == null || partner.movement == null || row.movement.currency == partner.movement.currency) &&
+                other != null && other.partnerId == row.id && other.keepBoth == review.keepBoth &&
+                if (review.keepBoth) !review.excluded && !other.excluded else review.excluded != other.excluded
+            when {
+                !valid -> row.copy(review = null)
+                review.excluded -> null
+                else -> row
+            }
+        }
+        counted = ledger.filterNot { it.movement?.incoming == true || it.movement?.transfer == true }
+        movementState.value = if (isOptedIn) movementHistory(ledger) else emptyList()
         _transactionsFlow.value = when {
             !isOptedIn -> WidgetState.NeedsSetup
-            rows.isEmpty() -> WidgetState.Empty
-            else -> WidgetState.Ready(rows, System.currentTimeMillis())
+            counted.isEmpty() -> WidgetState.Empty
+            else -> WidgetState.Ready(counted, System.currentTimeMillis())
+        }
+    }
+
+    fun reviewEntry(store: PlainStore, id: String, decision: EntryDecision?): Boolean = edit(store) { rows ->
+        val row = rows.firstOrNull { it.id == id } ?: return@edit null
+        if (row.movement?.confirmed == true || row.review != null || row.entryDecision == decision) return@edit null
+        if (row.entryDecision == EntryDecision.EXCLUDE && decision != null) return@edit null
+        rows.map { if (it.id == id) it.copy(entryDecision = decision) else it }
+    }
+
+    fun review(store: PlainStore, id: String, partnerId: String, decision: DuplicateDecision): Boolean = edit(store) { rows ->
+        val selected = counted.firstOrNull { it.id == id } ?: return@edit null
+        if (decision == DuplicateDecision.UNDO) {
+            if (selected.review?.partnerId != partnerId) return@edit null
+        } else if (possibleDuplicates(counted)[id]?.id != partnerId) return@edit null
+
+        rows.map { row ->
+            if (row.id != id && row.id != partnerId) return@map row
+            val review = when (decision) {
+                DuplicateDecision.UNDO -> null
+                else -> DuplicateReview(
+                    partnerId = if (row.id == id) partnerId else id,
+                    excluded = decision == DuplicateDecision.EXCLUDE && row.id == id,
+                    keepBoth = decision == DuplicateDecision.KEEP_BOTH
+                )
+            }
+            row.copy(review = review)
         }
     }
 
@@ -706,7 +821,7 @@ internal class SpendingStorage(private val cipher: FieldCipher) {
 
     fun add(
         store: PlainStore?, bank: String, bankCode: String, merchant: String, channel: String,
-        amount: Double, transactionId: String? = null
+        amount: Double, transactionId: String? = null, movement: Movement? = null
     ): Boolean = edit(store) { rows ->
         val id = transactionId ?: "tx-${UUID.randomUUID()}"
         if (id.isBlank() || !amount.isFinite() || amount <= 0 || rows.any { it.id == id }) return@edit null
@@ -721,8 +836,10 @@ internal class SpendingStorage(private val cipher: FieldCipher) {
             timestamp = now,
             formattedTime = timeFormat.format(Date(now)),
             category = SpendingCategory.detect(merchant),
-            monthKey = monthFormat.format(Date(now))
+            monthKey = monthFormat.format(Date(now)),
+            movement = movement
         )
+        if (movement?.valid(newTx) == false) return@edit null
         listOf(newTx) + rows
     }
 
@@ -748,14 +865,18 @@ internal class SpendingStorage(private val cipher: FieldCipher) {
 
     fun setBudget(store: PlainStore, category: String, limit: Double): Boolean {
         if (category.isBlank() || !limit.isFinite()) return false
-        return editBudgets(store) { if (limit > 0) it + (category to limit) else it - category }
+        return editBudgets(store) { saved ->
+            val legacy = category.takeIf { it.startsWith(CATEGORY_PREFIX) }?.removePrefix(CATEGORY_PREFIX)?.substringAfter(':')
+            val limits = if (category !in saved && legacy != null && legacy in categoryLimits(saved)) saved - legacy else saved
+            if (limit > 0) limits + (category to limit) else limits - category
+        }
     }
 
-    /** Export all transactions as CSV for spreadsheet import. */
+    /** Spreadsheets reflect counted spending. JSON retains both records for undo. */
     fun exportCsv(): String {
         val header = "date,time,bank,merchant,channel,category,amount"
         val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-        val rows = transactions.map { tx ->
+        val rows = counted.map { tx ->
             val date = dateFormat.format(Date(tx.timestamp))
             listOf(date, tx.formattedTime, tx.bank, tx.merchant, tx.channel, tx.category, tx.amount.toString())
                 .joinToString(",") { field ->

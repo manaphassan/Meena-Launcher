@@ -63,6 +63,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -476,6 +477,12 @@ fun MeenaHomeScreen(
         return
     }
 
+    // Restore a quick hide, but never restore a temporary reveal over a saved mask.
+    var showFinanceAmounts by if (userSettings.showFinanceAmounts) {
+        rememberSaveable { mutableStateOf(true) }
+    } else {
+        remember { mutableStateOf(false) }
+    }
     var wallpaperBitmap by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     // A small copy of the visible part of the wallpaper, for choosing how dark the overlay must be.
     var wallpaperSample by remember { mutableStateOf<IntArray?>(null) }
@@ -761,6 +768,7 @@ fun MeenaHomeScreen(
     val hubInboxListState = rememberLazyListState()
     val hubNewsListState = rememberLazyListState()
     val hubMoneyListState = rememberLazyListState()
+    var moneyTileTarget by remember { mutableStateOf<String?>(null) }
     val hubAppsListState = rememberLazyListState()
 
     var settingsInitialTab by remember { mutableStateOf("widgets") }
@@ -837,6 +845,7 @@ fun MeenaHomeScreen(
     // Home pressed while already on Meena: close what's open and go back to today.
     LaunchedEffect(homePresses) {
         if (homePresses > 0) {
+            moneyTileTarget = null
             returnTool = null
             closeTool()
             settingsDestination = null
@@ -1109,10 +1118,15 @@ fun MeenaHomeScreen(
                     .weight(1f)
                     .then(swipeDownToActionCenter)
             ) { page ->
-                val todayVisible = tool == null && activeHubs.getOrNull(pagerState.currentPage) == "today" &&
+                val unobstructed = tool == null && page == pagerState.currentPage &&
                     !isSettingsOpen && !isActionCenterOpen && !isWeatherDetailOpen && !isHealthDetailOpen &&
                     !isNearbyMapOpen && !isScannerOpen && !isNowPlayingOpen
-                val pauseTiles = !todayVisible || pagerState.isScrollInProgress || hubTodayListState.isScrollInProgress
+                val todayVisible = unobstructed && activeHubs.getOrNull(page) == "today"
+                val pauseTiles = !unobstructed || pagerState.isScrollInProgress || when (activeHubs.getOrNull(page)) {
+                    "today" -> hubTodayListState.isScrollInProgress
+                    "money" -> hubMoneyListState.isScrollInProgress
+                    else -> true
+                }
                 CompositionLocalProvider(
                     my.hana.meena.ui.components.LocalLiveTilePaused provides pauseTiles,
                     my.hana.meena.ui.components.LocalHubEnteredAt provides remember(page) { System.nanoTime() }
@@ -1143,6 +1157,14 @@ fun MeenaHomeScreen(
                     when (activeHubs.getOrNull(page)) {
                         "today" -> TodayHub(
                             settings = userSettings,
+                            showFinanceAmounts = showFinanceAmounts,
+                            onOpenMoneyTile = { tile ->
+                                val moneyIndex = activeHubs.indexOf("money")
+                                if (moneyIndex >= 0) coroutineScope.launch {
+                                    pagerState.scrollToPage(moneyIndex)
+                                    moneyTileTarget = tile
+                                }
+                            },
                             focusToday = focusToday,
                             pageVisible = todayVisible,
                             onLeaveFocus = { focusToday = false },
@@ -1259,6 +1281,11 @@ fun MeenaHomeScreen(
                         "money" -> FinanceHub(
                             settings = userSettings,
                             listState = hubMoneyListState,
+                            amountsVisible = showFinanceAmounts,
+                            tileTarget = moneyTileTarget,
+                            onTileHandled = { moneyTileTarget = null },
+                            saveMoneyTiles = { settingsRepository.saveMoneyTiles(it) },
+                            onToggleAmounts = { showFinanceAmounts = !showFinanceAmounts },
                             onOpenSettings = {
                                 settingsInitialTab = "widgets"
                                 isSettingsOpen = true
