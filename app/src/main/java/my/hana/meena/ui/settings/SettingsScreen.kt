@@ -2841,15 +2841,7 @@ private fun FinanceAccountSettings(
             style = MaterialTheme.typography.bodySmall,
             color = MeenaTextMuted
         )
-        val currencyOptions = listOf(
-            "MYR" to "rm", "USD" to "$", "EUR" to "\u20ac", "GBP" to "\u00a3",
-            "SGD" to "s$", "AUD" to "a$", "CAD" to "c$", "JPY" to "\u00a5",
-            "INR" to "\u20b9", "IDR" to "rp", "THB" to "\u0e3f", "PHP" to "\u20b1",
-            "KRW" to "\u20a9", "CNY" to "\u00a5", "HKD" to "hk$", "TWD" to "nt$",
-            "NZD" to "nz$", "CHF" to "chf", "SEK" to "kr", "NOK" to "kr",
-            "DKK" to "kr", "AED" to "aed", "SAR" to "sar", "QAR" to "qar",
-            "BRL" to "r$", "ZAR" to "r", "TRY" to "\u20ba", "PLN" to "z\u0142"
-        )
+        val currencyOptions = my.hana.meena.data.finance.moneyCurrencies
         val currentCode = settingsState.currencyCode
         SettingSegmentedRow(
             title = stringResource(R.string.finance_currency_title),

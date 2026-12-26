@@ -10,6 +10,23 @@ import my.hana.meena.data.preferences.parseBackup
 import my.hana.meena.data.preferences.readBackup
 import my.hana.meena.data.preferences.restoreSections
 import my.hana.meena.data.system.SpendingTransaction
+import my.hana.meena.data.system.possibleDuplicates
+import my.hana.meena.data.system.DuplicateDecision
+import my.hana.meena.data.system.EntryDecision
+import my.hana.meena.data.system.monthlyLimitKey
+import my.hana.meena.data.system.categoryLimits
+import my.hana.meena.data.system.categoryLimitKey
+import my.hana.meena.data.system.SpendingPeriod
+import my.hana.meena.ui.hubs.forCurrency
+import my.hana.meena.data.system.Movement
+import my.hana.meena.data.system.transferMatches
+import my.hana.meena.data.system.route
+import my.hana.meena.data.system.undoRoute
+import my.hana.meena.data.finance.MoneyAccount
+import my.hana.meena.data.finance.AccountKind
+import my.hana.meena.ui.hubs.spendingSeries
+import my.hana.meena.data.system.needsReview
+import my.hana.meena.ui.widgets.WidgetState
 import kotlinx.coroutines.runBlocking
 import my.hana.meena.data.system.SpendingRepository
 import my.hana.meena.data.system.SpendingStorage
@@ -167,6 +184,61 @@ class SpendingStorageTest {
         assertTrue(storage.transactions.isEmpty())
     }
 
+    @Test fun categoryCurrenciesAreIndependentAndLegacyRequiresAnExplicitSave() {
+        val food = categoryLimitKey("MYR", "food")
+        val usd = categoryLimitKey("USD", "food")
+        assertTrue(storage.setBudget(store, "food", 50.0))
+        assertTrue(categoryLimits(storage.budgetsFlow.value, "USD").isEmpty())
+        writable = false
+        assertFalse(storage.setBudget(store, food, 75.0))
+        assertEquals(50.0, storage.budgetsFlow.value["food"])
+        writable = true
+        assertTrue(storage.setBudget(store, food, 75.0))
+        assertTrue(storage.setBudget(store, usd, 20.0))
+        val cold = SpendingStorage(cipher)
+        assertTrue(cold.loadBudgets(store))
+        val limits = cold.budgetsFlow.value
+        assertTrue(categoryLimits(limits).isEmpty())
+        assertEquals(mapOf("food" to 75.0), categoryLimits(limits, "MYR"))
+        assertEquals(mapOf("food" to 20.0), categoryLimits(limits, "USD"))
+        assertTrue(cold.setBudget(store, usd, 0.0))
+        assertEquals(mapOf(food to 75.0), cold.budgetsFlow.value)
+    }
+
+    @Test fun historicalBreakdownUsesActualSelectedMonthAmountsAndCurrency() {
+        val rent = wallet.copy(merchant = "rent", monthKey = "2026-01", amount = 100.0, movement = Movement("MYR"))
+        val rows = listOf(rent, rent.copy(id = "b", monthKey = "2026-02", amount = 110.0),
+            rent.copy(id = "c", merchant = "shop", amount = 50.0, movement = null),
+            rent.copy(id = "d", merchant = "train", amount = 400.0, monthKey = "2026-02"),
+            rent.copy(id = "e", amount = 20.0, movement = Movement("USD"))).forCurrency("MYR")
+        val january = SpendingRepository.periodSummary(SpendingPeriod.MONTH, "2026-01", rows)
+        assertEquals(150.0, january.total, 0.0)
+        assertEquals(2, january.count)
+        assertEquals(100.0, january.topMerchants.first().second, 0.0)
+        val split = SpendingRepository.monthlyBreakdown(rows, "2026-01")
+        assertEquals(100.0, split.fixed, 0.0)
+        assertEquals(50.0, split.variable, 0.0)
+        assertEquals(240.0, SpendingRepository.vsLastPeriod(SpendingPeriod.MONTH, "2026-02", rows), 0.001)
+    }
+
+    @Test fun monthlyLimitsPersistByCurrencyWithoutBecomingCategories() {
+        val myr = monthlyLimitKey("MYR")
+        val usd = monthlyLimitKey("USD")
+        assertTrue(storage.setBudget(store, "food", 100.0))
+        assertTrue(storage.setBudget(store, myr, 800.25))
+        assertTrue(storage.setBudget(store, usd, 75.0))
+        val cold = SpendingStorage(cipher)
+        assertTrue(cold.loadBudgets(store))
+        assertEquals(mapOf("food" to 100.0), categoryLimits(cold.budgetsFlow.value))
+        assertEquals(800.25, cold.budgetsFlow.value[myr])
+        writable = false
+        assertFalse(cold.setBudget(store, myr, 0.0))
+        assertEquals(800.25, cold.budgetsFlow.value[myr])
+        writable = true
+        assertTrue(cold.setBudget(store, myr, 0.0))
+        assertEquals(mapOf("food" to 100.0, usd to 75.0), cold.budgetsFlow.value)
+    }
+
     @Test fun concurrentColdEditsPreserveExistingAndNewBudgetsOnDisk() {
         fields["budget_enc"] = cipher.encrypt("""{"old":1}""")
         val pool = Executors.newFixedThreadPool(4)
@@ -190,6 +262,248 @@ class SpendingStorageTest {
         assertTrue(SpendingRepository.validBudgetsJson("{}"))
         assertFalse(SpendingRepository.validBudgetsJson("[]"))
         assertFalse(SpendingRepository.validBudgetsJson("""{"food":-1}"""))
+    }
+
+    @Test fun duplicateReviewPairsDelayedPaymentAndCardAlertsOnceWithoutChangingRows() {
+        val rows = listOf(52.88 to 29, 21.80 to 25, 38.60 to 25).flatMapIndexed { index, (amount, delay) ->
+            val first = SpendingTransaction("pay-$index", "wallet", "w", "your payment method", "wallet", amount,
+                index * 86_400_000L, "t")
+            listOf(first, first.copy(id = "card-$index", bank = "bank", merchant = "Card Transaction",
+                timestamp = first.timestamp + delay * 60_000L))
+        }
+        val matches = possibleDuplicates(rows.reversed())
+        assertEquals(6, matches.size)
+        for (index in 0..2) {
+            assertEquals("pay-$index", matches["card-$index"]?.id)
+            assertEquals("card-$index", matches["pay-$index"]?.id)
+        }
+        assertEquals(226.56, rows.sumOf { it.amount }, 0.001)
+        assertTrue(possibleDuplicates(rows.filterNot { it.id.startsWith("card-") }).isEmpty())
+        assertTrue(storage.edit(store) { rows })
+        for (index in 0..2) {
+            assertTrue(storage.review(store, "pay-$index", "card-$index", DuplicateDecision.EXCLUDE))
+        }
+        assertEquals(6, storage.transactions.size)
+        assertEquals(3, storage.counted.size)
+        assertEquals(113.28, storage.counted.sumOf { it.amount }, 0.001)
+        assertTrue(possibleDuplicates(storage.counted).isEmpty())
+    }
+
+    @Test fun duplicateReviewDoesNotMergeOrdinaryPurchasesOrReuseAPartner() {
+        val payment = SpendingTransaction("a", "wallet", "w", "your payment method", "wallet", 52.88, 0, "t")
+        val card = payment.copy(id = "b", merchant = "bank", bank = "bank", timestamp = 30 * 60_000L)
+        for (other in listOf(card.copy(merchant = "cafe"), card.copy(timestamp = 31 * 60_000L),
+            card.copy(amount = 52.89), payment.copy(id = "b"), card.copy(id = "a"))) {
+            assertTrue(possibleDuplicates(listOf(payment, other)).isEmpty())
+        }
+        assertTrue(possibleDuplicates(listOf(payment.copy(merchant = "cafe"), card.copy(merchant = "cafe"))).isEmpty())
+        assertEquals(2, possibleDuplicates(listOf(payment, card, card.copy(id = "c"))).size)
+    }
+
+    private val wallet = SpendingTransaction("pay", "wallet", "w", "your payment method", "w", 52.88, 1, "10:27 am")
+    private val card = wallet.copy(id = "card", merchant = "card transaction", timestamp = 29 * 60_000L)
+
+    @Test fun differentCurrenciesCannotPairOrDisplaceAnotherPendingAlert() {
+        val myr = wallet.copy(movement = Movement("MYR"))
+        val usd = wallet.copy(id = "usd", timestamp = 2, movement = Movement("USD"))
+        val match = card.copy(movement = Movement("MYR"))
+        assertTrue(possibleDuplicates(listOf(usd, match)).isEmpty())
+        assertEquals(myr, possibleDuplicates(listOf(myr, usd, match))[match.id])
+        assertTrue(storage.edit(store) { listOf(usd, match) })
+        assertFalse(storage.review(store, usd.id, match.id, DuplicateDecision.EXCLUDE))
+    }
+
+    @Test fun crossCurrencyDuplicateInBackupCannotHideAPayment() {
+        val a = wallet.copy(movement = Movement("MYR"), review = my.hana.meena.data.system.DuplicateReview(card.id, true, false))
+        val b = card.copy(movement = Movement("USD"), review = my.hana.meena.data.system.DuplicateReview(wallet.id, false, false))
+        assertTrue(storage.edit(store) { listOf(a, b) })
+        val restored = SpendingStorage(cipher)
+        assertTrue(restored.importJson(store, storage.exportJson()))
+        assertEquals(listOf(a.copy(review = null), b.copy(review = null)).toSet(), restored.counted.toSet())
+    }
+
+    @Test fun confirmedDuplicateSurvivesReloadAndJsonRestoreAndCanBeUndone() {
+        assertTrue(storage.edit(store) { listOf(card, wallet) })
+        assertTrue(storage.review(store, card.id, wallet.id, DuplicateDecision.EXCLUDE))
+        val cold = SpendingStorage(cipher).apply { isOptedIn = true }
+        assertTrue(cold.load(store))
+        assertEquals(2, cold.transactions.size)
+        assertEquals("pay", (cold.state.value as WidgetState.Ready).data.single().id)
+        assertEquals(52.88, cold.counted.sumOf { it.amount }, 0.001)
+        assertEquals(2, cold.exportCsv().lines().size)
+        val backup = cold.exportJson()
+        fields.clear()
+        val restored = SpendingStorage(cipher)
+        assertTrue(restored.importJson(store, backup))
+        assertEquals("pay", restored.counted.single().id)
+        assertTrue(restored.review(store, wallet.id, card.id, DuplicateDecision.UNDO))
+        assertEquals(105.76, restored.counted.sumOf { it.amount }, 0.001)
+        assertEquals(2, possibleDuplicates(restored.counted).size)
+    }
+
+    @Test fun keepBothPersistsAndFailedOrStaleActionsCannotChangeTheCount() {
+        assertTrue(storage.edit(store) { listOf(card, wallet) })
+        writable = false
+        assertFalse(storage.review(store, wallet.id, card.id, DuplicateDecision.EXCLUDE))
+        assertEquals(listOf(card, wallet), storage.counted)
+        writable = true
+        assertTrue(storage.review(store, wallet.id, card.id, DuplicateDecision.KEEP_BOTH))
+        val cold = SpendingStorage(cipher)
+        assertTrue(cold.load(store))
+        assertEquals(2, cold.counted.size)
+        assertTrue(possibleDuplicates(cold.counted).isEmpty())
+        assertFalse(cold.review(store, card.id, wallet.id, DuplicateDecision.EXCLUDE))
+        assertTrue(cold.review(store, card.id, wallet.id, DuplicateDecision.UNDO))
+        assertTrue(cold.review(store, wallet.id, card.id, DuplicateDecision.EXCLUDE))
+        assertEquals("card", cold.counted.single().id)
+        assertTrue(cold.edit(store) { rows -> rows.filterNot { it.id == card.id } })
+        assertEquals(listOf(wallet), cold.counted)
+    }
+
+    @Test fun splitBackupCountsUnpairedRowsUntilBothPartsArrive() {
+        assertTrue(storage.edit(store) { listOf(wallet, card) })
+        assertTrue(storage.review(store, wallet.id, card.id, DuplicateDecision.EXCLUDE))
+        val parts = storage.jsonParts(storage.exportJson().toByteArray().size - 1).toList()
+        assertEquals(2, parts.size)
+        fields.clear()
+        val restored = SpendingStorage(cipher)
+        assertTrue(restored.importJson(store, parts.first()))
+        assertEquals(listOf(wallet), restored.counted)
+        assertTrue(restored.importJson(store, parts.last()))
+        assertEquals(card.id, restored.counted.single().id)
+        assertTrue(restored.review(store, card.id, wallet.id, DuplicateDecision.UNDO))
+        assertEquals(2, restored.counted.size)
+    }
+
+    @Test fun individualReviewSurvivesBackupEvenWhenNothingIsCounted() {
+        storage.isOptedIn = true
+        val promo = wallet.copy(merchant = "kepada ganjaran", amount = 6000.0)
+        assertTrue(storage.edit(store) { listOf(promo) })
+        assertTrue(promo.needsReview())
+        assertTrue(storage.reviewEntry(store, promo.id, EntryDecision.KEEP))
+        assertFalse(storage.counted.single().needsReview())
+        assertTrue(storage.reviewEntry(store, promo.id, EntryDecision.EXCLUDE))
+        assertTrue(storage.counted.isEmpty())
+        assertEquals(1, storage.exportCsv().lines().size)
+        val backup = storage.exportJson()
+        fields.clear()
+        val cold = SpendingStorage(cipher).apply { isOptedIn = true }
+        assertTrue(cold.importJson(store, backup))
+        assertEquals(promo.merchant, cold.excludedEntries.value.single().merchant)
+        assertTrue(cold.counted.isEmpty())
+        writable = false
+        assertFalse(cold.reviewEntry(store, promo.id, null))
+        assertTrue(cold.counted.isEmpty())
+        writable = true
+        assertTrue(cold.reviewEntry(store, promo.id, null))
+        assertEquals(listOf(promo), cold.counted)
+        assertTrue(cold.excludedEntries.value.isEmpty())
+    }
+
+    @Test fun singleReviewCannotInvalidateAConfirmedDuplicate() {
+        assertTrue(storage.edit(store) { listOf(wallet, card) })
+        assertTrue(storage.review(store, card.id, wallet.id, DuplicateDecision.EXCLUDE))
+        assertFalse(storage.reviewEntry(store, wallet.id, EntryDecision.EXCLUDE))
+        assertEquals(1, storage.counted.size)
+        assertTrue(storage.review(store, wallet.id, card.id, DuplicateDecision.UNDO))
+        assertTrue(storage.reviewEntry(store, wallet.id, EntryDecision.EXCLUDE))
+        assertFalse(storage.review(store, card.id, wallet.id, DuplicateDecision.EXCLUDE))
+        assertEquals(listOf(card), storage.counted)
+    }
+
+    @Test fun glanceUsesOnlyCountedPaymentsAfterReviewAndRestore() {
+        val now = java.util.GregorianCalendar(2026, 0, 2, 12, 0)
+        val first = wallet.copy(timestamp = now.timeInMillis, monthKey = "2026-01", category = "food")
+        val second = card.copy(timestamp = now.timeInMillis + 60_000L, monthKey = "2026-01", category = "food")
+        val promo = first.copy(id = "promo", amount = 6000.0, merchant = "kepada ganjaran", category = "other")
+        assertTrue(storage.edit(store) { listOf(second, first, promo) })
+        assertTrue(storage.review(store, second.id, first.id, DuplicateDecision.EXCLUDE))
+        assertTrue(storage.reviewEntry(store, promo.id, EntryDecision.EXCLUDE))
+        val glance = spendingSeries(storage.counted, now)
+        assertEquals(52.88, glance.days.last().total, 0.001)
+        assertEquals(1, glance.months.last().count)
+        assertEquals(mapOf("food" to 52.88), glance.categories)
+        assertTrue(storage.reviewEntry(store, promo.id, null))
+        assertEquals(6052.88, spendingSeries(storage.counted, now).months.last().total, 0.001)
+    }
+
+    private val mae = MoneyAccount("mae", "daily", AccountKind.BANK, "MYR", 100000, 1, true)
+    private val tng = MoneyAccount("tng", "wallet", AccountKind.WALLET, "MYR", 2000, 1, true)
+    private val accounts = listOf(mae, tng)
+    private val debit = wallet.copy(merchant = "TNG eWallet", amount = 100.0, movement = Movement("MYR", "mae"))
+    private val credit = card.copy(merchant = "", amount = 100.0, movement = Movement("MYR", "tng", incoming = true))
+
+    @Test fun matchRequiresExplicitConfirmationAndCanBeUndoneAfterRestore() {
+        storage.isOptedIn = true
+        assertTrue(storage.edit(store) { listOf(credit, debit) })
+        assertEquals(listOf(debit), storage.counted)
+        assertEquals(credit, transferMatches(storage.movements.value)[debit.id])
+        writable = false
+        assertFalse(storage.route(store, debit, accounts, mae.id, tng.id, credit.id))
+        assertEquals(listOf(debit), storage.counted)
+        writable = true
+        assertTrue(storage.route(store, debit, accounts, mae.id, tng.id, credit.id))
+        assertTrue(storage.counted.isEmpty())
+        assertEquals(1, storage.movements.value.size)
+        assertEquals(2, storage.transactions.size)
+        assertEquals(1, storage.exportCsv().lines().size)
+        assertFalse(storage.route(store, debit, accounts, mae.id, null, null))
+        val backup = storage.exportJson()
+        fields.clear()
+        val cold = SpendingStorage(cipher).apply { isOptedIn = true }
+        assertTrue(cold.importJson(store, backup))
+        val transfer = cold.movements.value.single()
+        assertEquals(tng.id, transfer.movement?.destination)
+        assertTrue(cold.undoRoute(store, transfer))
+        assertEquals(listOf(debit), cold.counted)
+        assertEquals(2, cold.movements.value.size)
+    }
+
+    @Test fun ambiguousDifferentCurrencyLateAndSameAccountAreNotPaired() {
+        val other = credit.copy(id = "second")
+        for (rows in listOf(listOf(debit, credit, other), listOf(debit, debit.copy(id = "again"), credit),
+            listOf(debit, credit.copy(amount = 99.99)), listOf(debit, credit.copy(timestamp = 31 * 60_000L)),
+            listOf(debit, credit.copy(movement = Movement("USD", "tng", true))),
+            listOf(debit, credit.copy(movement = Movement("MYR", "mae", true))))) {
+            assertTrue(transferMatches(rows).isEmpty())
+        }
+    }
+
+    @Test fun merchantPaymentsCountButOwnTransfersDoNotAndCurrencyMustMatch() {
+        val purchase = debit.copy(id = "shop", amount = 25.0, merchant = "cafe")
+        assertTrue(storage.edit(store) { listOf(debit, purchase) })
+        assertFalse(storage.route(store, purchase, accounts, tng.id, null, null))
+        storage.isOptedIn = true
+        assertFalse(storage.route(store, debit, accounts, mae.id, mae.id, null))
+        assertFalse(storage.route(store, debit, listOf(mae, tng.copy(currency = "USD")), mae.id, tng.id, null))
+        assertTrue(storage.route(store, purchase, accounts, tng.id, null, null))
+        assertTrue(storage.route(store, debit, accounts, mae.id, tng.id, null))
+        assertEquals(25.0, storage.counted.single().amount, 0.0)
+        assertEquals(tng.id, storage.counted.single().movement?.source)
+        assertFalse(storage.reviewEntry(store, debit.id, EntryDecision.EXCLUDE))
+    }
+
+    @Test fun historicalEntryNeedsExplicitCurrencyAndUndoRestoresOriginalJson() {
+        storage.isOptedIn = true
+        assertTrue(storage.importJson(store, "[$row]"))
+        val before = storage.exportJson()
+        val legacy = storage.counted.single()
+        assertTrue(storage.route(store, legacy, accounts, mae.id, tng.id, null))
+        assertTrue(storage.counted.isEmpty())
+        assertTrue(storage.undoRoute(store, storage.movements.value.single()))
+        assertEquals(before, storage.exportJson())
+    }
+
+    @Test fun incomingOnlyNeverAppearsInSpendingAndCanBeAssigned() {
+        storage.isOptedIn = true
+        assertTrue(storage.edit(store) { listOf(credit) })
+        assertTrue(storage.counted.isEmpty())
+        assertFalse(storage.route(store, credit, accounts, mae.id, tng.id, null))
+        assertTrue(storage.route(store, credit, accounts, null, tng.id, null))
+        assertEquals(tng.id, storage.movements.value.single().movement?.destination)
+        assertTrue(storage.counted.isEmpty())
+        storage.isOptedIn = false
+        assertTrue(storage.movements.value.isEmpty())
     }
 
     @Test fun generatedIdsAreUniqueAndExplicitDuplicatesAreRejected() {

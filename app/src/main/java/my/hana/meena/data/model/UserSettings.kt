@@ -2,6 +2,13 @@
 
 import kotlinx.serialization.Serializable
 
+private val accountPin = Regex("account:[a-zA-Z0-9_-]+")
+
+internal fun validMoneyPins(pins: Map<String, String>) = pins.filter { (id, size) ->
+    (id == "available" || id == "spending" || id == "budget" || id == "review" || accountPin.matches(id)) &&
+        (size == "small" || size == "medium" || size == "wide")
+}
+
 @Serializable
 data class WidgetConfig(
     val hubId: String,
@@ -56,6 +63,8 @@ data class MeenaUserSettings(
     val liveTileNames: Boolean = true,
     /** Title at the top of the home pages; empty hides it. See [HomeTitle]. */
     val homeTitle: String = HomeTitle.DEFAULT,
+    /** Optional financial tile IDs and sizes. Never persist amounts or account labels here. */
+    val moneyTiles: Map<String, String> = emptyMap(),
     val pinnedAppIds: List<String> = emptyList(),
     /** Favourite slots shown two cells wide (single apps and shortcuts only). */
     val wideFavouriteIds: List<String> = emptyList(),
@@ -219,8 +228,10 @@ data class MeenaUserSettings(
             changed = true
         }
 
-        return if (changed) {
+        val pins = validMoneyPins(moneyTiles)
+        return if (changed || pins != moneyTiles) {
             copy(
+                moneyTiles = pins,
                 widgetConfigs = updatedConfigs,
                 defaultHubIndex = clampedDefaultHubIndex,
                 dateFormatPattern = datePattern,

@@ -1,7 +1,7 @@
 # Privacy Policy for Meena
 
 **Effective Date:** 14 November 2026  
-**Last Updated:** 24 December 2026 (Meena Core tools, app review and notes export)
+**Last Updated:** 25 December 2026 (estimated balances and confirmation history)
 **Application:** Meena  
 **Developer:** HaNa Innovation  
 **Contact:** harussani@outlook.my  
@@ -54,7 +54,7 @@ Meena only asks for what it needs. here's each one, what it does, and what happe
 - **how it works:** 
   - Incoming notification text and titles are inspected strictly in memory on-device.
   - Live tiles show only how many notifications an app has and, for chats, who they are from (the sender or group name), never the message itself. A wide tile can show two names, and for an email app the newest sender and the email's subject. Names and subjects can be turned off in settings, and shake to hide covers them. A music app's tile can show the track playing and its cover. All of this stays on the phone.
-  - The opt-in spending tracker only reads notifications from an allowlist of banking and e-wallet apps; amounts and merchant names are parsed locally in memory. Notifications from other apps are never parsed for spending.
+  - The opt-in spending tracker only reads notifications from an allowlist of banking and e-wallet apps; amounts and merchant names are parsed locally in memory. Notifications from other apps are never parsed for spending. Linking a banking app to an account also enables local recording of recognised incoming credits and reloads in the selected spending currency while Spending is on. The ledger keeps structured amounts, source labels, currency, times, local account references and review choices, not notification bodies or sender messages.
   - No notification text, personal messages, or payment details are ever saved to plain logs or uploaded anywhere.
   - **Pictures:** when a notification carries a picture (a photo in a chat, an image in an alert), the inbox shows a small copy of it. The picture is held in memory while the notification exists and is never saved or sent.
   - **Replies:** when an app's notification has a reply box, you can answer from the inbox. Meena hands your words to that app's own reply button on your phone; the app sends the message as it normally would. Meena does not send, store or log what you type.
@@ -113,7 +113,9 @@ Meena only asks for what it needs. here's each one, what it does, and what happe
 - **private storage:** other settings and cached weather, rates, news and pictures are in meena's private storage, which other apps can't read.
 - **no cloud backup:** android backup is off, so nothing syncs to cloud drives. on android 12+, backup rules also block device-to-device transfer.
 - **deleting your data:** clear everything any time via **clear storage** in android's app info, or **reset all settings** in meena's settings.
-- **manual backup:** general backups can contain settings, spending, budgets, holdings and the linked sheet address. notes and archived notes have a separate export. both exports are unencrypted JSON files. keep them private. meena writes to the destination you choose, which can include a cloud provider.
+- **financial tiles:** optional Today tiles show financial information on your home screen. tile settings and settings backups contain tile sizes and local identifiers, not account names or amounts. hide amounts or use the privacy veil to conceal them.
+- **manual accounts:** nicknames, optional app links, account types, currencies, opening amounts, balance confirmations (including previous amounts and undone corrections), confirmation times and inclusion choices are encrypted on this phone using Android Keystore. Meena does not connect to your bank. Use a nickname, not an account number. You can remove an account in Money. Manual account records are not included in backup files and are lost if you clear app data or uninstall Meena.
+- **manual backup:** general backups can contain settings, spending (including incoming movements and local account references), budgets, holdings and the linked sheet address. notes and archived notes have a separate export. both exports are unencrypted JSON files. keep them private. meena writes to the destination you choose, which can include a cloud provider.
 - **storage review:** meena requests only names and sizes for files you select. it does not read their contents or delete them.
 - **calculator:** expressions are evaluated locally. history lasts until the calculator closes. saved conversions store unit pairs, not amounts. exchange-rate requests use the selected currency codes, not the calculation.
 - **phone health:** battery level, charging state and reported temperature are recorded locally for comparisons. meena retains up to 200 samples from the last six hours when recording new readings.

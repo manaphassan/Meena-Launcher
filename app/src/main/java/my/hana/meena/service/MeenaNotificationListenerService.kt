@@ -63,7 +63,7 @@ class MeenaNotificationListenerService : NotificationListenerService() {
                 val title = extras.getCharSequence("android.title")?.toString() ?: ""
                 val text = extras.getCharSequence("android.text")?.toString() ?: ""
 
-                if (SpendingRepository.isOptedIn && packageName in SpendingRepository.BANK_ALLOWLIST &&
+                if (packageName in SpendingRepository.BANK_ALLOWLIST &&
                     (title.isNotBlank() || text.isNotBlank())) {
                     val app = applicationContext
                     val eventTime = sbn.notification.`when`.takeIf { it > 0 } ?: sbn.postTime
@@ -71,7 +71,10 @@ class MeenaNotificationListenerService : NotificationListenerService() {
                     spendingScope.launch {
                         try {
                             val settings = SettingsRepository(app).userSettingsFlow.first()
-                            if (settings.widgetConfigs[SpendingRepository.id]?.isEnabled == true) {
+                            // The listener can start before Money has ever been composed.
+                            val enabled = settings.widgetConfigs[SpendingRepository.id]?.isEnabled == true
+                            SpendingRepository.isOptedIn = enabled
+                            if (enabled) {
                                 SpendingRepository.parseAndRecordFromNotification(
                                     app, packageName, title, text, settings.currencyCode, eventId
                                 )

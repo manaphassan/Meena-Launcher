@@ -260,6 +260,28 @@ class MeenaLauncherLogicTest {
     }
 
     @Test
+    fun spendingDistinguishesLimitsFromActualPaymentsOfTheSameAmount() {
+        val id = "limit-or-payment"
+        SpendingRepository.isOptedIn = true
+        try {
+            fun record(text: String) = SpendingRepository.parseAndRecordFromNotification(
+                packageName = "com.maybank2u.life", title = "Payment successful",
+                text = text, transactionId = id
+            )
+            assertFalse(record("Your daily transfer limit is RM6,000.00"))
+            assertFalse(record("Available credit: RM 6000"))
+            assertFalse(record("You can spend up to RM6000"))
+            assertTrue(record("You paid RM6,000.00 at Cafe"))
+            val tx = (SpendingRepository.state.value as my.hana.meena.ui.widgets.WidgetState.Ready).data.first { it.id == id }
+            assertEquals(6000.0, tx.amount, 0.0)
+            assertEquals("Maybank MAE", tx.bank)
+        } finally {
+            SpendingRepository.deleteTransaction(id = id)
+            SpendingRepository.isOptedIn = false
+        }
+    }
+
+    @Test
     fun spendingRepository_acceptsOnlyConfiguredCurrencyOncePerEvent() {
         val id = "event-test-01"
         SpendingRepository.isOptedIn = true
