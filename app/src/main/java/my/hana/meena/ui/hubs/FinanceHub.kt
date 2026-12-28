@@ -37,6 +37,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import my.hana.meena.ui.components.metroClickable
 import my.hana.meena.ui.components.metroFeatherIn
@@ -152,8 +154,7 @@ fun FinanceHub(
             }
         }
     }
-    var holdingToDelete by remember { mutableStateOf<FinanceHolding?>(null) }
-    var showResetPortfolioDialog by remember { mutableStateOf(false) }
+    val portfolioActions = remember { PortfolioActions() }
     var spendingTarget by remember { mutableStateOf<SpendingTarget?>(null) }
     val spendingEnabled = settings.widgetConfigs[SpendingRepository.id]?.isEnabled == true
     var pickingTiles by remember(showAmounts) { mutableStateOf(false) }
@@ -253,38 +254,23 @@ fun FinanceHub(
         .filter { (it.value.hubId == "money" || it.value.hubId == "finance") && it.value.isEnabled }
         .sortedBy { it.value.position }
 
-    if (showResetPortfolioDialog) {
-        MetroDialog(
-            title = stringResource(R.string.dialog_reset_portfolio_title),
-            message = stringResource(R.string.dialog_reset_portfolio_question),
-            confirmText = stringResource(R.string.action_yes),
-            dismissText = stringResource(R.string.action_no),
-            onConfirm = {
-                spendingEdits.launch(Dispatchers.IO) { FinanceRepository.resetPortfolioStorage(context) }
-                showResetPortfolioDialog = false
-            },
-            onDismiss = { showResetPortfolioDialog = false }
-        )
-    }
-
     val financeSaveFailed = stringResource(R.string.finance_save_failed)
-    if (holdingToDelete != null) {
-        val holding = holdingToDelete!!
-        MetroDialog(
-            title = stringResource(R.string.finance_delete_title),
-            message = stringResource(R.string.finance_delete_question, holding.symbol.lowercase()),
-            confirmText = stringResource(R.string.action_yes),
-            dismissText = stringResource(R.string.action_no),
-            onConfirm = {
-                spendingEdits.launch {
-                    val saved = withContext(Dispatchers.IO) { FinanceRepository.removeHolding(context, holding.id) }
-                    if (!saved) my.hana.meena.ui.components.MetroMessage.show(financeSaveFailed)
+    PortfolioDialogs(portfolioActions,
+        onDelete = { holding ->
+            spendingEdits.launch {
+                val saved = withContext(Dispatchers.IO) {
+                    if (PrivacyVeil.hidden.value) return@withContext null
+                    FinanceRepository.removeHolding(context, holding.id)
                 }
-                holdingToDelete = null
-            },
-            onDismiss = { holdingToDelete = null }
-        )
-    }
+                if (saved == false) my.hana.meena.ui.components.MetroMessage.show(financeSaveFailed)
+            }
+        },
+        onReset = {
+            spendingEdits.launch(Dispatchers.IO) {
+                if (!PrivacyVeil.hidden.value) FinanceRepository.resetPortfolioStorage(context)
+            }
+        }
+    )
 
     LazyColumn(
         state = listState,
@@ -376,12 +362,12 @@ fun FinanceHub(
                                 state = financeState,
                                 showAmounts = showAmounts,
                                 currencySymbol = settings.currencySymbol,
-                                onDeleteHolding = { holding -> holdingToDelete = holding },
+                                onDeleteHolding = portfolioActions::delete,
                                 onOpenSettings = onOpenSettings,
                                 errorHint = if (FinanceRepository.isStorageLocked) stringResource(R.string.finance_unlock_failed_hint) else "tap to retry",
                                 onRefresh = {
                                     if (FinanceRepository.isStorageLocked) {
-                                        showResetPortfolioDialog = true
+                                        portfolioActions.reset()
                                     } else {
                                         FinanceRepository.refreshPrices(context)
                                     }
@@ -433,7 +419,7 @@ fun FinanceHub(
                             onSearch = { searching = true },
                             onBudget = { budgeting = true },
                             animate = settings.liveTiles && !settings.reducedMotion,
-                            covered = isSpendingDetailOpen || showResetPortfolioDialog || holdingToDelete != null,
+                            covered = isSpendingDetailOpen || portfolioActions.pending != null,
                             maxItems = settings.widgetLines,
                             onOpenSettings = onOpenSettings,
                             reviewCount = flagged.size,
@@ -584,6 +570,57 @@ fun FinanceHub(
         BudgetPage(liveTransactions, spendingBudgets, settings.currencyCode, settings.currencySymbol,
             onBack = { budgeting = false }) { key, limit -> SpendingRepository.setBudget(context, key, limit) }
     }
+}
+
+internal class PortfolioActions {
+    sealed interface Request {
+        class Delete(val holding: FinanceHolding) : Request
+        class Reset : Request
+    }
+
+    var pending by mutableStateOf<Request?>(null)
+        private set
+
+    fun delete(holding: FinanceHolding) {
+        if (!PrivacyVeil.hidden.value) pending = Request.Delete(holding)
+    }
+
+    fun reset() {
+        if (!PrivacyVeil.hidden.value) pending = Request.Reset()
+    }
+
+    fun dismiss() { pending = null }
+}
+
+@Composable
+internal fun PortfolioDialogs(actions: PortfolioActions, onDelete: (FinanceHolding) -> Unit, onReset: () -> Unit) {
+    val request = actions.pending ?: return
+    val veiled by PrivacyVeil.hidden.collectAsState()
+    if (veiled) {
+        androidx.compose.runtime.SideEffect { actions.dismiss() }
+        return
+    }
+    val holding = (request as? PortfolioActions.Request.Delete)?.holding
+    MetroDialog(
+        title = stringResource(if (holding != null) R.string.finance_delete_title else R.string.dialog_reset_portfolio_title),
+        message = if (holding != null) stringResource(R.string.finance_delete_question, holding.symbol.lowercase())
+            else stringResource(R.string.dialog_reset_portfolio_question),
+        confirmText = stringResource(R.string.action_yes),
+        dismissText = stringResource(R.string.action_no),
+        onConfirm = {
+            // A queued click can arrive after the shake but before Compose removes the dialog.
+            if (actions.pending === request) {
+                actions.dismiss()
+                if (!PrivacyVeil.hidden.value) {
+                    when (request) {
+                        is PortfolioActions.Request.Delete -> onDelete(request.holding)
+                        is PortfolioActions.Request.Reset -> onReset()
+                    }
+                }
+            }
+        },
+        onDismiss = actions::dismiss
+    )
 }
 
 /**
@@ -1454,6 +1491,32 @@ private fun RateTableRow(
     }
 }
 
+@Composable
+internal fun SpendingPeriodControls(current: SpendingPeriod, onPeriod: (SpendingPeriod) -> Unit) {
+    fun label(period: SpendingPeriod) = when (period) {
+        SpendingPeriod.DAY -> R.string.spending_period_day
+        SpendingPeriod.WEEK -> R.string.spending_period_week
+        SpendingPeriod.MONTH -> R.string.spending_period_month
+        SpendingPeriod.YEAR -> R.string.spending_period_year
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(MeenaSpacing.s)) {
+            SpendingPeriod.entries.forEach { period ->
+                Box(Modifier.weight(1f).heightIn(min = 48.dp)
+                    .semantics { selected = period == current }
+                    .metroClickable { onPeriod(period) }, contentAlignment = Alignment.CenterStart) {
+                    val style = MaterialTheme.typography.headlineSmall
+                    BasicText(stringResource(label(period)), maxLines = 1,
+                        style = style.copy(color = MaterialTheme.colorScheme.primary),
+                        autoSize = TextAutoSize.StepBased(14.sp, style.fontSize, 1.sp))
+                }
+            }
+        }
+        Text(stringResource(label(current)), Modifier.align(Alignment.CenterHorizontally).semantics { heading() },
+            style = MaterialTheme.typography.titleMedium, color = MeenaTextWhite)
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SpendingDetailPage(
@@ -1647,24 +1710,9 @@ private fun SpendingDetailPage(
 
             if (view == SpendingView.PERIOD) {
                 item {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                        SpendingPeriod.entries.forEach { period ->
-                            val label = when (period) {
-                                SpendingPeriod.DAY -> R.string.spending_period_day
-                                SpendingPeriod.WEEK -> R.string.spending_period_week
-                                SpendingPeriod.MONTH -> R.string.spending_period_month
-                                SpendingPeriod.YEAR -> R.string.spending_period_year
-                            }
-                            Box(Modifier.weight(1f).heightIn(min = 48.dp).metroClickable {
-                                selectedPeriod = period
-                                selectedKey = SpendingRepository.currentKey(period)
-                            }, contentAlignment = Alignment.CenterStart) {
-                                val style = MaterialTheme.typography.headlineSmall
-                                BasicText(stringResource(label), maxLines = 1,
-                                    style = style.copy(color = if (period == selectedPeriod) accent else MeenaTextMuted),
-                                    autoSize = TextAutoSize.StepBased(14.sp, style.fontSize, 1.sp))
-                            }
-                        }
+                    SpendingPeriodControls(selectedPeriod) { period ->
+                        selectedPeriod = period
+                        selectedKey = SpendingRepository.currentKey(period)
                     }
                 }
                 item {
@@ -2157,13 +2205,14 @@ private fun GroupLabel(text: String, value: String? = null, first: Boolean = tru
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun HoldingRow(
+internal fun HoldingRow(
     holding: FinanceHolding,
     showAmounts: Boolean,
     currencySymbol: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
+    val veiled by PrivacyVeil.hidden.collectAsState()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     Row(
@@ -2174,8 +2223,9 @@ private fun HoldingRow(
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick,
-                onLongClick = onLongClick
+                enabled = !veiled,
+                onClick = { if (!PrivacyVeil.hidden.value) onClick() },
+                onLongClick = { if (!PrivacyVeil.hidden.value) onLongClick() }
             )
             .padding(vertical = my.hana.meena.theme.MeenaSpacing.s),
         horizontalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m)

@@ -41,9 +41,18 @@
 - [x] Preserve saved and quick masking on settings reset. Verified retained encrypted accounts and hidden amounts after closing and reopening the settings store. Reset confirmation and privacy policy distinguish reset from deletion.
 - [x] Append `currency` to spending CSV. Mixed MYR/USD, `unknown` for missing currency, and escaped fields covered by regression tests.
 - [x] Both debug flavors: 534 unit tests each, live lint 0 errors / 4 version warnings. TECNO KL8: 100 isolated checks passed before the lint-only error message lookup adjustment. API 36: 13 focused checks passed after that adjustment. The optimized `my.hana.meena.demo.rc1` APK passed two cold launches with visible controls on the emulator.
-- [ ] Smoke-test the final optimized RC APK on the TECNO after reconnecting ADB.
+- [x] TECNO KL8 (API 34): the optimized `my.hana.meena.demo.rc1` APK (18) cold-launched twice over USB. Both launches exposed 52 accessibility nodes and 15 enabled click targets. Activity-manager initial display: 703 ms and 354 ms, not Macrobenchmark results. Removed the QA install and verified Live remained the default launcher.
 - [ ] Resolve both 600-second Macrobenchmark timeouts. TECNO KL8 checkpoint retest: activity-manager median initial display 322.5 ms cold / 111 ms warm, not Macrobenchmark measurements. Scroll jank 1.19%, 1.43%, 1.43% (43/3,195 combined); still above the <1% target. The 99 isolated device checks passed.
 - [ ] Complete the physical handset and spoken TalkBack checks above before requesting release approval.
+
+## 1.2.0-rc2 (19) — Option C stabilization, testing only
+
+- [x] Built and signature-verified the isolated optimized `my.hana.meena.demo.rc2` APK. TECNO KL8: two cold launches reached 15 enabled controls each (1,331 ms and 336 ms initial display). The first exceeded 1.2 s; these two smoke checks are not a startup benchmark. Removed RC2 QA and verified RC1 Live remained the default launcher.
+
+- [x] Prevent double-counting on repeated legacy imports when timestamp IDs collide in a different order. Preserve saved decisions and redirect imported references. Existing duplicates are not deleted.
+- [x] Mask retained accounts on unreadable settings, block veiled portfolio actions, dismiss pending confirmations, and keep account tiles identifiable after flipping.
+- [x] Check readable long account tiles, 48 dp chart labels at 272 dp, and spending period announcements via semantics. Both debug flavors passed 537 unit tests each; live lint had 0 errors and 4 version warnings. Isolated TECNO KL8: 106 checks passed in the full run (an earlier focused run failed to find the Compose root in budget navigation). Pixel 5 API 36: 49 targeted checks passed. Not a manual TalkBack sign-off.
+- [ ] TECNO USB, isolated optimized build: 10 cold / 10 warm `am start -W` medians 311.5 / 114 ms. Three sets of ten swipes: 1.63%, 1.71%, 1.62% jank (52/3,148, 1.65% combined). Keep the <1% gate open. Cold diagnostic sampled AndroidX waiting on shell output at `PerfettoHelper.startCollecting:111`; one trace, no completed result. Warm diagnostic did not progress past setup; no fresh stack captured. Both stopped without benchmark metrics. Recheck trace capture on a second handset. Production installation unchanged.
 
 ## 9B follow-up: sustained scrolling on TECNO KL8
 

@@ -161,9 +161,10 @@ internal fun moneyTile(
                 b.pending > 0 -> check
                 else -> status
             }
-            MoneyTile(id, size, b.account.name.lowercase(), accountAmount(b.account.currency,
+            val name = b.account.name.lowercase()
+            MoneyTile(id, size, name, accountAmount(b.account.currency,
                 if (credit) b.amount.abs() else b.amount), caption,
-                LiveFace(balanceDate(b.asOf), stringResource(R.string.balance_baseline)))
+                LiveFace(balanceDate(b.asOf), name, stringResource(R.string.balance_baseline)))
         }
     }
 }

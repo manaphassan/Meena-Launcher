@@ -135,6 +135,25 @@ class MoneyTileGridTest {
         rule.runOnIdle { assertEquals(listOf(tile.id, tile.id), opened) }
     }
 
+    @Test fun longAccountAt130PercentWrapsAndStaysIdentifiableAfterFlip() {
+        val account = my.hana.meena.data.finance.MoneyAccount("a", "household savings for next years holiday",
+            my.hana.meena.data.finance.AccountKind.BANK, "MYR", 123456789012L, 1L, true)
+        val snapshot = my.hana.meena.ui.hubs.moneyTileSnapshot(listOf(account), emptyList(), emptyList(),
+            null, "MYR", java.util.Calendar.getInstance())
+        rule.setMeenaContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) {
+                val tile = checkNotNull(my.hana.meena.ui.hubs.moneyTile("account:a", MoneyTileSize.SMALL,
+                    snapshot, "MYR", false, false, false, true))
+                Box(Modifier.width(252.dp)) { MoneyTileGrid(listOf(tile.copy(caption = "saved")), true) {} }
+            }
+        }
+        rule.onNodeWithText(account.name).assertWidthIsEqualTo(252.dp).assertHasClickAction()
+        rule.onNodeWithText("rm 1,234,567,890.12").assertIsDisplayed()
+        rule.mainClock.advanceTimeBy(16_500)
+        rule.onNodeWithText("last entered").assertIsDisplayed()
+        rule.onNodeWithText(account.name).assertHasClickAction().assertIsDisplayed()
+    }
+
     @Test fun narrowGridAt130PercentKeepsSpansAndFullAmounts() {
         rule.setMeenaContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) {

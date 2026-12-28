@@ -74,8 +74,13 @@ internal fun MoneyTileGrid(tiles: List<MoneyTile>, animate: Boolean, onOpen: (St
             with(density) {
                 fun tooWide(text: String, pixels: Int) = text.isNotBlank() &&
                     measurer.measure(text, caption).size.width > pixels
-                tooWide(tile.caption, frontWidth.roundToPx()) ||
-                    tooWide(tile.alternate?.third.orEmpty(), width.roundToPx())
+                val front = frontWidth.roundToPx()
+                val back = width.roundToPx()
+                tooWide(tile.label, front) || tooWide(tile.caption, front) ||
+                    tooWide(tile.alternate?.secondary.orEmpty(), back) ||
+                    tooWide(tile.alternate?.third.orEmpty(), back) ||
+                    (tile.id.startsWith("account:") && (tooWide(tile.value, front) ||
+                        tooWide(tile.alternate?.primary.orEmpty(), back)))
             }
         }
         if (stacked) {

@@ -12,6 +12,7 @@ import my.hana.meena.data.preferences.restoreSections
 import my.hana.meena.data.system.SpendingTransaction
 import my.hana.meena.data.system.possibleDuplicates
 import my.hana.meena.data.system.DuplicateDecision
+import my.hana.meena.data.system.DuplicateReview
 import my.hana.meena.data.system.EntryDecision
 import my.hana.meena.data.system.monthlyLimitKey
 import my.hana.meena.data.system.categoryLimits
@@ -129,6 +130,62 @@ class SpendingStorageTest {
         val fresh = SpendingStorage(cipher)
         repeat(2) { assertTrue(fresh.importJson(store, both)) }
         assertEquals(original, fresh.transactions)
+    }
+
+    @Test fun legacyRestoreKeepsEitherLocalPaymentAndItsDecisionAcrossRepeatedImports() {
+        val first = row.replace("old", "tx-1")
+        val second = first.replace("2.0", "3.0")
+        for ((local, other) in listOf(first to second, second to first)) {
+            fields.clear()
+            val ledger = SpendingStorage(cipher)
+            assertTrue(ledger.importJson(store, "[$local]"))
+            assertTrue(ledger.reviewEntry(store, "tx-1", EntryDecision.KEEP))
+            val saved = ledger.transactions.single()
+            assertTrue(ledger.restore(batch, "[$other,$local]", null) { true })
+            assertEquals(listOf(2.0, 3.0), ledger.counted.map { it.amount }.sorted())
+            assertEquals(saved, ledger.transactions.single { it.id == "tx-1" })
+            val merged = ledger.exportJson()
+            for (backup in listOf("[$local,$other]", "[$other,$local]")) {
+                assertTrue(ledger.importJson(store, backup))
+                assertEquals(merged, ledger.exportJson())
+            }
+        }
+    }
+
+    @Test fun restoringTimestampFormDoesNotRecreateAnExcludedLegacyPayment() {
+        val first = row.replace("old", "tx-1")
+        val second = first.replace("2.0", "3.0")
+        assertTrue(storage.importJson(store, "[$first,$second]"))
+        val survivor = storage.transactions.last().copy(entryDecision = EntryDecision.EXCLUDE)
+        assertTrue(storage.edit(store) { listOf(survivor) })
+        writable = false
+        assertTrue(storage.importJson(store, "[$second]"))
+        assertEquals(listOf(survivor), storage.transactions)
+        assertTrue(storage.counted.isEmpty())
+    }
+
+    @Test fun normalizedLegacyBackupRetargetsOnlyImportedReferences() {
+        val first = row.replace("old", "tx-1")
+        val second = first.replace("2.0", "3.0")
+        assertTrue(storage.importJson(store, "[$first,$second]"))
+        val (a, b) = storage.transactions
+        val partner = a.copy(id = "partner", review = DuplicateReview(a.id, excluded = false, keepBoth = true))
+        val transfer = b.copy(id = "transfer", movement = Movement("MYR", "mae", source = "mae", destination = "tng", receiptId = b.id))
+        assertTrue(storage.edit(store) { listOf(partner, transfer, a.copy(review = partner.review!!.copy(partnerId = partner.id)), b) })
+        val backup = storage.exportJson()
+        fields.clear()
+        val local = SpendingStorage(cipher)
+        val receipt = b.copy(id = "tx-1", movement = Movement("MYR", "tng", incoming = true))
+        val original = transfer.copy(id = "original", movement = transfer.movement!!.copy(receiptId = receipt.id))
+        assertTrue(local.edit(store) { listOf(receipt, original) })
+        repeat(2) { assertTrue(local.importJson(store, backup)) }
+        val rows = local.transactions.associateBy { it.id }
+        assertEquals(5, rows.size)
+        assertEquals(receipt, rows[receipt.id])
+        assertEquals(original, rows[original.id])
+        assertEquals(receipt.id, rows[transfer.id]?.movement?.receiptId)
+        val imported = rows.values.single { it.review?.partnerId == partner.id }
+        assertEquals(imported.id, rows[partner.id]?.review?.partnerId)
     }
 
     @Test fun invalidSavedFieldsBlockEditsAndImportsWithoutErasingEitherCopy() {

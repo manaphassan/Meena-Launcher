@@ -192,26 +192,37 @@ private fun Timeline(points: List<SpendingPoint>, symbol: String, line: Boolean,
     val peak = points.maxOf { it.total }
     val accent = MaterialTheme.colorScheme.primary
     fun fraction(point: SpendingPoint) = if (peak > 0) (point.total / peak).toFloat() else 0f
-    Box(Modifier.fillMaxSize()) {
-        if (line && peak > 0) Canvas(Modifier.fillMaxWidth().height(108.dp)) {
-            fun position(i: Int) = Offset((i + 0.5f) * size.width / points.size,
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val target = 48.dp
+        val stagger = maxWidth < target * points.size
+        val plotHeight = if (stagger) 108.dp - target else 108.dp
+        val width = maxOf(target, maxWidth / points.size)
+        // Keep the outer targets inside the face and centre each mark over its label.
+        val step = (maxWidth - width) / points.lastIndex
+        if (line && peak > 0) Canvas(Modifier.fillMaxWidth().height(plotHeight)) {
+            fun position(i: Int) = Offset((step * i + width / 2).toPx(),
                 4.dp.toPx() + (size.height - 8.dp.toPx()) * (1f - fraction(points[i])))
             for (i in 1..points.lastIndex) drawLine(accent, position(i - 1), position(i), 1.5.dp.toPx())
             drawCircle(accent, 3.dp.toPx(), position(points.lastIndex))
         }
-        Row(Modifier.fillMaxWidth()) {
-            points.forEachIndexed { index, point ->
-                val current = index == points.lastIndex
-                val amount = stringResource(R.string.finance_amount, symbol, spendingValue(point.total))
-                val description = stringResource(R.string.spending_chart_value, point.key, amount)
-                Column(Modifier.weight(1f).semantics { contentDescription = description }.metroClickable { open(point.key) },
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(MeenaSpacing.s)) {
-                    Box(Modifier.fillMaxWidth().height(108.dp), contentAlignment = Alignment.BottomCenter) {
-                        if (!line && point.total > 0) Box(Modifier.fillMaxWidth(0.62f).fillMaxHeight(fraction(point))
-                            .background(if (current) accent else accent.copy(alpha = 0.5f)))
-                    }
-                    Text(point.label, style = MaterialTheme.typography.bodySmall, color = if (current) accent else MeenaTextMuted)
+        points.forEachIndexed { index, point ->
+            val current = index == points.lastIndex
+            val amount = stringResource(R.string.finance_amount, symbol, spendingValue(point.total))
+            val description = stringResource(R.string.spending_chart_value, point.key, amount)
+            val x = step * index
+            if (!line && point.total > 0) {
+                Box(Modifier.offset(x = x).width(width).height(plotHeight), contentAlignment = Alignment.BottomCenter) {
+                    Box(Modifier.width(step * 0.62f).fillMaxHeight(fraction(point))
+                        .background(if (current) accent else accent.copy(alpha = 0.5f)))
                 }
+            }
+            val area = if (stagger) {
+                Modifier.align(Alignment.BottomStart).offset(x, if (index % 2 == 0) -target else 0.dp).size(target)
+            } else Modifier.offset(x = x).width(width).fillMaxHeight()
+            Box(area.semantics { contentDescription = description }.metroClickable { open(point.key) }
+                .padding(top = if (stagger) 0.dp else plotHeight + MeenaSpacing.s),
+                contentAlignment = if (stagger) Alignment.Center else Alignment.TopCenter) {
+                Text(point.label, style = MaterialTheme.typography.bodySmall, color = if (current) accent else MeenaTextMuted)
             }
         }
     }

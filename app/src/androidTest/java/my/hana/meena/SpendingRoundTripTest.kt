@@ -6,6 +6,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +39,32 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class SpendingRoundTripTest {
+    @Test fun unreadableSettingsMaskRetainedAccountsWithoutChangingFirstInstallDefaults() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "qa-mask-${UUID.randomUUID()}"
+        val file = File(context.cacheDir, "$name.preferences_pb")
+        val job = SupervisorJob()
+        val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + job)) { file }
+        val key = stringPreferencesKey("key_user_settings_json")
+        fun accounts() = MoneyAccountStore(SharedPrefsStore(context.getSharedPreferences(name, Context.MODE_PRIVATE)),
+            KeystoreSecretsManager.fieldCipher)
+        try {
+            val repo = SettingsRepository(context, store)
+            assertTrue(repo.userSettingsFlow.first().showFinanceAmounts)
+            val account = MoneyAccount("qa", "wallet", AccountKind.WALLET, "MYR", 12345, 1L, true)
+            assertTrue(accounts().save(account, null))
+            repo.saveSettings(MeenaUserSettings(showFinanceAmounts = false))
+            store.edit { it[key] = "{" }
+            assertFalse(SettingsRepository(context, store).userSettingsFlow.first().showFinanceAmounts)
+            assertEquals("{", store.data.first()[key])
+            assertEquals(listOf(account), accounts().load())
+        } finally {
+            job.cancelAndJoin()
+            file.delete()
+            context.deleteSharedPreferences(name)
+        }
+    }
+
     @Test fun resetKeepsMaskedAccountsPrivateAfterReopeningStorage() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "qa-reset-${UUID.randomUUID()}"

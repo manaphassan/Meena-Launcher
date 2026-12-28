@@ -175,7 +175,8 @@ class SettingsRepository internal constructor(
             try {
                 json.decodeFromString<MeenaUserSettings>(rawJson).migrate()
             } catch (e: Exception) {
-                MeenaUserSettings()
+                // Accounts survive unreadable settings; don't assume the user allowed a reveal.
+                MeenaUserSettings(showFinanceAmounts = false)
             }
         } else {
             MeenaUserSettings()

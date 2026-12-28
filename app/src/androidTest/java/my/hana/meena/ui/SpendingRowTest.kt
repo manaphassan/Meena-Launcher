@@ -4,14 +4,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getBoundsInRoot
 import my.hana.meena.theme.MeenaLauncherTheme
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import my.hana.meena.R
+import my.hana.meena.data.system.SpendingPeriod
 import my.hana.meena.data.system.SpendingTransaction
+import my.hana.meena.ui.hubs.SpendingPoint
 import my.hana.meena.data.system.DuplicateDecision
 import my.hana.meena.data.system.EntryDecision
 import my.hana.meena.data.system.DuplicateReview
@@ -143,6 +148,44 @@ class SpendingRowTest {
         rule.setMeenaContent { SpendingRow(usd, "rm") }
         rule.onNodeWithText("usd", substring = true).assertIsDisplayed()
         rule.onNodeWithText("rm 6,000", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun narrowTimelineKeepsEveryDayAndMonthTappableInChartOrder() {
+        val now = Calendar.getInstance().apply { set(2026, Calendar.JANUARY, 2, 12, 0) }
+        val series = spendingSeries(listOf(row.copy(timestamp = now.timeInMillis, monthKey = "2026-01")), now)
+        val routes = mutableListOf<Triple<SpendingPeriod, String, String?>>()
+        rule.setContent {
+            MeenaLauncherTheme(fontScalePercent = 130) {
+                Box(Modifier.width(272.dp)) {
+                    SpendingGlance(series, "rm", emptyMap(), animate = false) { period, key, category ->
+                        routes.add(Triple(period, key, category))
+                    }
+                }
+            }
+        }
+        fun checkTargets(points: List<SpendingPoint>, period: SpendingPeriod) {
+            val bounds = points.map { point ->
+                val target = rule.onNodeWithText(point.label).assertIsDisplayed()
+                    .assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+                val rect = target.getBoundsInRoot()
+                target.performClick()
+                rule.runOnIdle {
+                    assertEquals(Triple(period, point.key, null), routes.single())
+                    routes.clear()
+                }
+                rect
+            }
+            bounds.forEachIndexed { index, rect ->
+                val center = (rect.left + rect.right) / 2 - bounds.first().left
+                assertEquals(24f + 224f * index / points.lastIndex, center.value, 1f)
+                bounds.take(index).forEach { previous ->
+                    assertTrue(previous.right <= rect.left || previous.bottom <= rect.top || rect.bottom <= previous.top)
+                }
+            }
+        }
+        checkTargets(series.days, SpendingPeriod.DAY)
+        rule.onNodeWithText(str(R.string.spending_next_chart)).performClick()
+        checkTargets(series.months, SpendingPeriod.MONTH)
     }
 
     @Test fun staticGlanceNavigatesByDayMonthAndCategoryAndHonoursPrivacy() {

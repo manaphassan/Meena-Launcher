@@ -620,6 +620,12 @@ internal class SpendingStorage(private val cipher: FieldCipher) {
 
     // Old releases used tx-<millisecond>. Preserve different purchases made in the same
     // millisecond, but keep the same identity across re-imports and category changes.
+    private fun SpendingTransaction.legacyId(): String {
+        val identity = copy(id = "tx-$timestamp", category = "", review = null, entryDecision = null, movement = null)
+        val encoded = json.encodeToString(SpendingTransaction.serializer(), identity)
+        return "legacy-${UUID.nameUUIDFromBytes(encoded.toByteArray())}"
+    }
+
     private fun uniqueRows(rows: List<SpendingTransaction>): List<SpendingTransaction> {
         val byId = linkedMapOf<String, SpendingTransaction>()
         for (row in rows) {
@@ -627,8 +633,7 @@ internal class SpendingStorage(private val cipher: FieldCipher) {
             if (existing == null) {
                 byId[row.id] = row
             } else if (row.id == "tx-${row.timestamp}" && existing.copy(category = row.category, review = row.review, entryDecision = row.entryDecision, movement = row.movement) != row) {
-                val identity = json.encodeToString(SpendingTransaction.serializer(), row.copy(category = "", review = null, entryDecision = null, movement = null))
-                val id = "legacy-${UUID.nameUUIDFromBytes(identity.toByteArray())}"
+                val id = row.legacyId()
                 byId.putIfAbsent(id, row.copy(id = id))
             }
         }
@@ -787,8 +792,34 @@ internal class SpendingStorage(private val cipher: FieldCipher) {
     }
 
     private fun merge(rows: List<SpendingTransaction>, imported: List<SpendingTransaction>): List<SpendingTransaction> {
-        val merged = uniqueRows(rows + imported)
-        return if (merged.size == rows.size) rows else merged.sortedByDescending { it.timestamp }
+        val merged = rows.associateByTo(linkedMapOf()) { it.id }
+        val aliases = mutableMapOf<String, String>()
+        // Different backups can give the timestamp ID to different purchases.
+        for (row in imported) {
+            val timestampId = "tx-${row.timestamp}"
+            val holder = merged[timestampId]
+            if (row.id == timestampId) {
+                val alternate = row.legacyId()
+                if (holder == null && alternate !in merged) continue
+                if (holder?.legacyId() != alternate) aliases[row.id] = alternate
+            } else if (holder != null && row.id.startsWith("legacy-") &&
+                row.id == row.legacyId() && row.id == holder.legacyId()) {
+                aliases[row.id] = timestampId
+            }
+        }
+        // Resolve once, including forward references. Never redirect a saved row's links.
+        for (row in imported) {
+            val id = aliases[row.id] ?: row.id
+            if (id in merged) continue
+            val partner = aliases[row.review?.partnerId]
+            val receipt = aliases[row.movement?.receiptId]
+            merged[id] = if (id == row.id && partner == null && receipt == null) row else row.copy(
+                id = id,
+                review = if (partner == null) row.review else row.review?.copy(partnerId = partner),
+                movement = if (receipt == null) row.movement else row.movement?.copy(receiptId = receipt)
+            )
+        }
+        return if (merged.size == rows.size) rows else merged.values.sortedByDescending { it.timestamp }
     }
 
     fun importJson(store: PlainStore, raw: String): Boolean {
