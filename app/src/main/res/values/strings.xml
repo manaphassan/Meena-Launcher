@@ -620,7 +620,7 @@
     <string name="backup_share">save a backup</string>
     <string name="backup_import">import a backup</string>
     <string name="backup_reset">reset all settings</string>
-    <string name="backup_reset_question">reset every setting, including favourites and widget order? your holdings and notes stay.</string>
+    <string name="backup_reset_question">reset settings and favourites? accounts, spending, holdings and notes stay. hidden amounts stay hidden.</string>
     <string name="about_intro">a free home screen that gets out of your way. just your stuff, laid out clean.</string>
     <string name="about_inspired">meena ui: type and space, nothing extra. no boxes, no clutter.</string>
     <string name="privacy_portfolio_line">portfolio and notes: your holdings, links and notes are stored safely on your phone.</string>

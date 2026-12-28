@@ -284,7 +284,17 @@ class SettingsRepository internal constructor(
         }
     }
 
-    suspend fun resetToFactoryDefaults() {
-        saveSettings(MeenaUserSettings())
+    suspend fun resetToFactoryDefaults(amountsVisible: Boolean) {
+        restoreMutex.withLock {
+            store.edit { preferences ->
+                // Accounts survive reset. Neither a temporary reveal nor unreadable settings may expose them.
+                val savedVisible = preferences[KEY_SETTINGS_JSON]?.let { raw ->
+                    runCatching { json.decodeFromString<MeenaUserSettings>(raw).showFinanceAmounts }.getOrDefault(false)
+                } ?: false
+                preferences[KEY_SETTINGS_JSON] = encodeSettings(
+                    MeenaUserSettings(showFinanceAmounts = savedVisible && amountsVisible)
+                )
+            }
+        }
     }
 }

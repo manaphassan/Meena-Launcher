@@ -40,6 +40,8 @@ Tap an account → **confirm balance** to see its breakdown, enter the actual ba
 
 **find transactions** in Money → Spending searches the local history by merchant, bank, amount, category or confirmed account. Combine filters for source, type, review status and an inclusive date range. Tap a top merchant in spending details to see its entries for that period.
 
+**spending csv** lists the recorded currency after each amount. `unknown` means no currency was recorded. group rows by currency before adding them up.
+
 **monthly budget** sets a repeating overall limit for the selected currency. Category limits are separate for each currency. Older limits without a currency stay saved but inactive: select the right currency, open the category and save its limit to activate it. The daily allowance divides remaining funds by the days left including today and rounds down. The forecast projects spending at the current pace; it is not a recorded payment. Spending totals and budgets omit known foreign currencies. Older payments without a currency count toward the selected currency.
 
 In **money → spending**, open **review entries** to check suspicious labels and possible duplicates across all dates. **Keep** dismisses an individual warning; **exclude** leaves the entry in the JSON backup but out of totals and CSV. Use **excluded entries → restore entry** to count it again. Check both times and sources against your statement. **Confirm duplicate** excludes the selected entry from totals and CSV, but keeps both records in encrypted storage and JSON backups. **Keep both** dismisses the suggestion without changing totals. Expand a reviewed entry in the full list to **undo review**. Older builds ignore review decisions and can count both entries.

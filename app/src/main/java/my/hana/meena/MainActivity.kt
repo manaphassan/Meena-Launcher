@@ -576,6 +576,7 @@ fun MeenaHomeScreen(
     val backupParseFailedMsg = stringResource(R.string.backup_parse_failed)
     val backupSavedMsg = stringResource(R.string.backup_shared)
     val backupSaveFailedMsg = stringResource(R.string.backup_share_failed)
+    val resetFailedMsg = stringResource(R.string.spending_write_failed)
 
     // Pending backup JSON to write once the user picks a location
     var pendingBackupJson by remember { mutableStateOf<String?>(null) }
@@ -1488,7 +1489,17 @@ fun MeenaHomeScreen(
                     importBackupLauncher.launch("application/json")
                 },
                 onResetDefaults = {
-                    coroutineScope.launch { settingsRepository.resetToFactoryDefaults() }
+                    val keepVisible = userSettings.showFinanceAmounts && showFinanceAmounts
+                    showFinanceAmounts = keepVisible
+                    coroutineScope.launch {
+                        try {
+                            settingsRepository.resetToFactoryDefaults(keepVisible)
+                            isSettingsOpen = false
+                            settingsDestination = null
+                        } catch (_: java.io.IOException) {
+                            my.hana.meena.ui.components.MetroMessage.show(resetFailedMsg)
+                        }
+                    }
                 },
                 onClose = { isSettingsOpen = false; settingsDestination = null }
             )

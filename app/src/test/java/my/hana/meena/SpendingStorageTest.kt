@@ -545,8 +545,18 @@ class SpendingStorageTest {
         assertEquals(storage.transactions.toSet(), fresh.transactions.toSet())
     }
 
+    @Test fun csvSeparatesEqualAmountsByRecordedCurrencyAndMarksLegacyRows() {
+        assertTrue(storage.add(null, "b", "b", "shop", "card", 100.0))
+        for (code in listOf("MYR", "USD")) {
+            assertTrue(storage.add(null, "b", "b", "shop", "card", 100.0, movement = Movement(code)))
+        }
+        val rows = storage.exportCsv().split("\r\n")
+        assertEquals(listOf("100.0,USD", "100.0,MYR", "100.0,unknown"),
+            rows.drop(1).map { it.split(',').takeLast(2).joinToString(",") })
+    }
+
     @Test fun csvPreservesCommasQuotesAndLineBreaks() {
         assertTrue(storage.add(null, "a,b", "b", "a \"shop\"", "line\r\nbreak", 1.0))
-        assertTrue(storage.exportCsv().endsWith(",\"a,b\",\"a \"\"shop\"\"\",\"line\r\nbreak\",other,1.0"))
+        assertTrue(storage.exportCsv().endsWith(",\"a,b\",\"a \"\"shop\"\"\",\"line\r\nbreak\",other,1.0,unknown"))
     }
 }

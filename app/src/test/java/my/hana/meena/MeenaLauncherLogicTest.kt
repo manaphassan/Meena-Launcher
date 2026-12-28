@@ -565,7 +565,7 @@ class MeenaLauncherLogicTest {
         )
         val csv = SpendingRepository.exportCsv()
         val lines = csv.lines()
-        assertEquals("header is correct", "date,time,bank,merchant,channel,category,amount", lines.first())
+        assertEquals("header is correct", "date,time,bank,merchant,channel,category,amount,currency", lines.first())
         assertTrue("merchant comma preserved in quotes", lines.any { it.contains("\"CSV, Shop\"") })
     }
 

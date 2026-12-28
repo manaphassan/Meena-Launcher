@@ -874,11 +874,12 @@ internal class SpendingStorage(private val cipher: FieldCipher) {
 
     /** Spreadsheets reflect counted spending. JSON retains both records for undo. */
     fun exportCsv(): String {
-        val header = "date,time,bank,merchant,channel,category,amount"
+        val header = "date,time,bank,merchant,channel,category,amount,currency"
         val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         val rows = counted.map { tx ->
             val date = dateFormat.format(Date(tx.timestamp))
-            listOf(date, tx.formattedTime, tx.bank, tx.merchant, tx.channel, tx.category, tx.amount.toString())
+            val currency = tx.movement?.currency?.takeIf { it.isNotBlank() } ?: "unknown"
+            listOf(date, tx.formattedTime, tx.bank, tx.merchant, tx.channel, tx.category, tx.amount.toString(), currency)
                 .joinToString(",") { field ->
                     if (field.any { it in ",\"\r\n" }) "\"${field.replace("\"", "\"\"")}\"" else field
                 }

@@ -3,6 +3,14 @@
 All notable changes to Meena. Dates are when the work landed on `main`.
 Versions follow `versionName` in `app/build.gradle.kts`.
 
+## 1.2.0-rc1 (18) — unreleased
+
+- Review spending, search transactions, set monthly budgets and pin optional financial tiles on Today.
+- Record encrypted manual accounts and reconcile estimated balances using confirmed payments and transfers. Account records are not included in manual backups.
+- Settings reset keeps hidden financial amounts hidden and does not delete account records.
+- Spending CSV adds a final `currency` column. Payments without a recorded currency use `unknown`.
+- Testing only: use synthetic records.
+
 ## 1.1.2 (25 December 2026)
 
 - Portfolio edits run off the main thread. Failed saves keep the previous holdings and sheet link, and late responses from an old sheet no longer replace the current state.

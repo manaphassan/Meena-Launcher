@@ -16,6 +16,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
+import my.hana.meena.data.finance.AccountKind
+import my.hana.meena.data.finance.MoneyAccount
+import my.hana.meena.data.finance.MoneyAccountStore
 import my.hana.meena.data.finance.FinanceHolding
 import my.hana.meena.data.finance.FinanceRepositoryCore
 import my.hana.meena.data.model.MeenaUserSettings
@@ -34,6 +37,44 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class SpendingRoundTripTest {
+    @Test fun resetKeepsMaskedAccountsPrivateAfterReopeningStorage() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "qa-reset-${UUID.randomUUID()}"
+        val file = File(context.cacheDir, "$name.preferences_pb")
+        fun accounts() = MoneyAccountStore(SharedPrefsStore(context.getSharedPreferences(name, Context.MODE_PRIVATE)),
+            KeystoreSecretsManager.fieldCipher)
+        suspend fun withSettings(block: suspend (SettingsRepository) -> Unit) {
+            val job = SupervisorJob()
+            try {
+                val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + job)) { file }
+                block(SettingsRepository(context, store))
+            } finally { job.cancelAndJoin() }
+        }
+        val account = MoneyAccount("qa", "wallet", AccountKind.WALLET, "MYR", 12345, 1L, true)
+        try {
+            assertTrue(accounts().save(account, null))
+            withSettings { repo ->
+                repo.saveSettings(MeenaUserSettings(showFinanceAmounts = false, moneyTiles = mapOf("account:qa" to "wide")))
+                repo.resetToFactoryDefaults(amountsVisible = true)
+            }
+            withSettings { repo ->
+                val restored = repo.userSettingsFlow.first()
+                assertFalse(restored.showFinanceAmounts)
+                assertTrue(restored.moneyTiles.isEmpty())
+                assertEquals(listOf(account), accounts().load())
+                repo.saveSettings(MeenaUserSettings(showFinanceAmounts = true))
+                repo.resetToFactoryDefaults(amountsVisible = false)
+                assertFalse(repo.userSettingsFlow.first().showFinanceAmounts)
+                repo.saveSettings(MeenaUserSettings(showFinanceAmounts = true))
+                repo.resetToFactoryDefaults(amountsVisible = true)
+                assertTrue(repo.userSettingsFlow.first().showFinanceAmounts)
+            }
+        } finally {
+            file.delete()
+            context.deleteSharedPreferences(name)
+        }
+    }
+
     @Test fun lateWriteFailureRestoresEncryptedFieldsAndAllowsRetry() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val name = "qa-rollback-${UUID.randomUUID()}"
