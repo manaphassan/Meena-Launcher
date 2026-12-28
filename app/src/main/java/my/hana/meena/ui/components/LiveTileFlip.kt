@@ -48,7 +48,7 @@ import my.hana.meena.data.system.MediaPlayerRepository
 import my.hana.meena.data.system.PrivacyVeil
 import my.hana.meena.theme.MeenaTextWhite
 
-/** Provide true while Today or the home pager is scrolling. */
+/** Pause while a hub is covered, off screen or scrolling. */
 val LocalLiveTilePaused = compositionLocalOf { false }
 
 // Favourites and games share the same screen but use separate grids.
@@ -57,10 +57,10 @@ private const val FRONT_HOLD_MS = 7_000L
 private const val BACK_HOLD_MS = 4_000L
 private const val STAGGER_MS = 1_300L
 private const val HALF_TURN_MS = 180
-private const val PEEK_MS = 350
+internal const val PEEK_MS = 350
 
 /** Quick start, long settle: the next face slides up and comes to rest gently. */
-private val PeekEasing = CubicBezierEasing(0.05f, 0.9f, 0.15f, 1f)
+internal val PeekEasing = CubicBezierEasing(0.05f, 0.9f, 0.15f, 1f)
 
 /**
  * A Windows Phone style live tile. A one-cell tile turns over on its top edge to show each live
@@ -78,6 +78,8 @@ fun LiveTileFlip(
     interactionSource: androidx.compose.foundation.interaction.MutableInteractionSource,
     modifier: Modifier = Modifier,
     wide: Boolean = false,
+    holdMillis: Long? = null,
+    back: (@Composable BoxScope.(LiveFace) -> Unit)? = null,
     front: @Composable BoxScope.() -> Unit
 ) {
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -96,14 +98,14 @@ fun LiveTileFlip(
     var peeking by remember { mutableStateOf(false) }
     val rise = remember { Animatable(1f) }
 
-    LaunchedEffect(running, canShow, faces, wide, index) {
+    LaunchedEffect(running, canShow, faces, wide, index, holdMillis) {
         // A pause or content change can interrupt either half of a transition.
         peeking = false
         rotation.snapTo(0f)
         rise.snapTo(1f)
         if (!canShow || shown >= faces.size) shown = -1
         if (!running) return@LaunchedEffect
-        delay(FRONT_HOLD_MS / 2 + index * STAGGER_MS)
+        delay(holdMillis ?: (FRONT_HOLD_MS / 2 + index * STAGGER_MS))
         while (true) {
             faceTransition.withLock {
                 val next = if (shown + 1 < faces.size) shown + 1 else -1
@@ -121,7 +123,7 @@ fun LiveTileFlip(
                     rotation.animateTo(0f, tween(HALF_TURN_MS, easing = LinearOutSlowInEasing))
                 }
             }
-            delay(if (shown == -1) FRONT_HOLD_MS else BACK_HOLD_MS)
+            delay(holdMillis ?: if (shown == -1) FRONT_HOLD_MS else BACK_HOLD_MS)
         }
     }
 
@@ -145,24 +147,25 @@ fun LiveTileFlip(
                 front()
             } else if (peeking) {
                 Box(modifier = Modifier.fillMaxSize().graphicsLayer { translationY = -rise.value * size.height }) {
-                    FaceOrFront(faces.getOrNull(leaving), wide, front)
+                    FaceOrFront(faces.getOrNull(leaving), wide, back, front)
                 }
                 Box(
                     modifier = Modifier.fillMaxSize()
                         .graphicsLayer { translationY = (1f - rise.value) * size.height }) {
-                    FaceOrFront(faces.getOrNull(shown), wide, front)
+                    FaceOrFront(faces.getOrNull(shown), wide, back, front)
                 }
             } else {
-                FaceOrFront(faces.getOrNull(shown), wide, front)
+                FaceOrFront(faces.getOrNull(shown), wide, back, front)
             }
         }
     }
 }
 
 @Composable
-private fun BoxScope.FaceOrFront(face: LiveFace?, wide: Boolean, front: @Composable BoxScope.() -> Unit) {
+private fun BoxScope.FaceOrFront(face: LiveFace?, wide: Boolean, back: (@Composable BoxScope.(LiveFace) -> Unit)?, front: @Composable BoxScope.() -> Unit) {
     when {
         face == null -> front()
+        back != null -> back(face)
         face.cover -> CoverFace(face, wide)
         else -> LiveFaceContent(face, wide)
     }

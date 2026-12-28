@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import my.hana.meena.data.model.MeenaUserSettings
+import my.hana.meena.data.model.validMoneyPins
 import my.hana.meena.data.system.KeystoreSecretsManager
 import my.hana.meena.data.system.SpendingRepository
 import my.hana.meena.data.system.RollbackFailed
@@ -43,6 +44,9 @@ private val json = Json {
     encodeDefaults = true
     prettyPrint = true
 }
+
+internal fun encodeSettings(settings: MeenaUserSettings): String =
+    json.encodeToString(settings.copy(moneyTiles = validMoneyPins(settings.moneyTiles)))
 
 internal class BackupPlan(
     val settings: MeenaUserSettings? = null,
@@ -171,22 +175,31 @@ class SettingsRepository internal constructor(
             try {
                 json.decodeFromString<MeenaUserSettings>(rawJson).migrate()
             } catch (e: Exception) {
-                MeenaUserSettings()
+                // Accounts survive unreadable settings; don't assume the user allowed a reveal.
+                MeenaUserSettings(showFinanceAmounts = false)
             }
         } else {
             MeenaUserSettings()
         }
     }
 
+    internal suspend fun saveMoneyTiles(pins: Map<String, String>) {
+        store.edit { preferences ->
+            val current = preferences[KEY_SETTINGS_JSON]?.let { json.decodeFromString<MeenaUserSettings>(it) }
+                ?: MeenaUserSettings()
+            preferences[KEY_SETTINGS_JSON] = encodeSettings(current.copy(moneyTiles = pins))
+        }
+    }
+
     suspend fun saveSettings(settings: MeenaUserSettings) {
-        val serialized = json.encodeToString(settings)
+        val serialized = encodeSettings(settings)
         store.edit { preferences ->
             preferences[KEY_SETTINGS_JSON] = serialized
         }
     }
 
     fun exportToJson(settings: MeenaUserSettings): String {
-        return json.encodeToString(settings)
+        return encodeSettings(settings)
     }
 
     suspend fun importFromJson(jsonString: String): Boolean {
@@ -210,7 +223,7 @@ class SettingsRepository internal constructor(
         check(!FinanceRepository.isStorageLocked && SpendingRepository.loadForBackup(context))
         val backup = buildJsonObject {
             put("meena_backup_version", JsonPrimitive(1))
-            put("settings", json.parseToJsonElement(json.encodeToString(settings)))
+            put("settings", json.parseToJsonElement(encodeSettings(settings)))
             if (includeTransactions) {
                 val history = SpendingRepository.jsonParts(MAX_BACKUP_BYTES).singleOrNull() ?: throw FileTooLarge()
                 put("spending_transactions", JsonPrimitive(history))
@@ -239,7 +252,7 @@ class SettingsRepository internal constructor(
             var replacement: String? = null
             restoreSections(save = {
                 plan.settings?.let { settings ->
-                    val encoded = json.encodeToString(settings)
+                    val encoded = encodeSettings(settings)
                     store.edit {
                         previous = it[KEY_SETTINGS_JSON]
                         it[KEY_SETTINGS_JSON] = encoded
@@ -268,11 +281,21 @@ class SettingsRepository internal constructor(
             val rawJson = preferences[KEY_SETTINGS_JSON] ?: return@edit
             if (!rawJson.contains("\"gemini") && !rawJson.contains("widget-today-summary")) return@edit
             val parsed = runCatching { json.decodeFromString<MeenaUserSettings>(rawJson) }.getOrNull() ?: return@edit
-            preferences[KEY_SETTINGS_JSON] = json.encodeToString(parsed.migrate())
+            preferences[KEY_SETTINGS_JSON] = encodeSettings(parsed.migrate())
         }
     }
 
-    suspend fun resetToFactoryDefaults() {
-        saveSettings(MeenaUserSettings())
+    suspend fun resetToFactoryDefaults(amountsVisible: Boolean) {
+        restoreMutex.withLock {
+            store.edit { preferences ->
+                // Accounts survive reset. Neither a temporary reveal nor unreadable settings may expose them.
+                val savedVisible = preferences[KEY_SETTINGS_JSON]?.let { raw ->
+                    runCatching { json.decodeFromString<MeenaUserSettings>(raw).showFinanceAmounts }.getOrDefault(false)
+                } ?: false
+                preferences[KEY_SETTINGS_JSON] = encodeSettings(
+                    MeenaUserSettings(showFinanceAmounts = savedVisible && amountsVisible)
+                )
+            }
+        }
     }
 }

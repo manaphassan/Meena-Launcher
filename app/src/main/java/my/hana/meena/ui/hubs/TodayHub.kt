@@ -103,17 +103,25 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.layout.ContentScale
 import my.hana.meena.ui.components.LiveTileFlip
 import my.hana.meena.data.system.LiveFace
+import my.hana.meena.data.system.spendingTotal
 import my.hana.meena.theme.MeenaAccentFill
 import my.hana.meena.theme.MeenaOnAccent
+
+@Composable
+internal fun briefingSpendingVisible(settings: MeenaUserSettings, amountsVisible: Boolean): Boolean =
+    "money" in settings.enabledHubs && settings.widgetConfigs["widget-spending-summary"]?.isEnabled == true &&
+        moneyContentVisible(amountsVisible)
 
 @Composable
 fun TodayHub(
     settings: MeenaUserSettings,
     listState: LazyListState,
+    showFinanceAmounts: Boolean = settings.showFinanceAmounts,
     focusToday: Boolean = false,
     pageVisible: Boolean = true,
     onLeaveFocus: () -> Unit = {},
     onUpdateSolatZone: (String) -> Unit = {},
+    onOpenMoneyTile: (String) -> Unit = {},
     onLaunchPackage: (String) -> Unit = {},
     onOpenDialer: () -> Unit = {},
     onOpenMessages: () -> Unit = {},
@@ -303,6 +311,12 @@ fun TodayHub(
         verticalArrangement = Arrangement.spacedBy(my.hana.meena.theme.MeenaSpacing.m)
     ) {
         item { Spacer(modifier = Modifier.height(8.dp)) }
+
+        if (!focusToday && settings.moneyTiles.isNotEmpty() && "money" in settings.enabledHubs) {
+            item(key = "today-money-tiles") {
+                TodayMoneyTiles(settings, showFinanceAmounts, isOnScreen, onOpenMoneyTile)
+            }
+        }
 
         items(todayWidgets.size, key = { todayWidgets[it].key }) { index ->
             val widgetId = todayWidgets[index].key
@@ -501,20 +515,22 @@ fun TodayHub(
                     }
                     // Today's spending
                     val briefSpending by my.hana.meena.data.system.SpendingRepository.state.collectAsState()
-                    val todayTxs = remember(briefSpending, currentDate) {
+                    val allowSpending = briefingSpendingVisible(settings, showFinanceAmounts)
+                    val todayTxs = remember(briefSpending, currentDate, allowSpending, settings.currencyCode) {
+                        if (!allowSpending) return@remember emptyList<my.hana.meena.data.system.SpendingTransaction>()
                         val txs = (briefSpending as? WidgetState.Ready)?.data ?: emptyList()
                         val todayStart = java.util.Calendar.getInstance().apply {
                             set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
                             set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
                         }.timeInMillis
-                        txs.filter { it.timestamp >= todayStart }
+                        txs.filter { it.timestamp >= todayStart }.forCurrency(settings.currencyCode)
                     }
                     val spentToday = remember(todayTxs) {
-                        todayTxs.sumOf { it.amount }.takeIf { it > 0 }
+                        todayTxs.spendingTotal().takeIf { it > 0 }
                     }
                     val spendingByCategory = remember(todayTxs) {
                         if (todayTxs.isEmpty()) null
-                        else todayTxs.groupBy { it.category }.mapValues { (_, v) -> v.sumOf { it.amount } }
+                        else todayTxs.groupBy { it.category }.mapValues { it.value.spendingTotal() }
                     }
                     val briefing = remember(
                         minute, weatherData, calEvents, notifications, briefScreenTime, spentToday, spendingByCategory, fitTelemetry,

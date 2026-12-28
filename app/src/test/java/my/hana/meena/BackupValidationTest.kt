@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.encodeToString
 import my.hana.meena.data.model.MeenaUserSettings
+import my.hana.meena.data.preferences.encodeSettings
 import my.hana.meena.data.preferences.parseBackup
 import my.hana.meena.data.preferences.readBackup
 import my.hana.meena.data.preferences.MAX_BACKUP_BYTES
@@ -21,6 +22,20 @@ import org.junit.Test
 
 class BackupValidationTest {
     private val backupJson = Json { encodeDefaults = true }
+
+    @Test fun moneyTilesKeepOnlyOpaquePinsWithoutChangingOtherSettings() {
+        val account = "account:3cf735f0-c371-4c4a-bd43-2a8b604ca732"
+        val valid = mapOf(account to "medium", "budget" to "wide")
+        val settings = MeenaUserSettings(isLeftHanded = true, pinnedAppIds = listOf("app.one"),
+            moneyTiles = valid + mapOf("account:daily wallet" to "small", "review" to "off",
+                "spending" to "rm 42", "wallet" to "wide"))
+        val raw = backupJson.encodeToString(settings)
+        val clean = settings.copy(moneyTiles = valid)
+        assertEquals(clean, backupJson.decodeFromString<MeenaUserSettings>(encodeSettings(settings)))
+        val expected = clean.migrate()
+        assertEquals(expected, parseBackup(raw)?.settings)
+        assertEquals(expected, parseBackup("""{"meena_backup_version":1,"settings":$raw}""")?.settings)
+    }
 
     @Test fun spendingFilesAboveTheEnvelopeLimitRestoreOnlyTransactions() {
         val row = """{"id":"one","bank":"test","bankCode":"t","merchant":"shop","channel":"card","amount":1.0,"timestamp":1,"formattedTime":"t"}"""
